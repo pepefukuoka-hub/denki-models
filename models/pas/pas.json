@@ -1,0 +1,87 @@
+{
+  "id": "pas",
+  "name": "PAS（高圧気中負荷開閉器）",
+  "category": "開閉器",
+  "summary": "【仮】責任分界点に設置する区分開閉器。SOG制御装置と組み合わせて、構内の地絡事故や過電流のときに波及事故を防ぐ。",
+  "standards": [
+    "【仮・条番号は要確認】電気事業法 第39条（事業用電気工作物の維持）、第42条（保安規程）、第43条（主任技術者）",
+    "【仮】電気設備技術基準 第14条（過電流からの保護対策）、第15条（地絡に対する保護対策）",
+    "【仮】電気設備技術基準の解釈 第17条（接地工事の種類及び施設方法）、第29条（機械器具の金属製外箱等の接地）",
+    "【仮】高圧受電設備規程（JEAC 8011）区分開閉器の施設",
+    "【仮】JIS C 4605（高圧交流負荷開閉器）、JIS C 4607（引外し形高圧交流負荷開閉器）"
+  ],
+  "parts": [
+    {
+      "id": "part_tank",
+      "name": "本体ケース",
+      "description": "【仮】開閉機構と消弧室を収めた密閉ケース。",
+      "inspection": "【仮】さび、塗装のはがれ、パッキンの劣化、雨水の侵入跡を見る。"
+    },
+    {
+      "id": "part_bushing",
+      "name": "ブッシング",
+      "description": "【仮】電源側と負荷側の各相の口出し部。",
+      "inspection": "【仮】汚損、ひび、トラッキング跡、端子の変色を見る。"
+    },
+    {
+      "id": "part_lead_wire",
+      "name": "口出し線（リード線）",
+      "description": "【仮】ブッシングから引き出した高圧の電線。",
+      "inspection": "【仮】被覆の劣化、端末処理部の異常、張力のかかり方を見る。"
+    },
+    {
+      "id": "part_operating_handle",
+      "name": "操作ハンドル（引き外しレバー）",
+      "description": "【仮】フック棒で入切する操作部。",
+      "inspection": "【仮】変形やさびがないか、入切の位置が正しいかを見る。"
+    },
+    {
+      "id": "part_position_indicator",
+      "name": "開閉表示器",
+      "description": "【仮】入（ON）・切（OFF）の状態を地上から確認するための表示。",
+      "inspection": "【仮】表示がはっきり見えるか、実際の状態と合っているかを見る。"
+    },
+    {
+      "id": "part_control_cable",
+      "name": "制御ケーブル",
+      "description": "【仮】SOG制御装置とつなぐケーブル。",
+      "inspection": "【仮】被覆の損傷、コネクタのゆるみ、たるみや固定の状態を見る。"
+    },
+    {
+      "id": "part_ground_terminal",
+      "name": "接地端子",
+      "description": "【仮】外箱の接地線をつなぐ端子。",
+      "inspection": "【仮】接地線の断線、端子のゆるみや腐食を見る。"
+    },
+    {
+      "id": "part_mounting_bracket",
+      "name": "取付金具",
+      "description": "【仮】電柱や架台に固定する金具。",
+      "inspection": "【仮】ボルトのゆるみ、さび、傾きを見る。"
+    }
+  ],
+  "ports": [
+    { "id": "port_primary_R",   "type": "high_voltage", "phase": "R", "side": "primary" },
+    { "id": "port_primary_S",   "type": "high_voltage", "phase": "S", "side": "primary" },
+    { "id": "port_primary_T",   "type": "high_voltage", "phase": "T", "side": "primary" },
+    { "id": "port_secondary_R", "type": "high_voltage", "phase": "R", "side": "secondary" },
+    { "id": "port_secondary_S", "type": "high_voltage", "phase": "S", "side": "secondary" },
+    { "id": "port_secondary_T", "type": "high_voltage", "phase": "T", "side": "secondary" },
+    { "id": "port_control",     "type": "control" },
+    { "id": "port_ground",      "type": "ground" },
+    { "id": "port_mount",       "type": "mount" }
+  ],
+  "inspection": {
+    "monthly": [
+      "【仮】開閉表示器が「入」になっているか（地上から目視）",
+      "【仮】本体や口出し線に異常な音、におい、変色がないか",
+      "【仮】制御ケーブルや接地線に外れや損傷がないか"
+    ],
+    "annual": [
+      "【仮】絶縁抵抗測定",
+      "【仮】SOG制御装置と組み合わせた地絡・過電流の動作試験（PASが実際に開放するか）",
+      "【仮】各部の締め付けと外観の詳細点検"
+    ]
+  },
+  "notes": "【仮】実務メモをここに書く。例：更新推奨時期、メーカーごとの注意点、停電作業の段取りなど。"
+}

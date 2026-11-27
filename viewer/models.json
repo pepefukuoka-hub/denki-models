@@ -1,0 +1,10 @@
+{
+  "models": [
+    {
+      "id": "pas",
+      "name": "PAS（高圧気中負荷開閉器）",
+      "json": "../models/pas/pas.json",
+      "glb": "../models/pas/pas.glb"
+    }
+  ]
+}

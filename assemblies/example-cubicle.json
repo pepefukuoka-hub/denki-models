@@ -1,0 +1,73 @@
+{
+  "_説明": "組み立て定義の例（将来用）。instancesで機器を並べ、connectionsで『どの機器のどのportを、どの機器のどのportにつなぐか』を書く。今はビューアでは読み込まない。",
+  "id": "example-cubicle",
+  "name": "例：PAS → LBS → 変圧器 の受電設備",
+  "instances": [
+    {
+      "id": "pas1",
+      "model": "pas",
+      "_説明": "基準になる機器。位置と回転を直接書く（単位：m、度。Blender座標で Z が上）",
+      "position": [0, 0, 8.0],
+      "rotation": [0, 0, 0]
+    },
+    {
+      "id": "frame1",
+      "model": "cubicle_frame",
+      "_説明": "キュービクルの筐体（将来作る）。これも位置を直接書く",
+      "position": [3.0, 0, 0],
+      "rotation": [0, 0, 0]
+    },
+    {
+      "id": "lbs1",
+      "model": "lbs",
+      "_説明": "位置を書かない機器は、rigidの接続で位置が決まる。cableだけの機器は位置を書く必要がある",
+      "position": [2.5, 0, 0.3]
+    },
+    {
+      "id": "tr1",
+      "model": "transformer"
+    }
+  ],
+  "connections": [
+    {
+      "_説明": "PASの負荷側をLBSの電源側へ。ケーブルでつなぐので、位置合わせはせず線で結ぶだけ",
+      "from": {
+        "instance": "pas1",
+        "port": "port_secondary_{phase}"
+      },
+      "to": {
+        "instance": "lbs1",
+        "port": "port_primary_{phase}"
+      },
+      "phases": ["R", "S", "T"],
+      "mode": "cable",
+      "medium": "6.6kV CVT 38sq（仮）"
+    },
+    {
+      "_説明": "LBSの負荷側を変圧器の一次側へ",
+      "from": {
+        "instance": "lbs1",
+        "port": "port_secondary_{phase}"
+      },
+      "to": {
+        "instance": "tr1",
+        "port": "port_primary_{phase}"
+      },
+      "phases": ["R", "S", "T"],
+      "mode": "cable",
+      "medium": "高圧引下げ線（仮）"
+    },
+    {
+      "_説明": "変圧器の取付け面を筐体の架台に合わせる。rigidは、fromの機器を動かして、fromのportをtoのportにぴったり重ねる",
+      "from": {
+        "instance": "tr1",
+        "port": "port_mount"
+      },
+      "to": {
+        "instance": "frame1",
+        "port": "port_mount_tr1"
+      },
+      "mode": "rigid"
+    }
+  ]
+}

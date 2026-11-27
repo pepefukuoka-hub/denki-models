@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>電気機器3Dモデル集</title>
+
+  <!-- Three.jsはCDNから読み込む（ビルド不要）。バージョンを上げるときは3か所とも同じ番号にする -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+
+  <style>
+    :root {
+      --bg: #1e2228;
+      --panel: #f7f7f5;
+      --text: #222;
+      --muted: #666;
+      --accent: #e07a00;
+      --border: #ddd;
+      --header-h: 52px;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; overflow: hidden; }
+    body {
+      font-family: "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", "Meiryo", sans-serif;
+      color: var(--text);
+      background: var(--bg);
+    }
+
+    /* ---- 上の帯 ---- */
+    header {
+      height: var(--header-h);
+      display: flex; align-items: center; gap: 10px;
+      padding: 0 12px;
+      background: #111418; color: #fff;
+    }
+    header h1 { font-size: 15px; margin: 0; white-space: nowrap; }
+    header select, header button, header label {
+      font: inherit; font-size: 14px;
+    }
+    header select { padding: 6px; max-width: 50vw; min-width: 0; }
+    header button { white-space: nowrap; padding: 4px 8px; }
+    header label { display: flex; align-items: center; gap: 4px; white-space: nowrap; cursor: pointer; }
+    .spacer { flex: 1; }
+
+    /* ---- 本体：3D表示とサイドパネル ---- */
+    main {
+      display: flex;
+      height: calc(100% - var(--header-h));
+    }
+    #view { position: relative; flex: 1; min-width: 0; }
+    #view canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+    #status {
+      position: absolute; left: 10px; bottom: 10px;
+      color: #ddd; font-size: 12px; background: rgba(0,0,0,.45);
+      padding: 4px 8px; border-radius: 4px; pointer-events: none;
+    }
+    .port-label {
+      font-size: 11px; color: #fff; background: rgba(0, 90, 200, .8);
+      padding: 1px 4px; border-radius: 3px; pointer-events: none; white-space: nowrap;
+    }
+
+    #panel {
+      width: 360px; max-width: 40vw;
+      overflow-y: auto;
+      background: var(--panel);
+      border-left: 1px solid var(--border);
+      padding: 14px 16px 40px;
+      font-size: 14px; line-height: 1.7;
+    }
+    #panel h2 { font-size: 18px; margin: 0 0 4px; }
+    #panel h3 {
+      font-size: 14px; margin: 18px 0 6px; padding-bottom: 2px;
+      border-bottom: 2px solid var(--accent);
+    }
+    #panel .category { color: var(--muted); font-size: 12px; }
+    #panel ul { margin: 0; padding-left: 1.2em; }
+    #panel .part-detail {
+      background: #fff; border: 1px solid var(--border); border-left: 4px solid var(--accent);
+      padding: 8px 10px; border-radius: 4px;
+    }
+    #panel .part-detail .label { font-weight: bold; }
+    #panel .empty { color: var(--muted); }
+    #panel button.part-link {
+      font: inherit; background: none; border: none; padding: 0;
+      color: #0057b8; text-decoration: underline; cursor: pointer; text-align: left;
+    }
+    #panel button.part-link.active { color: var(--accent); font-weight: bold; }
+    #panel table { border-collapse: collapse; width: 100%; font-size: 12px; }
+    #panel td, #panel th { border: 1px solid var(--border); padding: 2px 4px; text-align: left; }
+    #panel code { font-size: 12px; }
+
+    /* ---- スマホ：パネルを下に回す ---- */
+    @media (max-width: 720px) {
+      header h1 { display: none; }
+      header { gap: 8px; padding: 0 8px; }
+      header select { max-width: 48vw; }
+      .port-label { font-size: 10px; }
+      main { flex-direction: column; }
+      #view { flex: none; height: 55%; }
+      #panel {
+        width: 100%; max-width: none; flex: 1;
+        border-left: none; border-top: 1px solid var(--border);
+        padding-bottom: calc(40px + env(safe-area-inset-bottom));
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>電気機器3Dモデル集</h1>
+    <select id="model-select" aria-label="機器を選ぶ"></select>
+    <span class="spacer"></span>
+    <label><input type="checkbox" id="toggle-ports" checked> 接続点</label>
+    <button id="reset-view" type="button">視点を戻す</button>
+  </header>
+
+  <main>
+    <div id="view">
+      <div id="status">読み込み中…</div>
+    </div>
+    <aside id="panel"></aside>
+  </main>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

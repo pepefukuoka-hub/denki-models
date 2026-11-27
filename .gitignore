@@ -1,0 +1,17 @@
+# Blenderの自動バックアップ
+*.blend1
+*.blend2
+*.blend@
+# Python
+__pycache__/
+*.pyc
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+# エディタ
+.vscode/
+.idea/
+# 作業用の一時ファイル
+tmp/
+*.tmp
