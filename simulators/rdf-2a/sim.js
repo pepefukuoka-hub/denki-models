@@ -638,17 +638,17 @@ function noiseSrc(a) {
   const n = a.createBufferSource(); n.buffer = noiseBuf; return n;
 }
 /** 雑音を短く鳴らす（打撃・クリック） */
-function hit({ t0 = 0, dur = 0.04, type = 'bandpass', freq = 3000, q = 1, gain = 0.3 } = {}) {
+function hit({ t0 = 0, dur = 0.04, type = 'bandpass', freq = 3000, q = 1, gain = 0.3, out = null } = {}) {
   const a = audio; if (!a) return;
   const n = noiseSrc(a), f = a.createBiquadFilter(), g = a.createGain();
   f.type = type; f.frequency.value = freq; f.Q.value = q;
   const t = a.currentTime + t0;
   g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
-  n.connect(f); f.connect(g); g.connect(a.destination);
+  n.connect(f); f.connect(g); g.connect(out || a.destination);
   n.start(t, Math.random() * 0.5); n.stop(t + dur + 0.02);
 }
 /** 減衰する音（金属の響き・低い衝撃） */
-function ring({ t0 = 0, dur = 0.3, freq = 1000, f2 = null, gain = 0.1, type = 'sine' } = {}) {
+function ring({ t0 = 0, dur = 0.3, freq = 1000, f2 = null, gain = 0.1, type = 'sine', out = null } = {}) {
   const a = audio; if (!a) return;
   const o = a.createOscillator(), g = a.createGain();
   o.type = type;
@@ -656,7 +656,74 @@ function ring({ t0 = 0, dur = 0.3, freq = 1000, f2 = null, gain = 0.1, type = 's
   o.frequency.setValueAtTime(freq, t);
   if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
   g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
-  o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + dur + 0.02);
+  o.connect(g); g.connect(out || a.destination); o.start(t); o.stop(t + dur + 0.02);
+}
+/**
+ * 大きな音用の出口（ひずみ → 圧縮 → スピーカー、と屋外の響き）。
+ * スマホの小さいスピーカーでも迫力が出るように、少しひずませて音圧を上げる。
+ */
+let bigBus = null;
+function big() {
+  const a = audio; if (!a) return null;
+  if (bigBus) return bigBus;
+  const inp = a.createGain();
+  const sh = a.createWaveShaper(), curve = new Float32Array(1024);
+  for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; curve[i] = Math.tanh(2.2 * x) / Math.tanh(2.2); }
+  sh.curve = curve; sh.oversample = '2x';
+  const comp = a.createDynamicsCompressor();
+  comp.threshold.value = -16; comp.knee.value = 4; comp.ratio.value = 10; comp.attack.value = 0.001; comp.release.value = 0.3;
+  const mk = a.createGain(); mk.gain.value = 1.5;
+  inp.connect(sh); sh.connect(comp); comp.connect(mk); mk.connect(a.destination);
+  // 屋外の響き：周りの建物からの反射（2.5秒で消える残響）＋ 遠くの壁からのはね返り（0.3秒後）
+  const len = Math.floor(a.sampleRate * 2.5), ir = a.createBuffer(2, len, a.sampleRate);
+  for (let c = 0; c < 2; c++) {
+    const d = ir.getChannelData(c);
+    for (let i = 0; i < len; i++) { const t = i / a.sampleRate; d[i] = (Math.random() * 2 - 1) * Math.exp(-t * 2.6) * (t < 0.012 ? t / 0.012 : 1); }
+  }
+  const cv = a.createConvolver(); cv.buffer = ir;
+  const rvLp = a.createBiquadFilter(); rvLp.type = 'lowpass'; rvLp.frequency.value = 2600;
+  const rv = a.createGain(); rv.gain.value = 0.45;
+  inp.connect(rvLp); rvLp.connect(cv); cv.connect(rv); rv.connect(comp);
+  const dl = a.createDelay(1); dl.delayTime.value = 0.31;
+  const dlLp = a.createBiquadFilter(); dlLp.type = 'lowpass'; dlLp.frequency.value = 900;
+  const dg = a.createGain(); dg.gain.value = 0.3;
+  inp.connect(dl); dl.connect(dlLp); dlLp.connect(dg); dg.connect(comp);
+  bigBus = inp; return inp;
+}
+/** 交流のアーク：電流が 0 になるたび（60Hz なら 8.3ms ごと）に途切れながら「ジジッ」と鳴る */
+function arc({ t0 = 0, cycles = 4, gain = 0.9, out }) {
+  const half = 1 / 120;
+  for (let k = 0; k < cycles; k++) {
+    const g = gain * (1 - k / (cycles + 1));
+    hit({ t0: t0 + k * half, freq: 3200, q: 0.8, dur: half * 0.8, gain: g, out });
+    hit({ t0: t0 + k * half, type: 'highpass', freq: 6000, q: 0.5, dur: half * 0.5, gain: g * 0.6, out });
+  }
+  ring({ t0, freq: 120, dur: cycles * half + 0.03, gain: gain * 0.35, type: 'sawtooth', out });   // うなり
+}
+/** 電気が来ているときの開閉（大電流を切る・入れる）。lv＝大きさ */
+function liveBang(kind) {
+  const o = big(); if (!o) return;
+  const lv = kind === 'trip' ? 1 : kind === 'open' ? 0.8 : 0.7;
+  const tm = kind === 'close' ? 0.012 : 0;   // 投入：先にアーク（先行放電）してから接触
+  if (kind === 'close') arc({ t0: 0, cycles: 2, gain: 0.7 * lv, out: o });
+  // 1) 「パーンッ」：耳に刺さる破裂音
+  hit({ t0: tm, type: 'highpass', freq: 600, q: 0.5, dur: 0.035, gain: 1.4 * lv, out: o });
+  hit({ t0: tm, type: 'allpass', freq: 1000, dur: 0.012, gain: 1.6 * lv, out: o });
+  // 2) 「ドンッ」：腹に響く低い衝撃（スマホでも聞こえるように倍音を含む三角波も重ねる）
+  ring({ t0: tm, freq: 95, f2: 30, dur: 0.7, gain: 1.1 * lv, out: o });
+  ring({ t0: tm, freq: 180, f2: 60, dur: 0.35, gain: 0.5 * lv, type: 'triangle', out: o });
+  hit({ t0: tm, type: 'lowpass', freq: 240, q: 0.7, dur: 0.6, gain: 1.6 * lv, out: o });
+  // 3) 接点が離れるときのアーク（電流を切る）
+  if (kind !== 'close') arc({ t0: 0.004, cycles: kind === 'trip' ? 5 : 4, gain: 0.9 * lv, out: o });
+  // 4) 機構がぶつかって跳ねる「ガチャ」
+  [[0.028, 2200, 0.5], [0.06, 1500, 0.35], [0.11, 2600, 0.22], [0.17, 1800, 0.12]].forEach(([t, f, g]) =>
+    hit({ t0: tm + t, freq: f, q: 1.5, dur: 0.03, gain: g * lv, out: o }));
+  // 5) 鉄の箱の響き「ワァン…」
+  [[310, 0.16], [742, 0.1], [1187, 0.07], [1730, 0.05], [2410, 0.035]].forEach(([f, g], i) =>
+    ring({ t0: tm + 0.005, freq: f, dur: 1.4 - i * 0.18, gain: g * lv, out: o }));
+  // 6) 腕金・電線が揺れる余韻
+  hit({ t0: tm + 0.09, type: 'lowpass', freq: 160, dur: 0.4, gain: 0.6 * lv, out: o });
+  try { navigator.vibrate?.(kind === 'trip' ? [180, 60, 90] : 120); } catch {}
 }
 const SFX = {
   key: () => { hit({ freq: 4200, q: 2, dur: 0.02, gain: 0.25 }); hit({ t0: 0.04, freq: 2800, q: 2, dur: 0.02, gain: 0.12 }); },
@@ -695,6 +762,9 @@ const SFX = {
     ring({ t0: 0.4, freq: 1450, dur: 0.25, gain: 0.04 });
   },
 };
+SFX.pasTripLive = () => liveBang('trip');
+SFX.pasOpenLive = () => liveBang('open');
+SFX.pasCloseLive = () => liveBang('close');
 function sfx(name) { if (audio && audio.state === 'running') SFX[name]?.(); }   // 画面に触れる前は鳴らさない
 
 /** 開閉器の状態が変わったら音を出す。音は開閉器を表示している端末で鳴らす */
@@ -704,8 +774,10 @@ function pasSound() {
   const cur = { closed: P.closed, needReset: P.needReset };
   const prev = pasPrev; pasPrev = cur;
   if (!prev || (ROLE !== 'relay' && document.body.classList.contains('paired'))) return;
-  if (prev.closed && !cur.closed) sfx(cur.needReset ? 'pasTrip' : 'pasOpen');
-  else if (!prev.closed && cur.closed) sfx('pasClose');
+  // 配電線に電気が来ているときは、電流を切る・入れる大きな音（アーク付き）
+  const live = S.wiring.hv === 'live' ? 'Live' : '';
+  if (prev.closed && !cur.closed) sfx((cur.needReset ? 'pasTrip' : 'pasOpen') + live);
+  else if (!prev.closed && cur.closed) sfx('pasClose' + live);
   else if (!cur.closed && prev.needReset && !cur.needReset) sfx('pasReset');
 }
 /** 制御装置の出力リレーの音（動作表示が出たとき） */
