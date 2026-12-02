@@ -34,10 +34,12 @@
     <button id="new-unit" type="button">個体を替える</button>
     <label class="chk"><input type="checkbox" id="assist" checked> 数値表示</label>
     <button id="view-toggle" type="button" hidden>平面の表示にする</button>
+    <button id="link-open" type="button" hidden title="iPad＝試験器、スマホ＝継電器（SOG制御装置）">📱 2台で使う</button>
   </div>
 </header>
 
 <p class="view-note" id="view-note" hidden></p>
+<p class="link-status" id="link-status" hidden></p>
 <p class="disclaimer">
   メーカー非公式の練習用ソフトです。操作と値は公開されている取扱説明書・製品資料をもとに再現していますが、実機と同じ動作を保証するものではありません。実際の試験は、必ずお手元の機器の取扱説明書に従ってください。
 </p>
@@ -202,6 +204,14 @@
   <p>出典：ムサシインテック「2251 RDF-2A GR・DGRリレーテスタ 取扱説明書 第22版」、エナジーサポート「取扱説明書 過電流ロック形高圧気中開閉器 SOG」、戸上電機製作所「SOG制御装置(LTR)」製品資料、JIS C 4609。</p>
 </footer>
 
+<div class="modal" id="link-modal" hidden>
+  <div class="modal-box">
+    <h2>2台で使う（iPad＝試験器、スマホ＝継電器）</h2>
+    <div id="link-body"></div>
+    <button type="button" id="link-close">閉じる</button>
+  </div>
+</div>
+
 <div class="modal" id="modal" hidden>
   <div class="modal-box">
     <h2 id="modal-title"></h2>
@@ -212,6 +222,7 @@
 
 <script src="relays.js"></script>
 <script src="sim.js"></script>
+<script src="link.js"></script>
 <script type="module" src="view3d.js"></script>
 <script>
   // three.js（CDN）が読めないときは view3d.js が動かないので、ここで案内を出す

@@ -225,3 +225,28 @@ body.mode3d.relay-other .sog3d { display: none; }
   .stage-help { display: none; }
   .stage-tip { left: 8px; max-width: none; }
 }
+
+/* ---- 2台で使う ---- */
+.link-status { margin: 0; padding: 6px 12px; font-size: 13px; color: #fff; background: #3b4a5c; }
+.link-status.ok { background: #1f6b3a; }
+.link-status.warn { background: #8a5a12; }
+.link-qr { width: min(260px, 70vw); margin: 8px auto; background: #fff; padding: 6px; border-radius: 8px; }
+.link-qr svg { display: block; width: 100%; height: auto; }
+.link-code { text-align: center; font-size: 20px; font-weight: bold; letter-spacing: .15em; margin: 6px 0; }
+.link-url { display: block; font-size: 11px; word-break: break-all; text-align: center; }
+/* 試験器側：スマホとつながったら、SOG の 3D はスマホに任せる */
+body.paired .sog3d { display: none !important; }
+body.paired #tab-sog::before { content: "SOG制御装置はスマホに表示しています（ここでも同じ状態を見られます）"; display: block; font-size: 12px; color: #1f6b3a; margin-bottom: 6px; }
+/* 継電器側（スマホ）：SOG制御装置だけを大きく */
+body.role-relay .tester,
+body.role-relay .tabs,
+body.role-relay .top-ctrl,
+body.role-relay .disclaimer,
+body.role-relay .foot { display: none !important; }
+body.role-relay .layout { grid-template-columns: 1fr; padding: 6px; }
+body.role-relay .tab-body { display: none; }
+body.role-relay #tab-sog { display: block; }
+body.role-relay .top .title .sub::after { content: "（継電器の画面）"; }
+body.role-relay .message { color: #222; background: #fff6d6; border-radius: 6px; padding: 6px 8px; margin: 0 0 8px; }
+body.role-relay .message.warn { background: #ffe3b0; color: #5a3700; }
+body.role-relay .message.err { background: #ffd2cc; color: #7a1208; }

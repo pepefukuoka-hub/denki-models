@@ -378,7 +378,7 @@ function setMode(mode) {
 (async () => {
   try {
     if (location.protocol === 'file:') throw new Error('file');
-    stages.push(await setupTester(tHost));
+    if (SIM.ROLE !== 'relay') stages.push(await setupTester(tHost));   // スマホ（継電器側）では試験器を出さない
     stages.push(await setupSog(sHost));
     toggleBtn.hidden = false;
     document.body.dataset.v3d = 'ok';

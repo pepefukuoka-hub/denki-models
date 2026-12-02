@@ -53,7 +53,7 @@ const S = {
     volt: 'none',        // none / ok / float / rev / y1
     trip: 'none',        // none / B / V
     pasCtl: 'connected', // connected / removed
-    hv: 'dead',          // dead / live
+    hv: 'live',          // dead / live（最初は受電中＝配電線は活線、開閉器は入）
     cap: 'off',          // off / on（負荷側の高圧進相コンデンサ）
   },
   relay: null,           // 個体（makeUnit）
@@ -64,6 +64,17 @@ const S = {
 };
 
 let NOW = 0;                 // シミュレーション時刻（秒）
+// 2台で使うとき：?role=relay の端末（スマホ）は継電器の表示と操作だけ。計算は試験器側（iPad）でする
+const ROLE = new URLSearchParams(location.search).get('role') === 'relay' ? 'relay' : 'main';
+let REMOTE = null;           // 継電器側：試験器から届いた最新の状態
+let SEND = null;             // 継電器側：操作を試験器へ送る関数（link.js が入れる）
+/** 継電器側なら、操作を試験器へ送って true を返す（自分では実行しない） */
+function remoteAct(name, ...args) {
+  if (ROLE !== 'relay') return false;
+  if (SEND) SEND({ act: name, args });
+  else say('試験器（iPad）とつながっていません。', 'warn');
+  return true;
+}
 let audio = null;
 
 // -------------------------------------------------------------
@@ -209,6 +220,17 @@ function outputActive() {
   return true;
 }
 function outV() { return outputActive() ? setV() : 0; }
+/** つまみ・レンジを変えた時刻と、そのときの設定値の履歴（新しい順に最大300件） */
+const HIST = [];
+function noteSetting() {
+  HIST.unshift({ t: performance.now() / 1000, I: setI(), V: setV(), P: setP() });
+  if (HIST.length > 300) HIST.length = 300;
+}
+/** 時刻 t（秒）のときの設定値。画面の書き換えが遅くても、動作した瞬間の値を記録できる */
+function settingAt(t) {
+  const h = HIST.find((x) => x.t <= t + 1e-6);
+  return h ? { I: h.I, V: h.V, P: h.P } : { I: setI(), V: setV(), P: setP() };
+}
 function outI() { return outputActive() ? setI() : 0; }
 
 // -------------------------------------------------------------
@@ -288,7 +310,7 @@ function step(now) {
     S.pas.closed = false;
     S.pas.needReset = true;
     beep(180, 0.06, 'square');
-    say('開閉器（PAS）が開放しました。', 'warn');
+    say(w.hv === 'live' ? '開閉器（PAS）が開放しました。構内は停電しています。開閉器内蔵VTは電源側なので、既設のP1・P2にはまだ電圧があります。' : '開閉器（PAS）が開放しました。', 'warn');
     // 活線で負荷側から試験器の電源を取っているとき：停電検知
     if (w.supply === 'load' && T.power) {
       const decay = w.cap === 'on' ? rnd(0.12, 0.3) : rnd(0.015, 0.035);
@@ -360,7 +382,10 @@ function onTripDetected(t) {
     } else beepTrip();
   } else {
     // 接点確認：出力は止めない
-    if (!T.inertia) addRecord({ kind: 'ccheck', noOutput: !outputActive(), I: outI(), V: outV() });
+    if (!T.inertia) {
+      const at = settingAt(t);
+      addRecord({ kind: 'ccheck', noOutput: !outputActive(), I: outputActive() ? at.I : 0, V: outputActive() ? at.V : 0, P: at.P });
+    }
   }
   render();
 }
@@ -624,10 +649,12 @@ function press(name) {
     case 'vrange':
       if (T.running) { beep(300, 0.1); say('出力中はレンジを変えられません。', 'warn'); return; }
       T.vRange = (T.vRange + V_RANGES.length - 1) % V_RANGES.length; // 1000→500→250→25 の順
+      noteSetting();
       break;
     case 'irange':
       if (T.running) { beep(300, 0.1); say('出力中はレンジを変えられません。', 'warn'); return; }
       T.iRange = (T.iRange + 1) % I_RANGES.length;
+      noteSetting();
       break;
     case 'set':
       if (T.running) { beep(300, 0.1); return; }
@@ -678,6 +705,9 @@ function press(name) {
         say('トリップ入力が閉じたままです（制御装置の警報接点が閉じている）。接点が開いてから START を押します。', 'warn');
         break;
       }
+      if (S.wiring.hv === 'live' && S.pas.closed && S.wiring.pasCtl === 'connected' && S.wiring.supply !== 'load') {
+        say('注意：開閉器が入ったまま（受電中）試験を始めました。制御装置が動作すると開閉器が開き、構内が停電します。活線連動試験でなければ、先に試験スイッチで開閉器を開放します。', 'warn');
+      }
       if (T.inertia && T.check === 'b') say('慣性特性試験は、動作確認スイッチを「トリップ」にして行います（取扱説明書 3.3.5）。', 'warn');
       T.runKnob = null;
       S.relay.latched = false; S.relay.pending = null;
@@ -717,6 +747,7 @@ function setupKnob(id, key, min, max) {
     S.tester[key] = clamp(val, min, max);
     S.tester.lastKnob = key;
     if (outputActive()) S.tester.runKnob = key;   // 出力中に回したつまみ＝探している試験項目
+    noteSetting();
     checkHazards();
     render();
   };
@@ -765,6 +796,7 @@ function setupFine() {
       S.tester[key] = clamp(S.tester[key] + Number(dir) * span / (key === 'p' ? 380 : 500), key === 'p' ? -1 : 0, 1);
       S.tester.lastKnob = key;
       if (outputActive()) S.tester.runKnob = key;
+      noteSetting();
       checkHazards();
       render();
     };
@@ -902,15 +934,26 @@ function renderLcd() {
 function freqOut() { return S.tester.hz === 'PLL' ? (S.wiring.supply === 'generator' ? 60.4 : S.site.freq) : Number(S.tester.hz); }
 
 // ---- SOG制御装置 ----
+/** SOG制御装置の表示灯（名前 → true／false／'blink'） */
+function sogLampStates() {
+  if (ROLE === 'relay') return REMOTE?.lampStates ?? {};
+  const uv = unitValues(), powered = sogPowered(), inp = relayInputs();
+  return {
+    '電源表示灯': powered,
+    '自己診断表示灯': sogLamps().diag,   // トリップ回路異常＝点滅（説明書 p.25、電源を加えて約10秒後から）
+    '微地絡検出・自己診断異常表示灯': powered && S.wiring.pasCtl === 'removed',
+    'Io表示灯': powered && inp.io >= uv.ipk,
+    'Vo表示灯': powered && inp.vo >= uv.vpk,
+  };
+}
+
 function renderSog() {
-  const d = def(), t = taps(), R = S.relay, uv = unitValues();
-  const powered = sogPowered();
-  const inp = relayInputs();
+  const d = def(), t = taps(), R = S.relay;
   const tapBox = (title, list, key, fmtv) => el('div', { class: 'tap' }, [
     el('div', { class: 'tap-title' }, title),
     el('div', { class: 'tap-values' }, list.map((v) => el('button', {
       type: 'button', class: t[key] === v ? 'sel' : '',
-      onclick: () => { t[key] = v; R.pending = null; renderSog(); renderGuide(); },
+      onclick: () => sogSetTap(key, v),
     }, fmtv(v)))),
   ]);
   const children = [
@@ -925,13 +968,7 @@ function renderSog() {
     ]),
   ];
   // 表示灯
-  const lampOn = {
-    '電源表示灯': powered,
-    '自己診断表示灯': sogLamps().diag,   // トリップ回路異常＝点滅（説明書 p.25、電源を加えて約10秒後から）
-    '微地絡検出・自己診断異常表示灯': powered && S.wiring.pasCtl === 'removed',
-    'Io表示灯': powered && inp.io >= uv.ipk,
-    'Vo表示灯': powered && inp.vo >= uv.vpk,
-  };
+  const lampOn = sogLampStates();
   children.push(el('div', { class: 'sog-lamps' }, d.panel.lamps.map((n) => el('span', { class: 'sog-lamp' }, [el('i', { class: lampOn[n] === 'blink' ? 'blink' : (lampOn[n] ? 'on' : '') }), n]))));
   children.push(el('div', { class: 'sog-flags' }, [
     el('div', { class: 'flag' }, [el('b', { class: R.flags.gr ? 'on' : '' }), d.panel.flags[0]]),
@@ -940,7 +977,7 @@ function renderSog() {
   children.push(el('div', { class: 'sog-buttons' }, [
     el('button', { type: 'button', onclick: () => sogTest('gr') }, d.panel.tests[0]),
     el('button', { type: 'button', onclick: () => sogTest('so') }, d.panel.tests[1]),
-    el('button', { type: 'button', onclick: () => { R.flags.gr = false; R.flags.so = false; renderSog(); } }, d.panel.reset),
+    el('button', { type: 'button', onclick: () => sogResetFlags() }, d.panel.reset),
   ]));
   // 端子台（使っている端子に色）
   const used = new Set();
@@ -960,9 +997,9 @@ function renderSog() {
   $('pas').replaceChildren(
     el('div', {}, [el('strong', {}, '開閉器（PAS）'), '　', el('span', { class: 'pas-state ' + (P.closed ? 'closed' : 'open') }, P.closed ? '入' : '切（開放）')]),
     el('div', { class: 'sog-buttons' }, [
-      el('button', { type: 'button', disabled: P.closed || !P.needReset, onclick: () => { P.needReset = false; say('操作ハンドルの「切」側を引いてリセットしました。'); renderSog(); } }, '操作ハンドル「切」側を引く（リセット）'),
-      el('button', { type: 'button', disabled: P.closed || P.needReset, onclick: () => { P.closed = true; say('開閉器を投入しました。'); renderSog(); render(); } }, '操作ハンドル「入」側を引く（投入）'),
-      el('button', { type: 'button', disabled: !P.closed, onclick: () => { P.closed = false; P.needReset = false; say('開閉器を手動で開放しました。'); renderSog(); render(); } }, '手動で開放'),
+      el('button', { type: 'button', disabled: P.closed || !P.needReset, onclick: () => pasOp('reset') }, '操作ハンドル「切」側を引く（リセット）'),
+      el('button', { type: 'button', disabled: P.closed || P.needReset, onclick: () => pasOp('close') }, '操作ハンドル「入」側を引く（投入）'),
+      el('button', { type: 'button', disabled: !P.closed, onclick: () => pasOp('open') }, '手動で開放'),
     ]),
     el('p', { class: 'hint' }, S.wiring.pasCtl === 'connected'
       ? 'PAS制御線（Va・Vb・Vc）がつながっているので、制御装置が動作すると開閉器が開放します。'
@@ -977,6 +1014,7 @@ function sogKey() {
 }
 
 function sogTest(which) {
+  if (remoteAct('sogTest', which)) return;
   const R = S.relay;
   if (!sogPowered()) { say('制御装置に制御電源が来ていません（電源表示灯が消えています）。', 'warn'); return; }
   if (which === 'gr') R.flags.gr = true; else R.flags.so = true;
@@ -1046,7 +1084,8 @@ function renderWiring() {
   });
   $('wiring').replaceChildren(
     el('div', { class: 'sog-buttons' }, [
-      el('button', { type: 'button', onclick: () => presetWiring('unit') }, '停電・単体試験の結線にする'),
+      el('button', { type: 'button', onclick: () => presetWiring('normal') }, '運用中（試験前）の状態に戻す'),
+      el('button', { type: 'button', onclick: () => presetWiring('unit') }, '単体試験の結線にする（開閉器を開放したあと）'),
       el('button', { type: 'button', onclick: () => presetWiring('link') }, '活線連動試験の結線にする'),
       el('button', { type: 'button', onclick: () => presetWiring('none') }, '全部外す'),
     ]),
@@ -1057,7 +1096,14 @@ function renderWiring() {
 
 function presetWiring(kind) {
   const w = S.wiring;
-  if (kind === 'unit') Object.assign(w, { hv: 'dead', earth: 'yes', supply: 'outlet', plug: 'ok', existingP: 'removed', aux: 'ok', cur: 'ok', volt: 'ok', trip: 'B', pasCtl: 'removed', cap: 'off' });
+  if (kind === 'normal') {
+    Object.assign(w, { hv: 'live', earth: 'yes', supply: 'outlet', plug: 'ok', existingP: 'connected', aux: 'none', cur: 'none', volt: 'none', trip: 'none', pasCtl: 'connected', cap: 'off' });
+    say('運用中（受電中）の状態です。試験の前に、SOG制御装置の試験スイッチ（DGR か SO）を押して開閉器を開放します。');
+  }
+  if (kind === 'unit') {
+    if (S.pas.closed && w.hv === 'live') say('先に開閉器を開放します（SOG制御装置の試験スイッチ）。開閉器が入ったままだと、試験中に構内が停電します。', 'warn');
+    Object.assign(w, { earth: 'yes', supply: 'outlet', plug: 'ok', existingP: 'removed', aux: 'ok', cur: 'ok', volt: 'ok', trip: 'B', pasCtl: 'removed', cap: 'off' });
+  }
   if (kind === 'link') Object.assign(w, { hv: 'live', earth: 'yes', supply: 'load', plug: 'ok', existingP: 'connected', aux: 'none', cur: 'ok', volt: 'ok', trip: 'none', pasCtl: 'connected', cap: 'off' });
   if (kind === 'none') Object.assign(w, { aux: 'none', cur: 'none', volt: 'none', trip: 'none', existingP: 'connected', pasCtl: 'connected' });
   newResidual();
@@ -1077,6 +1123,7 @@ function newResidual() {
 
 // ---- 手順ガイド ----
 const GUIDE_ITEMS = {
+  open: '① 試験の前に開閉器を開放',
   io: '動作電流値試験',
   vo: '動作電圧値試験',
   time: '動作時間試験（130％・400％）',
@@ -1084,7 +1131,7 @@ const GUIDE_ITEMS = {
   phase: '位相特性試験',
   link: '活線連動試験',
 };
-let guideSel = 'io';
+let guideSel = 'open';
 
 function renderGuide() {
   const d = def(), t = taps();
@@ -1137,6 +1184,17 @@ function guideSteps(kind, p) {
   ];
   const phaseStep = `設定キーを押して点灯させ、位相計を見ながら位相つまみを ${phaseText(ph)} に合わせる（${d.test.phaseAngleText()}）。`;
   switch (kind) {
+    case 'open': return [
+      '［いまの状態］受電中。開閉器は「入」、SOG制御装置は開閉器内蔵VTから制御電源を受けている（電源表示灯が点灯）。既設のP1・P2と、開閉器への制御線 Va・Vb・Vc はつないだまま。',
+      '動作表示器が出ていないこと、整定タップの位置（協議した値）を確かめて記録する。',
+      '構内の停電の段取りを済ませる（関係者への連絡、負荷の停止）。',
+      `SOG制御装置の試験スイッチ（${d.panel.tests[0]} か ${d.panel.tests[1]}）を指先で確実に押す。トリップ出力で開閉器が開放し、構内が停電する。開閉器のトリップ回路（制御線・トリップコイル）が働くことの確認にもなる。`,
+      '開閉器の表示が「切」になったことを地上から確かめる。動作表示器が出ていることも確かめてから、表示を復帰する。',
+      '開閉器は試験が終わるまで投入しない（操作ハンドルの「切」側を引いてリセットしておく）。',
+      '開閉器内蔵VTは電源側にあるので、開閉器を開放しても既設のP1・P2には電圧が来ている。補助電源を使う前に、既設のP1・P2を端子台から外して絶縁する（外さないと逆昇圧）。',
+      '開閉器を開放させない単体試験なら Va・Vb・Vc も外す（自己診断表示灯が点滅するが異常ではない）。',
+      'ここから「結線」タブで試験の結線をして、動作電流値試験から進める。',
+    ];
     case 'io': return [...prep,
       '接点／電圧切換をトリップ接点に合わせる（警報接点なら「接点」）。動作確認スイッチを「接点確認」にする。',
       `電流レンジを ${irangeFor(p.t.io * 1.2)}A、電圧レンジを ${vrangeFor(vt)}V にする。`,
@@ -1299,7 +1357,13 @@ function init() {
 
   resetUnit();
   renderRecords();
-  say('電源スイッチを入れる前に、「結線」タブで結線してください。');
+  if (ROLE === 'relay') {
+    document.body.classList.add('role-relay');
+    $('tab-sog').prepend($('message'));   // 試験器の欄は隠すので、メッセージは継電器の画面の上に出す
+    say('試験器（iPad）とつないでいます…');
+    return;   // 計算のループは動かさない
+  }
+  say('いまは受電中（運用中）の状態です。試験の前に、SOG制御装置の試験スイッチ（DGR か SO）を押して開閉器を開放します（手順ガイド ①）。');
 
   let lastSog = 0, lastSogKey = '';
   let simT = performance.now() / 1000;
@@ -1332,12 +1396,14 @@ function setKnob(key, val) {
   S.tester[key] = clamp(val, lim[0], lim[1]);
   S.tester.lastKnob = key;
   if (outputActive()) S.tester.runKnob = key;
+  noteSetting();
   checkHazards();
   render();
 }
 function nudge(key, dir) { setKnob(key, S.tester[key] + dir * (key === 'p' ? 2 / 380 : 1 / 500)); }
 /** SOG制御装置の整定・操作（3D 表示から使う） */
 function sogCycle(key) {
+  if (remoteAct('sogCycle', key)) return;
   const d = def(), t = taps();
   const list = { io: d.ioTaps, vo: d.voTaps, time: d.timeTaps, phase: d.phaseSwitch.map((p) => p.id) }[key];
   if (!list || list.length < 2) return;
@@ -1347,18 +1413,73 @@ function sogCycle(key) {
   renderSog(); renderGuide();
 }
 function sogResetFlags(which) {
+  if (remoteAct('sogResetFlags', which)) return;
   if (!which || which === 'gr') S.relay.flags.gr = false;
   if (!which || which === 'so') S.relay.flags.so = false;
   say(`${which === 'gr' ? 'DGR ' : which === 'so' ? 'SO ' : ''}動作表示器を復帰しました。`); renderSog();
 }
 function sogLamps() {
+  if (ROLE === 'relay') return REMOTE?.lamps ?? { power: false, diag: false };
   const powered = sogPowered();
   const diagReady = powered && S.sogOnAt !== null && NOW - S.sogOnAt >= 10;
   return { power: powered, diag: diagReady && S.wiring.pasCtl === 'removed' ? 'blink' : false };
 }
 
+function sogSetTap(key, v) {
+  if (remoteAct('sogSetTap', key, v)) return;
+  const d = def();
+  const list = { io: d.ioTaps, vo: d.voTaps, time: d.timeTaps, phase: d.phaseSwitch.map((p) => p.id) }[key];
+  if (!list || !list.includes(v)) return;
+  taps()[key] = v; S.relay.pending = null;
+  renderSog(); renderGuide();
+}
+function pasOp(op) {
+  if (remoteAct('pasOp', op)) return;
+  const P = S.pas;
+  if (op === 'reset' && !P.closed && P.needReset) { P.needReset = false; say('操作ハンドルの「切」側を引いてリセットしました。'); }
+  if (op === 'close' && !P.closed && !P.needReset) { P.closed = true; say('開閉器を投入しました。'); }
+  if (op === 'open' && P.closed) { P.closed = false; P.needReset = false; say('開閉器を手動で開放しました。'); }
+  renderSog(); render();
+}
+
+// ---- 2台で使う（link.js から使う） ----
+/** 試験器側：継電器側（スマホ）へ送る状態 */
+function sogSnapshot() {
+  const m = $('message');
+  return {
+    relayId: S.relayId, taps: { ...taps() }, flags: { ...S.relay.flags },
+    pas: { closed: S.pas.closed, needReset: S.pas.needReset },
+    wiring: { ...S.wiring }, lamps: sogLamps(), lampStates: sogLampStates(),
+    msg: m.textContent, msgCls: m.className,
+  };
+}
+/** 試験器側：継電器側から届いた操作を実行する */
+const REMOTE_ACTS = { sogTest, sogCycle, sogResetFlags, sogSetTap, pasOp };
+function applyRemote(msg) {
+  const f = REMOTE_ACTS[msg?.act];
+  if (f) { ac(); f(...(msg.args ?? [])); }
+}
+/** 継電器側：届いた状態を画面に反映する */
+function applySnapshot(snap) {
+  const changedRelay = snap.relayId !== S.relayId;
+  REMOTE = snap;
+  if (changedRelay) {
+    S.relayId = snap.relayId;
+    S.relay = makeUnit();
+    document.body.classList.toggle('relay-other', S.relayId !== 'es-dgcl-r3');
+  }
+  Object.assign(S.relay.taps, snap.taps);
+  Object.assign(S.relay.flags, snap.flags);
+  Object.assign(S.pas, snap.pas);
+  Object.assign(S.wiring, snap.wiring);
+  const m = $('message');
+  if (m.textContent !== snap.msg) { m.textContent = snap.msg; m.className = snap.msgCls; }
+  renderSog();
+}
+
 // 3D 表示・テスト用
 window.SIM = { S, press, toggle, presetWiring, unitValues, operateTime, step, def, taps, render, renderSog, say,
-  meterValues, setKnob, nudge, sogTest, sogCycle, sogResetFlags, sogLamps, sogPowered, testerOn, KNOB_ANGLE };
+  meterValues, setKnob, nudge, sogTest, sogCycle, sogResetFlags, sogSetTap, pasOp, sogLamps, sogPowered, testerOn, KNOB_ANGLE,
+  ROLE, sogSnapshot, applyRemote, applySnapshot, setSend: (f) => { SEND = f; } };
 
 init();
