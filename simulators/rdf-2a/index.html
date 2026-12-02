@@ -5,6 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GR・DGRリレーテスタ 練習用シミュレータ（RDF-2A型の操作）</title>
 <link rel="stylesheet" href="style.css">
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
 </head>
 <body>
 
@@ -25,9 +33,11 @@
     </label>
     <button id="new-unit" type="button">個体を替える</button>
     <label class="chk"><input type="checkbox" id="assist" checked> 数値表示</label>
+    <button id="view-toggle" type="button" hidden>平面の表示にする</button>
   </div>
 </header>
 
+<p class="view-note" id="view-note" hidden></p>
 <p class="disclaimer">
   メーカー非公式の練習用ソフトです。操作と値は公開されている取扱説明書・製品資料をもとに再現していますが、実機と同じ動作を保証するものではありません。実際の試験は、必ずお手元の機器の取扱説明書に従ってください。
 </p>
@@ -35,6 +45,21 @@
 <main class="layout">
   <!-- ======================= 試験器パネル ======================= -->
   <section class="tester" aria-label="リレーテスタの前面パネル">
+    <div class="stage3d" id="t3d">
+      <div class="stage-canvas">
+        <div class="stage-digital" hidden></div>
+        <button type="button" class="stage-home" title="視点を戻す">⟲ 視点</button>
+        <div class="stage-help">つまみ：ドラッグ・ホイールで回す（Shift で細かく）／キー・スイッチ：クリック／それ以外：ドラッグで視点を回す</div>
+        <div class="stage-tip" hidden></div>
+      </div>
+      <div class="stage-switches"></div>
+      <div class="stage-nudge">
+        <span>微調整</span>
+        <span>電圧 <button type="button" data-nudge="v:-1">◀</button><button type="button" data-nudge="v:1">▶</button></span>
+        <span>電流 <button type="button" data-nudge="i:-1">◀</button><button type="button" data-nudge="i:1">▶</button></span>
+        <span>位相 <button type="button" data-nudge="p:1" title="進み（LEAD）へ">◀進み</button><button type="button" data-nudge="p:-1" title="遅れ（LAG）へ">遅れ▶</button></span>
+      </div>
+    </div>
     <div class="panel">
       <div class="panel-name">2251 RDF-2A <span>GR・DGR RELAY TESTER（練習用）</span></div>
 
@@ -66,7 +91,7 @@
           <div class="spacer-key"></div>
           <div class="knob" id="kn-p" tabindex="0" aria-label="位相設定ツマミ"><div class="cap"><div class="mark"></div></div></div>
           <div class="knob-label">位相設定<br><small>時計方向＝LAG</small></div>
-          <div class="fine"><button type="button" data-fine="p:-1">◀</button><button type="button" data-fine="p:1">▶</button></div>
+          <div class="fine"><button type="button" data-fine="p:1" title="進み（LEAD）へ">◀</button><button type="button" data-fine="p:-1" title="遅れ（LAG）へ">▶</button></div>
         </div>
 
         <!-- カウンタ -->
@@ -79,7 +104,7 @@
           </div>
           <div class="lcd-keys">
             <button class="key tiny" id="k-hz" type="button">Hz</button>
-            <button class="key tiny" id="k-left" type="button" title="周波数の変更／慣性時間の桁移動">◀</button>
+            <button class="key tiny" id="k-left" type="button" title="周波数の変更（▲）／慣性時間の桁移動（◀）">▲/◀</button>
             <button class="key tiny" id="k-up" type="button" title="慣性時間の変更">▲</button>
             <button class="key tiny" id="k-mode" type="button">MODE</button>
           </div>
@@ -141,6 +166,13 @@
     </nav>
 
     <div class="tab-body active" id="tab-sog">
+      <div class="stage3d sog3d" id="s3d">
+        <div class="stage-canvas">
+          <button type="button" class="stage-home" title="視点を戻す">⟲ 視点</button>
+          <div class="stage-help">整定タップ・位相切替：クリックで切り換え／試験スイッチ・表示復帰：クリック／扉：クリックで開け閉め</div>
+          <div class="stage-tip" hidden></div>
+        </div>
+      </div>
       <div class="sog" id="sog"></div>
       <div class="pas" id="pas"></div>
     </div>
@@ -167,7 +199,7 @@
 </main>
 
 <footer class="foot">
-  <p>出典：ムサシインテック「2251 RDF-2A GR・DGRリレーテスタ 取扱説明書 第20版」、エナジーサポート「取扱説明書 過電流ロック形高圧気中開閉器 SOG」、戸上電機製作所「SOG制御装置(LTR)」製品資料、JIS C 4609。</p>
+  <p>出典：ムサシインテック「2251 RDF-2A GR・DGRリレーテスタ 取扱説明書 第22版」、エナジーサポート「取扱説明書 過電流ロック形高圧気中開閉器 SOG」、戸上電機製作所「SOG制御装置(LTR)」製品資料、JIS C 4609。</p>
 </footer>
 
 <div class="modal" id="modal" hidden>
@@ -180,5 +212,16 @@
 
 <script src="relays.js"></script>
 <script src="sim.js"></script>
+<script type="module" src="view3d.js"></script>
+<script>
+  // three.js（CDN）が読めないときは view3d.js が動かないので、ここで案内を出す
+  setTimeout(function () {
+    if (location.protocol !== 'file:' && !document.body.dataset.v3d) {
+      var n = document.getElementById('view-note');
+      n.hidden = false;
+      n.textContent = '3D の表示に必要な部品（three.js）をネットから読めなかったので、平面の表示で続けます。';
+    }
+  }, 15000);
+</script>
 </body>
 </html>

@@ -144,6 +144,8 @@ button { font: inherit; cursor: pointer; }
 .sog-lamp { display: flex; align-items: center; gap: 4px; font-size: 12px; }
 .sog-lamp i { width: 14px; height: 14px; border-radius: 50%; background: #5a2a2a; border: 1px solid #333; display: inline-block; }
 .sog-lamp i.on { background: #ff4433; box-shadow: 0 0 8px #ff4433; }
+.sog-lamp i.blink { animation: sogblink .8s steps(1) infinite; }
+@keyframes sogblink { 0% { background: #ff4433; box-shadow: 0 0 8px #ff4433; } 50% { background: #5a2a2a; box-shadow: none; } }
 .sog-flags { display: flex; gap: 10px; flex-wrap: wrap; }
 .flag { font-size: 12px; text-align: center; }
 .flag b { display: block; width: 60px; height: 26px; margin: 2px auto; border: 2px solid #333; background: #222; }
@@ -200,4 +202,26 @@ td.na { color: #777; }
   .top, .disclaimer, .tester, .tabs, .record-ctrl, .foot, #tab-sog, #tab-wiring, #tab-guide { display: none !important; }
   .layout { display: block; padding: 0; }
   #tab-record { display: block !important; }
+}
+
+/* ---- 3D 表示 ---- */
+.stage3d { display: none; position: relative; background: #3a4048; border-radius: 10px; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,.4); }
+body.mode3d .stage3d { display: block; }
+body.mode3d .tester .panel { display: none; }
+body.mode3d.relay-other .sog3d { display: none; }
+.layout > * { min-width: 0; }
+.stage-canvas { position: relative; }
+.stage-canvas canvas { display: block; width: 100%; height: auto; touch-action: none; }
+.stage-switches { padding: 4px 10px; background: #2b3036; color: #e8eef5; font-size: 12px; border-top: 1px solid #444b53; }
+.stage-home { position: absolute; top: 8px; right: 8px; font-size: 12px; padding: 3px 8px; border-radius: 6px; border: 1px solid #889; background: #f4f5f6cc; }
+.stage-help { position: absolute; top: 8px; left: 10px; right: 90px; font-size: 11px; color: #dfe4ea; text-shadow: 0 1px 2px #000; pointer-events: none; }
+.stage-digital { position: absolute; left: 10px; bottom: 8px; font: 13px ui-monospace, Consolas, monospace; color: #9fe0ff; background: #000a; padding: 3px 8px; border-radius: 4px; pointer-events: none; }
+.stage-nudge { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 6px 10px; background: #23272c; color: #ddd; font-size: 12px; }
+.stage-nudge button { min-width: 34px; padding: 4px 6px; margin-left: 2px; border-radius: 5px; border: 1px solid #667; background: #e9ebed; }
+.stage-tip { position: absolute; right: 8px; bottom: 8px; max-width: min(380px, 70%); background: #fffffff0; color: #222; border-radius: 8px; padding: 8px 10px; font-size: 12px; line-height: 1.5; box-shadow: 0 2px 8px #0006; }
+.stage-tip b { display: block; margin-bottom: 2px; }
+.view-note { margin: 0; padding: 6px 12px; font-size: 12px; color: #cfe6ff; background: #1e2b3a; }
+@media (max-width: 640px) {
+  .stage-help { display: none; }
+  .stage-tip { left: 8px; max-width: none; }
 }

@@ -12,6 +12,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { getPorts, isPortName } from './ports.js';
 
 // Dracoの展開プログラムの場所（importmapのThree.jsと同じバージョンにする）
@@ -51,6 +52,8 @@ $view.appendChild(labelRenderer.domElement);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x2a2f36);
+// 金属の部品（めっき・ステンレス）が黒くならないよう、周りの景色の映り込みを入れる
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
 
 const camera = new THREE.PerspectiveCamera(40, 1, 0.01, 1000);
 camera.position.set(1.2, 1.0, 1.8);

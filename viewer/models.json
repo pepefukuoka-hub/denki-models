@@ -5,6 +5,18 @@
       "name": "PAS（高圧気中負荷開閉器）",
       "json": "../models/pas/pas.json",
       "glb": "../models/pas/pas.glb"
+    },
+    {
+      "id": "rdf-2a",
+      "name": "RDF-2A型 GR・DGRリレーテスタ（練習用）",
+      "json": "../models/rdf-2a/rdf-2a.json",
+      "glb": "../models/rdf-2a/rdf-2a.glb"
+    },
+    {
+      "id": "dgcl-r3-j",
+      "name": "方向性SOG制御装置 DGCL-R3-J（練習用）",
+      "json": "../models/dgcl-r3-j/dgcl-r3-j.json",
+      "glb": "../models/dgcl-r3-j/dgcl-r3-j.glb"
     }
   ]
 }

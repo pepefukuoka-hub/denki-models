@@ -1,0 +1,279 @@
+{
+  "id": "rdf-2a",
+  "name": "RDF-2A型 GR・DGRリレーテスタ（練習用モデル）",
+  "category": "試験器",
+  "summary": "PAS・UGS の SOG 制御装置（ZPD 方式の高圧 DGR）の試験に使う、アナログメーター式のリレーテスタ。電圧・電流・位相を3つのつまみで合わせ、動作電流値・動作電圧値・動作時間・慣性特性・位相特性を試験する。外形 425(W)×302(D)×171(H)mm・約12kg（製品ページ）。メーカー非公式の練習用モデルで、ロゴは入れていない。",
+  "standards": [
+    "JIS C 4601（高圧受電用地絡継電装置）：GR の試験条件（取扱説明書 4.1.1）",
+    "JIS C 4609（高圧受電用地絡方向継電装置）：DGR の試験条件（取扱説明書 4.1.2）",
+    "【要確認】電気事業法 第42条（保安規程）：年次点検で保護継電器の動作特性試験を行う根拠",
+    "【要確認】電気設備の技術基準の解釈 第36条（地絡遮断装置の施設）"
+  ],
+  "parts": [
+    {
+      "id": "part_case",
+      "name": "ケース",
+      "description": "アルミ枠付きのキャリングケース。前面に取っ手と留め金、背面にふたのちょうつがい。",
+      "inspection": "落下でへこみや枠のゆがみがないか。留め金がしっかり掛かるか。"
+    },
+    {
+      "id": "part_panel",
+      "name": "操作パネル",
+      "description": "各部の名称と、メーターの目盛りが印刷されたパネル（取扱説明書 1.4 の配置どおり）。",
+      "inspection": ""
+    },
+    {
+      "id": "part_connector_voltage",
+      "name": "⑦ 電圧出力／総合端子コネクタ",
+      "description": "電圧要素だけ出すときは電圧コードを、全要素を入出力するときは別売の総合端子コード（DSK・DSP）をつなぐ。HV 表示：最大 AC1000V が出る。取扱説明書 第22版 1.4・2.1",
+      "inspection": "ピンの曲がり・汚れ。電圧コードのクリップの割れ。"
+    },
+    {
+      "id": "part_connector_current",
+      "name": "⑨ 電流出力コネクタ",
+      "description": "電流コードをつなぐ。kt（青クリップ）・lt（黒クリップ）を SOG 制御装置の Kt・Lt へ。",
+      "inspection": "電流コードの断線は EC OP（電流開放）エラーで分かる。"
+    },
+    {
+      "id": "part_connector_trip",
+      "name": "⑪ トリップ入力コネクタ",
+      "description": "トリップコードをつなぎ、継電器の動作出力（接点または電圧）を受けて計時を止める。活線連動試験ではトリップコードを使わない（取扱説明書 3.2.6）。",
+      "inspection": ""
+    },
+    {
+      "id": "part_connector_aux",
+      "name": "⑭ 補助電源出力コネクタ",
+      "description": "補助電源コード（赤 P1＝LINE、黒 P2＝EARTH）をつなぎ、SOG 制御装置の P1・P2 に AC100V を供給する。既設の P1・P2 の線を外さずに使うと、制御電源用 VT を逆に昇圧して主回路に約 6600V が出るおそれがある。",
+      "inspection": "P2 を接地側に。クリップの色を逆にしない。"
+    },
+    {
+      "id": "part_connector_ac_input",
+      "name": "① 電源入力コネクタ",
+      "description": "電源コード（AC100V）をつなぐ。試験器の消費は約 200VA、補助電源を使うと約 700VA。発電機は 900VA 以上を使う。",
+      "inspection": "極性確認ランプが点かなければプラグを差し直す。"
+    },
+    {
+      "id": "part_fuse",
+      "name": "ヒューズ（F1・F2・F3）",
+      "description": "F1：電圧出力の保護（2A）、F2：電流出力の保護（3A）、F3：電源回路の保護（10A）。取扱説明書 第22版 1.4・2.1",
+      "inspection": "切れていたら同じ定格に交換し、原因（誤結線など）を確かめる。"
+    },
+    {
+      "id": "part_switch_contact",
+      "name": "⑫ 接点／電圧切換スイッチ",
+      "description": "継電器の出力が無電圧接点なら「接点」（a/b 接点は自動検出）、有電圧出力なら「電圧」にする。電圧検出は 40V 以上で有、14V 以下で無。",
+      "inspection": "SOG 制御装置の警報接点（B1–Bc）を使うときは「接点」。"
+    },
+    {
+      "id": "part_switch_check",
+      "name": "⑬ 動作確認スイッチ",
+      "description": "「トリップ」：継電器が動作したら出力とカウントを止める（ピピッ）。「接点確認」：止めずに鳴らすだけ（ピー）で、結線の確認に使う。",
+      "inspection": ""
+    },
+    {
+      "id": "part_switch_source",
+      "name": "⑤ 電源切換スイッチ",
+      "description": "商用電源か発電機かを選ぶ。発電機にすると停電検知（活線連動試験でカウンタを止める機能）が働かない。",
+      "inspection": ""
+    },
+    {
+      "id": "part_breaker_aux",
+      "name": "⑮ 補助電源出力スイッチ（5A ブレーカー）",
+      "description": "補助電源出力の入切と保護。試験器の電源と同じ AC100V が出る。",
+      "inspection": ""
+    },
+    {
+      "id": "part_earth_terminal",
+      "name": "② 接地端子",
+      "description": "アースコードをつなぐ。試験の前に必ず接地する。",
+      "inspection": ""
+    },
+    {
+      "id": "part_lamp_polarity",
+      "name": "③ 極性確認ランプ",
+      "description": "電源の極性が正しいと点灯する。点かないときはプラグを逆に差す。",
+      "inspection": ""
+    },
+    {
+      "id": "part_switch_power",
+      "name": "⑥ 電源スイッチ",
+      "description": "試験器の電源の入切。",
+      "inspection": ""
+    },
+    {
+      "id": "part_meter_voltage",
+      "name": "㉘ 電圧計",
+      "description": "電圧要素の出力値（設定値）を示す。レンジ 25/250/500/1000V、±1.0%f.s.、ミラー付き。目盛りの段の分け方はこのモデルでは推定。",
+      "inspection": "針がふれる・ゼロが合わないときは、アクリルカバーの帯電を疑う（取扱説明書 1.4 注意）。"
+    },
+    {
+      "id": "part_meter_current",
+      "name": "㉙ 電流計",
+      "description": "電流要素の出力値（設定値）を示す。レンジ 0.5/2.5A、±1.0%f.s.、ミラー付き。",
+      "inspection": ""
+    },
+    {
+      "id": "part_meter_phase",
+      "name": "㉚ 位相計",
+      "description": "電圧と電流の位相角を示す。左が進み（LEAD）190°、中央 0°、右が遅れ（LAG）190°、±3° 以内。",
+      "inspection": ""
+    },
+    {
+      "id": "part_zero_adjust",
+      "name": "㉛ 零位調整ツマミ",
+      "description": "各メーターの零位を合わせる。電源を切った状態で調整する。",
+      "inspection": ""
+    },
+    {
+      "id": "part_counter",
+      "name": "カウンタ（表示器）",
+      "description": "動作時間を表示する。msec（0〜99999）、SEC（0〜999.99）、Hz（サイクル数）を MODE キーで切り換える。慣性特性試験では出力時間（50〜999ms）を表示する。",
+      "inspection": ""
+    },
+    {
+      "id": "part_key_hz",
+      "name": "㉔ Hz キー",
+      "description": "出力周波数（PLL／50Hz／60Hz）を設定するときに押す。",
+      "inspection": ""
+    },
+    {
+      "id": "part_key_left",
+      "name": "㉕ ▲／◀ キー",
+      "description": "出力周波数の変更、または慣性時間の桁移動。",
+      "inspection": ""
+    },
+    {
+      "id": "part_key_up",
+      "name": "㉖ ▲ キー",
+      "description": "慣性時間の数値を変える。",
+      "inspection": ""
+    },
+    {
+      "id": "part_key_mode",
+      "name": "㉗ MODE キー",
+      "description": "時間計測のモード（msec／SEC／Hz）を切り換える。",
+      "inspection": ""
+    },
+    {
+      "id": "part_key_vrange",
+      "name": "⑲ 電圧レンジキー",
+      "description": "電圧レンジを切り換える。出力中は変えられない。",
+      "inspection": ""
+    },
+    {
+      "id": "part_key_irange",
+      "name": "㉑ 電流レンジキー",
+      "description": "電流レンジを切り換える。出力中は変えられない。",
+      "inspection": ""
+    },
+    {
+      "id": "part_key_inertia",
+      "name": "⑱ 慣性キー",
+      "description": "慣性特性試験に使う。試験後、点灯＝継電器は動作しなかった（良）、点滅＝動作した（否）。",
+      "inspection": ""
+    },
+    {
+      "id": "part_key_set",
+      "name": "⑰ 設定キー",
+      "description": "継電器に出力せずに、メーターを見ながら値を合わせる「設定」の状態にする。",
+      "inspection": ""
+    },
+    {
+      "id": "part_key_start",
+      "name": "⑯ START／STOP スイッチ",
+      "description": "出力と計時を始める／止める。設定キー点灯中に押すと、設定を解除して出力する。",
+      "inspection": ""
+    },
+    {
+      "id": "part_led_vrange",
+      "name": "電圧レンジ表示",
+      "description": "選んでいる電圧レンジ（1000/500/250/25V）が点灯する。",
+      "inspection": ""
+    },
+    {
+      "id": "part_led_irange",
+      "name": "電流レンジ表示",
+      "description": "選んでいる電流レンジ（2.5/0.5A）が点灯する。",
+      "inspection": ""
+    },
+    {
+      "id": "part_knob_voltage",
+      "name": "⑳ 電圧設定調整ツマミ",
+      "description": "電圧要素の出力値を調整する。左下が 0、時計回りで上がる。",
+      "inspection": ""
+    },
+    {
+      "id": "part_knob_current",
+      "name": "㉒ 電流設定調整ツマミ",
+      "description": "電流要素の出力値を調整する。左下が 0、時計回りで上がる。",
+      "inspection": ""
+    },
+    {
+      "id": "part_knob_phase",
+      "name": "㉓ 位相設定ツマミ",
+      "description": "電圧と電流の位相角を調整する。反時計回り＝進み（LEAD）、時計回り＝遅れ（LAG）（取扱説明書 3.3.6）。",
+      "inspection": ""
+    },
+    {
+      "id": "part_handle",
+      "name": "取っ手",
+      "description": "持ち運び用。質量 約12kg。",
+      "inspection": ""
+    },
+    {
+      "id": "part_latch",
+      "name": "留め金",
+      "description": "ふたを留める。",
+      "inspection": ""
+    },
+    {
+      "id": "part_hinge",
+      "name": "ちょうつがい",
+      "description": "ふたのちょうつがい（このモデルではふたを省いている）。",
+      "inspection": ""
+    }
+  ],
+  "ports": [
+    {
+      "id": "port_voltage",
+      "type": "test_lead",
+      "signal": "voltage_out"
+    },
+    {
+      "id": "port_current",
+      "type": "test_lead",
+      "signal": "current_out"
+    },
+    {
+      "id": "port_trip",
+      "type": "test_lead",
+      "signal": "trip_in"
+    },
+    {
+      "id": "port_aux",
+      "type": "test_lead",
+      "signal": "aux_power_out"
+    },
+    {
+      "id": "port_ac_input",
+      "type": "power",
+      "signal": "ac100v_in"
+    },
+    {
+      "id": "port_ground",
+      "type": "ground"
+    },
+    {
+      "id": "port_mount",
+      "type": "mount"
+    }
+  ],
+  "inspection": {
+    "monthly": [],
+    "annual": [
+      "試験前：接地、電源の極性（極性確認ランプ）、ヒューズ、メーターの零位",
+      "校正：メーカーの校正試験（試験成績書）を定期的に受ける（取扱説明書 第6章）"
+    ]
+  },
+  "notes": "出典：ムサシインテック「2251 RDF-2A GR・DGRリレーテスタ 取扱説明書 第22版」1.4 各部の名称・2.1 各部の機能・1.5 製品仕様、製品ページ（外形 425×302×171mm・約12kg）、総合カタログ p.28（425×302×175mm・約10kg と記載。版により違う）。形は製品写真と 1.4 の図から起こした練習用モデルで、ふたは省略。"
+}
