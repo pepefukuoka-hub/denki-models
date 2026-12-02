@@ -999,6 +999,7 @@ function renderSog() {
     el('div', { class: 'sog-buttons' }, [
       el('button', { type: 'button', disabled: P.closed || !P.needReset, onclick: () => pasOp('reset') }, '操作ハンドル「切」側を引く（リセット）'),
       el('button', { type: 'button', disabled: P.closed || P.needReset, onclick: () => pasOp('close') }, '操作ハンドル「入」側を引く（投入）'),
+      ...(!P.closed && (S.relay.flags.gr || S.relay.flags.so) ? [el('p', { class: 'hint' }, '動作表示器が出たままです。表示を確かめて記録し、表示復帰してから投入します。')] : []),
       el('button', { type: 'button', disabled: !P.closed, onclick: () => pasOp('open') }, '手動で開放'),
     ]),
     el('p', { class: 'hint' }, S.wiring.pasCtl === 'connected'
@@ -1130,6 +1131,7 @@ const GUIDE_ITEMS = {
   inertia: '慣性特性試験',
   phase: '位相特性試験',
   link: '活線連動試験',
+  restore: '試験後の復旧（開閉器の投入）',
 };
 let guideSel = 'open';
 
@@ -1244,7 +1246,15 @@ function guideSteps(kind, p) {
       `設定キーで電圧 ${vt.toFixed(0)}V、電流 ${it130.toFixed(2)}A（130％）、位相 ${phaseText(ph)} に合わせて消灯。`,
       'START／STOPを押す。制御装置が動作して開閉器が開き、所内の停電でカウンタが止まる。この値が動作時間（開閉器と電圧減衰の時間を含む）。',
       d.linkMode === 'both' ? `管理値は、単体の管理値（下限・上限とも）に ${d.linkAdd} 秒を足した値。` : `管理値は、単体の管理値の上限に ${d.linkAdd} 秒を足した値。`,
-      '開閉器をリセット・投入して、400％でも同じように測る。'];
+      '動作表示を確かめて記録し、表示を復帰する。開閉器をリセット（操作ハンドル「切」側）・投入して、400％でも同じように測る。'];
+    case 'restore': return [
+      '試験器の出力を止め、電源スイッチを切る。試験器のコード（電流・電圧・補助電源・トリップ）を端子台から外す。',
+      '外していた既設のP1・P2と、PAS制御線 Va・Vb・Vc を元どおりにつなぐ（ねじの締め付けを確認）。',
+      '整定タップが協議した値に戻っていることを確かめる（試験で変えていたら戻す）。',
+      '動作表示器が出ていたら、記録してから表示復帰スイッチで復帰する。表示が出たままでは投入しない。',
+      '開閉器の操作ハンドルの「切」側を引いてリセットしてから、「入」側を引いて投入する。',
+      '開閉器の表示が「入」になったこと、SOG制御装置の電源表示灯が点灯したこと（内蔵VTから制御電源が来た）を確かめる。',
+      '自己診断表示灯が消えていることを確かめる。構内の受電を確認し、関係者に連絡する。'];
   }
   return [];
 }
@@ -1437,7 +1447,22 @@ function pasOp(op) {
   if (remoteAct('pasOp', op)) return;
   const P = S.pas;
   if (op === 'reset' && !P.closed && P.needReset) { P.needReset = false; say('操作ハンドルの「切」側を引いてリセットしました。'); }
-  if (op === 'close' && !P.closed && !P.needReset) { P.closed = true; say('開閉器を投入しました。'); }
+  if (op === 'close' && !P.closed && !P.needReset) {
+    const f = S.relay.flags;
+    if (f.gr || f.so) {
+      // 現場の手順：動作表示の確認・記録 → 表示復帰 → ハンドル「切」側でリセット → 投入
+      say(`まだ投入できません。${f.gr && f.so ? 'DGR と SO' : f.gr ? 'DGR' : 'SO'} の動作表示器が出たままです。動作表示を確かめて記録し、表示復帰スイッチで復帰してから投入します。`, 'warn');
+      renderSog(); render();
+      return;
+    }
+    P.closed = true;
+    say('開閉器を投入しました。');
+    // 地絡・過電流の条件が残ったまま投入すると、制御装置が再び動作して開閉器が開く
+    if (sogPowered() && relayCondition(relayInputs())) {
+      S.relay.latched = false; S.relay.pending = null;
+      say('開閉器を投入しましたが、制御装置が動作する条件（試験電流・電圧）が残っています。再び動作して開放します。', 'warn');
+    }
+  }
   if (op === 'open' && P.closed) { P.closed = false; P.needReset = false; say('開閉器を手動で開放しました。'); }
   renderSog(); render();
 }
