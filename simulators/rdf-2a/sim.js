@@ -1,0 +1,1252 @@
+// =============================================================
+// DGR試験 練習用シミュレータ 本体
+//   ・RDF-2A型リレーテスタの前面パネルの操作（取扱説明書 第20版の各部の機能どおり）
+//   ・方向性SOG制御装置の模擬（relays.js の値）
+//   ・結線の確認と、危険な結線の警告
+//   ・試験結果の記録と管理値での判定
+// 時間の単位は秒、電圧はV、電流はA、位相は度（進み＋／遅れ－）
+// =============================================================
+'use strict';
+
+// -------------------------------------------------------------
+// 試験器の仕様（取扱説明書 1.5）
+// -------------------------------------------------------------
+const V_RANGES = [25, 250, 500, 1000];
+const I_RANGES = [0.5, 2.5];
+const PHASE_MAX = 190;                 // 位相計 進み190°～遅れ190°
+const KNOB_ANGLE = 300;                // つまみの回転範囲（度）
+const ERROR_DELAY = 0.09;              // エラー検出の遅れ（説明書：約90ms）
+const EC_OP_LEVEL = { 0.5: 0.02, 2.5: 0.1 }; // 電流開放エラーの検出レベル
+
+// -------------------------------------------------------------
+// 状態
+// -------------------------------------------------------------
+const S = {
+  relayId: 'es-dgcl-r3',
+  mode: 'practice',
+  assist: true,
+  site: { freq: 60 },
+  tester: {
+    power: false,
+    src: 'a',            // a=商用電源, b=発電機
+    aux: false,
+    contact: 'a',        // a=接点, b=電圧
+    check: 'b',          // a=トリップ, b=接点確認
+    vRange: 1, iRange: 0,
+    v: 0, i: 0, p: 0,    // つまみ位置 v,i: 0..1, p: -1..1（＋＝進み）
+    set: false,
+    inertia: false, inertiaMs: 50, inertiaDigit: 1, inertiaResult: null,
+    hz: 'PLL', hzEdit: false,
+    counterMode: 'msec',
+    running: false, tStart: 0, counter: null, // counter: 表示する秒
+    error: null, errorSince: null,
+    dead: false,         // 内部故障（VTから電源を取った等）
+    detected: false,     // トリップ入力の検出状態（前回）
+  },
+  wiring: {
+    earth: 'yes',
+    supply: 'outlet',    // outlet / generator / load / vt
+    plug: 'ok',          // ok / rev
+    existingP: 'connected',
+    aux: 'none',         // none / ok / rev
+    cur: 'none',         // none / ok / rev
+    volt: 'none',        // none / ok / float / rev / y1
+    trip: 'none',        // none / B / V
+    pasCtl: 'connected', // connected / removed
+    hv: 'dead',          // dead / live
+    cap: 'off',          // off / on（負荷側の高圧進相コンデンサ）
+  },
+  relay: null,           // 個体（makeUnit）
+  pas: { closed: true, needReset: false, openAt: null },
+  records: [],
+  hazards: new Set(),
+};
+
+let NOW = 0;                 // シミュレーション時刻（秒）
+let audio = null;
+
+// -------------------------------------------------------------
+// 便利関数
+// -------------------------------------------------------------
+const $ = (id) => document.getElementById(id);
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const rnd = (a, b) => a + Math.random() * (b - a);
+const fmt = (x, d = 3) => (x === null || x === undefined || Number.isNaN(x)) ? '—' : Number(x).toFixed(d);
+function normDeg(d) { d = ((d + 180) % 360 + 360) % 360 - 180; return d === -180 ? 180 : d; }
+function el(tag, attrs = {}, children = []) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k.startsWith('on') && typeof v === 'function') n.addEventListener(k.slice(2), v);
+    else if (k === 'class') n.className = v;
+    else if (v !== false && v !== null && v !== undefined) n.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of [].concat(children)) {
+    if (c === null || c === undefined || c === false) continue;
+    n.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  }
+  return n;
+}
+function def() { return RELAYS[S.relayId]; }
+function taps() { return S.relay.taps; }
+
+// -------------------------------------------------------------
+// 個体をつくる（ばらつきと不良）
+// -------------------------------------------------------------
+const DEFECTS = {
+  none:      '不良なし',
+  io_high:   '動作電流値が高い（感度低下）',
+  vo_low:    '動作電圧値が低い（電圧要素の不良）',
+  phase:     '位相特性が遅れ側にずれている',
+  slow:      '動作時間が長い',
+  inertia:   '慣性特性不良（短時間の入力で動作する）',
+  no_output: '動作表示は出るが、警報接点・トリップ出力が出ない',
+};
+
+function makeUnit() {
+  const d = def();
+  const wide = S.mode === 'training';
+  const spread = (w) => rnd(-w, w);
+  // 位相の境界：管理値の範囲の中央付近
+  const ph = d.phaseSwitch;
+  const unit = {
+    ioF: 1 + spread(wide ? 0.06 : 0.03),
+    voF: 1 + spread(wide ? 0.15 : 0.07),
+    lagU: spread(wide ? 0.6 : 0.3),     // 境界の位置（管理値の幅に対する割合、-1..1）
+    leadU: spread(wide ? 0.6 : 0.3),
+    timeU: spread(wide ? 0.6 : 0.3),
+    defect: 'none',
+  };
+  if (wide && Math.random() < 0.5) {
+    const keys = Object.keys(DEFECTS).filter((k) => k !== 'none');
+    unit.defect = keys[Math.floor(Math.random() * keys.length)];
+  }
+  if (unit.defect === 'io_high') unit.ioF = rnd(1.15, 1.25);
+  if (unit.defect === 'vo_low') unit.voF = rnd(0.55, 0.68);
+  if (unit.defect === 'phase') { unit.lagU = rnd(1.6, 2.2); unit.leadU = rnd(-2.2, -1.6); }
+  const prev = S.relay?.taps;
+  const t = prev && S.relay?.id === S.relayId ? { ...prev } : { ...d.defaults };
+  return {
+    id: S.relayId, unit, taps: t,
+    flags: { gr: false, so: false },
+    pending: null,        // { start, top }
+    latched: false,       // 動作後、条件が外れるまで再動作しない
+    contactUntil: -1,     // 警報接点が閉じている時刻まで
+    contactFrom: -1,
+    opCount: 0,
+    voDead: false,        // 電圧要素の焼損
+    lastOpDuringRun: null,
+  };
+}
+
+/** この個体の実際の動作値など */
+function unitValues() {
+  const d = def(), t = taps(), u = S.relay.unit;
+  const ph = d.phaseSwitch.find((p) => p.id === t.phase) ?? d.phaseSwitch[0];
+  const mid = (r) => (r[0] + r[1]) / 2, half = (r) => (r[1] - r[0]) / 2;
+  // 周波数が合っていないと誤差が大きくなる（説明書の注意）
+  const hzOk = S.tester.hz === 'PLL' || Number(S.tester.hz) === S.site.freq;
+  const hzF = hzOk ? 1 : 1.12;
+  return {
+    ipk: t.io * u.ioF * hzF,
+    vpk: voVolts(d, t.vo) * u.voF * hzF,
+    lag: mid(ph.lag) + u.lagU * half(ph.lag),     // 遅れ側の境界（度、正の数）
+    lead: mid(ph.lead) + u.leadU * half(ph.lead), // 進み側の境界
+    zone: ph,
+    hzOk,
+  };
+}
+
+/** 動作時間（秒）。m = 入力電流 ÷ 整定電流 */
+function operateTime(m) {
+  const d = def(), t = taps(), u = S.relay.unit;
+  let t130, t400;
+  const r130 = timeLimits(d, t.time, 130), r400 = timeLimits(d, t.time, 400);
+  if (d.tolerance.time) {
+    const mid = (r) => (r[0] + r[1]) / 2, q = (r) => (r[1] - r[0]) / 4;
+    t130 = mid(r130) + u.timeU * q(r130);
+    t400 = mid(r400) + u.timeU * q(r400);
+  } else {
+    t130 = t.time * (1 + u.timeU * 0.08);
+    t400 = t.time * (1 + u.timeU * 0.08) - 0.01;
+  }
+  let top;
+  if (m <= 1.3) top = t130 + (1.3 - m) / 0.3 * 0.06;
+  else if (m >= 4) top = t400;
+  else {
+    const k = (Math.log(4) - Math.log(m)) / (Math.log(4) - Math.log(1.3));
+    top = t400 + (t130 - t400) * k;
+  }
+  if (u.defect === 'slow') top *= 1.6;
+  top = Math.max(top, 0.07);
+  if (u.defect === 'inertia' && m >= 2) top = 0.035;
+  return top + rnd(-0.004, 0.004);
+}
+
+// -------------------------------------------------------------
+// 試験器の出力
+// -------------------------------------------------------------
+function vRange() { return V_RANGES[S.tester.vRange]; }
+function iRange() { return I_RANGES[S.tester.iRange]; }
+function setV() { return vRange() * S.tester.v; }
+function setI() { return iRange() * S.tester.i; }
+function setP() { return S.tester.p * PHASE_MAX; } // ＋＝進み
+
+/** 試験器そのものに電源が来ているか */
+function testerSupplied() {
+  const w = S.wiring;
+  if (w.supply === 'vt') return !S.tester.dead && w.hv === 'live' && S.pas.closed !== null;
+  if (w.supply === 'load') return w.hv === 'live' && S.pas.closed;
+  return true;
+}
+function testerOn() { return S.tester.power && testerSupplied() && !S.tester.dead; }
+
+/** 慣性試験のときは出力時間を区切る */
+function outputActive() {
+  const T = S.tester;
+  if (!testerOn() || !T.running || T.set || T.error) return false;
+  if (T.inertia && NOW - T.tStart > T.inertiaMs / 1000) return false;
+  return true;
+}
+function outV() { return outputActive() ? setV() : 0; }
+function outI() { return outputActive() ? setI() : 0; }
+
+// -------------------------------------------------------------
+// SOG制御装置への入力
+// -------------------------------------------------------------
+function sogPowered() {
+  const w = S.wiring, T = S.tester;
+  const byAux = w.aux !== 'none' && T.aux && testerOn() && w.existingP === 'removed';
+  const byVt = w.existingP === 'connected' && w.hv === 'live' && S.pas.closed !== null && !S.vtBurnt;
+  return byAux || byVt;
+}
+
+/** 制御装置が受ける Io・Vo（大きさと位相） */
+function relayInputs() {
+  const w = S.wiring;
+  let io = 0, ioPh = setP();
+  if (w.cur === 'ok') io = outI();
+  if (w.cur === 'rev') { io = outI(); ioPh += 180; }
+  // 電圧
+  let vx = 0, vy = 0;
+  const v = outV();
+  if (w.volt === 'ok') vx = v;
+  else if (w.volt === 'rev') vx = -v;
+  else if (w.volt === 'float') vx = v * 0.03;   // 接地側が浮いていると、ほとんど加わらない
+  // 活線のときの残留電圧（配電線の不平衡）
+  if (w.hv === 'live' && S.pas.closed) {
+    vx += S.residual.mag * Math.cos(S.residual.ang * Math.PI / 180);
+    vy += S.residual.mag * Math.sin(S.residual.ang * Math.PI / 180);
+  }
+  const vo = Math.hypot(vx, vy);
+  const voPh = Math.atan2(vy, vx) * 180 / Math.PI;
+  return { io, vo, phase: normDeg(ioPh - voPh) };
+}
+
+function relayCondition(inp) {
+  if (!sogPowered() || S.relay.voDead) return false;
+  const uv = unitValues();
+  return inp.io >= uv.ipk && inp.vo >= uv.vpk && inp.phase <= uv.lead && inp.phase >= -uv.lag;
+}
+
+// -------------------------------------------------------------
+// 1コマ分の計算
+// -------------------------------------------------------------
+function step(now) {
+  NOW = now;
+  const T = S.tester, R = S.relay, w = S.wiring;
+
+  // ---- 電流開放エラー（EC OP）----
+  if (outputActive() && w.cur === 'none' && setI() >= EC_OP_LEVEL[iRange()]) {
+    if (T.errorSince === null) T.errorSince = now;
+    if (now - T.errorSince >= ERROR_DELAY) raiseError('EC OP', '電流出力回路が開路です。電流コードの接続、電流保護ヒューズ（F2）、コードの断線を確認してください。');
+  } else T.errorSince = null;
+
+  // ---- 制御装置 ----
+  const inp = relayInputs();
+  const cond = relayCondition(inp);
+  if (cond && !R.latched) {
+    if (!R.pending) {
+      // 条件が揃った時刻。急変（START）のときは START の時刻から数える
+      const start = (T.running && now - T.tStart < 0.05) ? T.tStart : now;
+      R.pending = { start, top: operateTime(inp.io / taps().io) };
+    }
+    const tOp = R.pending.start + R.pending.top;
+    if (now >= tOp) relayOperate(tOp);
+  } else if (!cond) {
+    R.pending = null;
+    R.latched = false;
+  }
+
+  // ---- 開閉器の開放 ----
+  if (S.pas.openAt !== null && now >= S.pas.openAt) {
+    const tOpen = S.pas.openAt;
+    S.pas.openAt = null;
+    S.pas.closed = false;
+    S.pas.needReset = true;
+    beep(180, 0.06, 'square');
+    say('開閉器（PAS）が開放しました。', 'warn');
+    // 活線で負荷側から試験器の電源を取っているとき：停電検知
+    if (w.supply === 'load' && T.power) {
+      const decay = w.cap === 'on' ? rnd(0.12, 0.3) : rnd(0.015, 0.035);
+      powerLoss(tOpen + decay);
+    }
+    renderSog();
+  }
+
+  // ---- 試験器のトリップ入力 ----
+  const det = tripDetected(now);
+  if (det && !T.detected) onTripDetected(det.time ?? now);
+  T.detected = !!det;
+
+  // ---- 慣性試験の終了 ----
+  if (T.running && T.inertia && now - T.tStart >= T.inertiaMs / 1000) {
+    if (now - T.tStart >= T.inertiaMs / 1000 + 0.15) finishInertia();
+  }
+
+  // 接点確認：閉じている間「ピー」
+  continuousBeep(testerOn() && T.check === 'b' && !!det);
+}
+
+function relayOperate(tOp) {
+  const R = S.relay, d = def(), w = S.wiring;
+  R.pending = null;
+  R.latched = true;
+  R.opCount++;
+  R.flags.gr = true;
+  R.lastOp = tOp;
+  if (S.tester.running) R.lastOpDuringRun = tOp;
+  if (R.unit.defect !== 'no_output') {
+    const tp = d.tripPoints.find((p) => p.id === w.trip) ?? d.tripPoints[0];
+    R.contactFrom = tOp;
+    R.contactUntil = tOp + (tp?.pulse ?? 0.1);
+    // Va–Vc（トリップ出力）は PAS制御線が付いていればPASを開放させる
+    if (w.pasCtl === 'connected' && S.pas.closed && S.pas.openAt === null) {
+      S.pas.openAt = tOp + rnd(0.05, 0.085);
+    }
+  }
+  renderSog();
+}
+
+/** 試験器のトリップ入力が「動作」を検出しているか。{time} を返す */
+function tripDetected(now) {
+  const T = S.tester, R = S.relay, w = S.wiring;
+  if (!testerOn()) return null;
+  if (w.trip === 'none') return null;
+  const tp = def().tripPoints.find((p) => p.id === w.trip);
+  if (!tp) return null;
+  const closed = now >= R.contactFrom && now <= R.contactUntil && R.contactFrom >= 0;
+  if (!closed) return null;
+  // 接点／電圧切換スイッチが合っていないと検出できない
+  if (tp.kind === 'contact' && T.contact !== 'a') return null;
+  if (tp.kind === 'voltage' && T.contact !== 'b') return null;
+  return { time: R.contactFrom };
+}
+
+function onTripDetected(t) {
+  const T = S.tester;
+  if (T.check === 'a') {
+    // トリップ：出力と時間計測を止める
+    if (T.running && !T.inertia) {
+      T.counter = t - T.tStart;
+      T.running = false;
+      beepTrip();
+      addRecord({ kind: 'trip', time: T.counter });
+      say(`継電器が動作しました。動作時間 ${(T.counter * 1000).toFixed(0)} ms`, '');
+    } else beepTrip();
+  } else {
+    // 接点確認：出力は止めない
+    addRecord({ kind: 'ccheck' });
+  }
+  render();
+}
+
+/** 活線連動：開閉器の開放で試験器の電源がなくなる */
+function powerLoss(t) {
+  const T = S.tester;
+  T.lostAt = t;
+  if (T.src === 'a') {
+    if (T.running) {
+      T.counter = t - T.tStart;
+      T.running = false;
+      addRecord({ kind: 'trip', time: T.counter, link: true });
+      say(`停電検知でカウンタが止まりました：${(T.counter * 1000).toFixed(0)} ms（継電器＋開閉器＋電圧減衰を含む）`, '');
+    }
+  } else {
+    T.running = false;
+    T.counter = null;
+    say('電源切換が「発電機」のため停電検知が働かず、時間が取れませんでした。活線連動試験は「商用電源」側にします。', 'err');
+  }
+  render();
+}
+
+function finishInertia() {
+  const T = S.tester, R = S.relay;
+  T.running = false;
+  const operated = R.lastOpDuringRun !== null && R.lastOpDuringRun >= T.tStart;
+  T.inertiaResult = operated ? 'fail' : 'pass';
+  addRecord({ kind: 'inertia', operated });
+  say(operated ? '慣性特性：継電器が動作しました（慣性キー点滅＝不合格）' : '慣性特性：継電器は動作しませんでした（慣性キー点灯＝合格）', operated ? 'err' : '');
+  render();
+}
+
+function raiseError(code, msg) {
+  const T = S.tester;
+  T.error = code;
+  T.running = false;
+  beep(880, 0.4);
+  say(`エラー ${code}：${msg}`, 'err');
+  render();
+}
+
+// -------------------------------------------------------------
+// 危険な結線・操作のチェック
+// -------------------------------------------------------------
+function checkHazards() {
+  const w = S.wiring, T = S.tester;
+  // 既設P1・P2を外さずに補助電源を加えた
+  if (w.aux !== 'none' && w.existingP === 'connected' && T.aux && testerOn()) {
+    hazard('backfeed', '逆昇圧の危険',
+      '開閉器から来ている既設のP1・P2を外さずに補助電源を加えました。開閉器内蔵VTが逆に昇圧され、高圧の主回路に約6600Vが出ます。停電作業中でも、作業者が感電するおそれがあり大変危険です。<br><br>必ず既設のP1・P2を制御装置の端子から外し、外した線は絶縁テープで絶縁してから補助電源をつなぎます。<br><small>（RDF-2A 取扱説明書 3.2.1・3.3.1 の警告、各SOGメーカーの取扱説明書）</small>');
+    T.aux = false;
+    if (w.hv === 'live') S.vtBurnt = true;
+    render();
+  }
+  // PAS内蔵VTから試験器の電源を取った
+  if (w.supply === 'vt' && T.power && w.hv === 'live') {
+    hazard('vt', '内蔵VTから電源を取っている',
+      '開閉器内蔵VTの定格負担は25VAしかありません。試験器（最大約200VA、補助電源込みで約700VA）の電源には使えず、VTを焼損するおそれがあります。<br><br>試験器の電源は別に用意します（900VA以上が目安）。');
+    S.tester.dead = true;
+    S.vtBurnt = true;
+    T.power = false;
+    render();
+  }
+  // 補助電源のP1・P2から試験器の電源を取る（説明書の警告）は、選択肢を用意しない
+  // 電圧コードをY1（センサ入力）につないだ
+  if (w.volt === 'y1' && outV() > 5) {
+    hazard('y1', '電圧要素の入力端子を間違えた',
+      'Y1は開閉器内のZPD（零相電圧検出器）からのセンサ入力です。数十mVの信号が入る端子に試験電圧を加えたため、制御装置の電圧検出回路を壊しました。<br><br>試験電圧は、テスト端子（T）と本体接地（またはZ2）の間に加えます。');
+    S.relay.voDead = true;
+  }
+  // 試験器を接地していない
+  if (w.earth === 'no' && T.power && !S.hazards.has('earth')) {
+    S.hazards.add('earth');
+    say('注意：試験器の接地端子がアースにつながっていません（説明書 3.1「本器の設置」）。', 'warn');
+  }
+  // 極性が逆
+  if (w.plug === 'rev' && T.power && T.aux && w.aux !== 'none' && !S.hazards.has('pol')) {
+    S.hazards.add('pol');
+    say('注意：極性確認ランプが消えたまま補助電源を出しています。P1・P2の極性が逆になり、P2側が接地されていると短絡します。プラグの差込みを逆にしてください。', 'warn');
+  }
+}
+
+function hazard(key, title, html) {
+  if (S.hazards.has(key)) return;
+  S.hazards.add(key);
+  beep(440, 0.6, 'sawtooth');
+  addRecord({ kind: 'hazard', text: title });
+  showModal('⚠ ' + title, html);
+}
+
+// -------------------------------------------------------------
+// 記録と判定
+// -------------------------------------------------------------
+function addRecord(r) {
+  const d = def(), t = taps();
+  const rec = {
+    no: S.records.length + 1,
+    when: new Date().toLocaleTimeString('ja-JP'),
+    model: d.model,
+    taps: { ...t },
+    I: setI(), V: setV(), P: setP(),
+    ...r,
+  };
+  classify(rec);
+  S.records.push(rec);
+  renderRecords();
+}
+
+function classify(rec) {
+  const d = def(), t = rec.taps;
+  const vset = voVolts(d, t.vo);
+  const okRange = (x, lo, hi) => x >= lo - 1e-9 && x <= hi + 1e-9;
+  const zone = d.phaseSwitch.find((p) => p.id === t.phase) ?? d.phaseSwitch[0];
+  rec.cond = `Io ${fmt(rec.I, 3)}A ／ Vo ${fmt(rec.V, 1)}V ／ ${phaseText(rec.P)}`;
+  if (rec.kind === 'hazard') { rec.item = '危険な結線・操作'; rec.meas = rec.text; rec.limit = '—'; rec.judge = 'ng'; return; }
+  if (rec.kind === 'inertia') {
+    rec.item = '慣性特性';
+    rec.meas = `${S.tester.inertiaMs}ms通電 → ${rec.operated ? '動作' : '不動作'}`;
+    rec.limit = '不動作（JIS：400％を0.05秒）';
+    const pct = rec.I / t.io * 100;
+    rec.judge = rec.operated ? 'ng' : 'ok';
+    if (Math.abs(pct - 400) > 40) rec.note = `試験電流が整定値の${pct.toFixed(0)}％（規定は400％）`;
+    return;
+  }
+  if (rec.kind === 'trip') {
+    const pct = rec.I / t.io * 100;
+    const near = [130, 400].find((p) => Math.abs(pct - p) / p <= 0.08);
+    rec.item = `動作時間${near ? `（${near}％）` : ''}${rec.link ? '・連動' : ''}`;
+    rec.meas = `${(rec.time * 1000).toFixed(0)} ms`;
+    if (!near) { rec.limit = '—'; rec.judge = 'na'; rec.note = `試験電流が整定値の${pct.toFixed(0)}％。130％か400％に合わせる`; return; }
+    const lim = timeLimits(d, t.time, near, rec.link);
+    if (!lim) { rec.limit = '—'; rec.judge = 'na'; return; }
+    rec.limit = `${lim[0].toFixed(2)}～${lim[1].toFixed(2)} 秒${rec.link ? '（連動 +0.1秒）' : ''}`;
+    rec.judge = okRange(rec.time, lim[0], lim[1]) ? 'ok' : 'ng';
+    checkTestVoltage(rec, vset);
+    return;
+  }
+  // 接点確認での動作値
+  const m = rec.I / t.io;
+  if (m >= 5) {
+    rec.item = rec.P >= 0 ? '位相特性（進み側）' : '位相特性（遅れ側）';
+    rec.meas = phaseText(rec.P);
+    const r = rec.P >= 0 ? zone.lead : zone.lag;
+    rec.limit = `${rec.P >= 0 ? '進み' : '遅れ'} ${r[0]}～${r[1]}°`;
+    rec.judge = okRange(Math.abs(rec.P), r[0], r[1]) ? 'ok' : 'ng';
+    checkTestVoltage(rec, vset);
+  } else if (rec.V >= vset * 1.25 && m < 1.25) {
+    rec.item = '動作電流値';
+    rec.meas = `${fmt(rec.I, 3)} A`;
+    const lo = t.io * (1 - d.tolerance.io), hi = t.io * (1 + d.tolerance.io);
+    rec.limit = `${fmt(lo, 3)}～${fmt(hi, 3)} A（整定 ${t.io}A ±${d.tolerance.io * 100}％）`;
+    rec.judge = okRange(rec.I, lo, hi) ? 'ok' : 'ng';
+    checkTestVoltage(rec, vset);
+    checkTestPhase(rec);
+  } else if (m >= 1.2) {
+    rec.item = '動作電圧値';
+    rec.meas = `${fmt(rec.V, 1)} V`;
+    const tol = S.wiring.volt === 'ok' ? d.tolerance.voT : d.tolerance.vo3;
+    const lo = vset * (1 - tol), hi = vset * (1 + tol);
+    rec.limit = `${lo.toFixed(0)}～${hi.toFixed(0)} V（${t.vo}％＝${vset}V ±${tol * 100}％、T端子入力）`;
+    rec.judge = okRange(rec.V, lo, hi) ? 'ok' : 'ng';
+    checkTestPhase(rec);
+  } else {
+    rec.item = '動作（項目を判別できない）';
+    rec.meas = rec.cond;
+    rec.limit = '—';
+    rec.judge = 'na';
+  }
+}
+function checkTestVoltage(rec, vset) {
+  const want = vset * 1.5;
+  if (Math.abs(rec.V - want) / want > 0.05) rec.note = (rec.note ? rec.note + '。' : '') + `試験電圧は整定の150％（${want.toFixed(0)}V）が規定`;
+}
+function checkTestPhase(rec) {
+  const want = def().test.phaseAngle();
+  if (Math.abs(rec.P - want) > 5) rec.note = (rec.note ? rec.note + '。' : '') + `位相は ${def().test.phaseAngleText()} で行う`;
+}
+function phaseText(p) {
+  if (Math.abs(p) < 0.5) return '0°';
+  return p > 0 ? `進み${p.toFixed(0)}°` : `遅れ${(-p).toFixed(0)}°`;
+}
+
+// -------------------------------------------------------------
+// 音
+// -------------------------------------------------------------
+function ac() {
+  if (!audio) { try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch { audio = null; } }
+  if (audio?.state === 'suspended') audio.resume();
+  return audio;
+}
+function beep(freq = 2000, dur = 0.08, type = 'square', delay = 0) {
+  const a = ac(); if (!a) return;
+  const o = a.createOscillator(), g = a.createGain();
+  o.type = type; o.frequency.value = freq; g.gain.value = 0.05;
+  o.connect(g); g.connect(a.destination);
+  const t0 = a.currentTime + delay;
+  o.start(t0); o.stop(t0 + dur);
+}
+function beepTrip() { beep(2200, 0.07); beep(2200, 0.07, 'square', 0.12); } // ピピッ
+let contOsc = null;
+function continuousBeep(on) {
+  const a = audio;
+  if (on && !contOsc && a) {
+    const o = a.createOscillator(), g = a.createGain();
+    o.type = 'square'; o.frequency.value = 2000; g.gain.value = 0.04;
+    o.connect(g); g.connect(a.destination); o.start();
+    contOsc = o;
+  } else if (!on && contOsc) { contOsc.stop(); contOsc = null; }
+}
+
+// -------------------------------------------------------------
+// 試験器の操作
+// -------------------------------------------------------------
+function say(text, cls = '') { const m = $('message'); m.textContent = text; m.className = 'message ' + cls; }
+
+function press(name) {
+  ac();
+  const T = S.tester;
+  if (!testerOn() && name !== 'power') { beep(300, 0.05); say('試験器の電源が入っていません。', 'warn'); return; }
+  switch (name) {
+    case 'vrange':
+      if (T.running) { beep(300, 0.1); say('出力中はレンジを変えられません。', 'warn'); return; }
+      T.vRange = (T.vRange + V_RANGES.length - 1) % V_RANGES.length; // 1000→500→250→25 の順
+      break;
+    case 'irange':
+      if (T.running) { beep(300, 0.1); say('出力中はレンジを変えられません。', 'warn'); return; }
+      T.iRange = (T.iRange + 1) % I_RANGES.length;
+      break;
+    case 'set':
+      if (T.running) { beep(300, 0.1); return; }
+      T.set = !T.set; T.error = null;
+      say(T.set ? '設定モード：継電器には出力せずに、メーターで出力値を合わせられます。' : '設定モードを解除しました。');
+      break;
+    case 'inertia':
+      if (T.running) return;
+      T.inertia = !T.inertia; T.inertiaResult = null; T.hzEdit = false;
+      say(T.inertia ? `慣性モード：出力時間 ${T.inertiaMs} ms。◀で桁移動、▲で数値を変更。` : '慣性モードを解除しました。');
+      break;
+    case 'hz':
+      if (T.running) return;
+      T.hzEdit = !T.hzEdit;
+      say(T.hzEdit ? '出力周波数の設定：◀キーで PLL → 50Hz → 60Hz と切り換わります。' : `出力周波数：${T.hz === 'PLL' ? 'PLL（電源同期）' : T.hz + 'Hz'}`);
+      break;
+    case 'left':
+      if (T.hzEdit) { T.hz = { PLL: '50', 50: '60', 60: 'PLL' }[T.hz]; }
+      else if (T.inertia) { T.inertiaDigit = (T.inertiaDigit + 1) % 4; }
+      break;
+    case 'up':
+      if (T.inertia && !T.running) {
+        const p = 10 ** T.inertiaDigit;
+        const digit = Math.floor(T.inertiaMs / p) % 10;
+        T.inertiaMs += (digit === 9 ? -9 * p : p);
+        if (T.inertiaMs < 1) T.inertiaMs = 1;
+      }
+      break;
+    case 'mode':
+      T.hzEdit = false;
+      T.counterMode = { msec: 'SEC', SEC: 'Hz', Hz: 'msec' }[T.counterMode];
+      break;
+    case 'start':
+      if (T.running) { T.counter = performance.now() / 1000 - T.tStart; T.running = false; say('出力を停止しました。'); break; }
+      if (T.error) T.error = null;
+      T.set = false; // 設定キー点灯中にSTARTを押すと設定モードを解除して出力
+      T.hzEdit = false;
+      T.running = true; T.tStart = performance.now() / 1000; T.counter = 0; T.inertiaResult = null;
+      S.relay.lastOpDuringRun = null;
+      checkHazards();
+      say(T.inertia ? `慣性特性試験：${T.inertiaMs} ms だけ出力します。` : '出力を開始しました。');
+      break;
+  }
+  render();
+}
+
+function toggle(name) {
+  ac();
+  const T = S.tester;
+  if (name === 'power') {
+    T.power = !T.power;
+    if (!T.power) { T.running = false; T.set = false; T.hzEdit = false; T.counter = null; T.error = null; }
+    else { T.dead = false; say(S.wiring.plug === 'ok' ? '電源が入りました。極性確認ランプを確認します。' : '電源が入りました。極性確認ランプが点きません。'); }
+  } else if (name === 'src') { T.src = T.src === 'a' ? 'b' : 'a'; }
+  else if (name === 'aux') { T.aux = !T.aux; if (T.aux && !testerOn()) say('試験器の電源が入っていないので、補助電源は出ません。', 'warn'); }
+  else if (name === 'contact') { T.contact = T.contact === 'a' ? 'b' : 'a'; }
+  else if (name === 'check') { T.check = T.check === 'a' ? 'b' : 'a'; }
+  checkHazards();
+  render();
+}
+
+// -------------------------------------------------------------
+// つまみ
+// -------------------------------------------------------------
+function setupKnob(id, key, min, max) {
+  const k = $(id);
+  let drag = null;
+  const apply = (val) => {
+    S.tester[key] = clamp(val, min, max);
+    checkHazards();
+    render();
+  };
+  k.addEventListener('pointerdown', (e) => {
+    ac(); k.setPointerCapture(e.pointerId);
+    drag = { y: e.clientY, x: e.clientX, v: S.tester[key] };
+  });
+  k.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const dy = drag.y - e.clientY, dx = e.clientX - drag.x;
+    const span = max - min;
+    // 上または右へドラッグで時計方向。Shiftで細かく
+    const gain = (e.shiftKey ? 0.1 : 1) * span / 400;
+    apply(drag.v + (dy + dx) * gain);
+  });
+  const end = () => { drag = null; };
+  k.addEventListener('pointerup', end);
+  k.addEventListener('pointercancel', end);
+  k.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const span = max - min;
+    const stepV = (e.shiftKey ? 0.0005 : 0.004) * span;
+    apply(S.tester[key] + (e.deltaY < 0 ? stepV : -stepV));
+  }, { passive: false });
+  k.addEventListener('keydown', (e) => {
+    const span = max - min;
+    const stepV = (e.shiftKey ? 0.0005 : 0.004) * span;
+    if (e.key === 'ArrowUp' || e.key === 'ArrowRight') { apply(S.tester[key] + stepV); e.preventDefault(); }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') { apply(S.tester[key] - stepV); e.preventDefault(); }
+    if (e.key === '0' || e.key === 'Home') { apply(key === 'p' ? 0 : 0); e.preventDefault(); }
+  });
+}
+function knobAngle(key) {
+  const v = S.tester[key];
+  if (key === 'p') return v * KNOB_ANGLE / 2;          // 中央が0°
+  return -KNOB_ANGLE / 2 + v * KNOB_ANGLE;
+}
+
+// 微調整ボタン（目盛りの1/500ずつ、長押しで連続）
+function setupFine() {
+  document.querySelectorAll('[data-fine]').forEach((b) => {
+    const [key, dir] = b.dataset.fine.split(':');
+    let timer = null;
+    const once = () => {
+      const span = key === 'p' ? 2 : 1;
+      S.tester[key] = clamp(S.tester[key] + Number(dir) * span / (key === 'p' ? 380 : 500), key === 'p' ? -1 : 0, 1);
+      checkHazards();
+      render();
+    };
+    b.addEventListener('pointerdown', () => { ac(); once(); timer = setInterval(once, 80); });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => b.addEventListener(ev, () => clearInterval(timer)));
+  });
+}
+
+// -------------------------------------------------------------
+// メーター描画
+// -------------------------------------------------------------
+function drawMeter(canvas, { value, full, min = 0, labels, unit, center = false, leftText, rightText }) {
+  const c = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  c.clearRect(0, 0, W, H);
+  const cx = W / 2, cy = H - 18, r = 140;
+  const a0 = Math.PI * 1.22, a1 = Math.PI * 1.78;
+  const ang = (x) => a0 + (a1 - a0) * (x - min) / (full - min);
+  c.strokeStyle = '#222'; c.fillStyle = '#222'; c.lineWidth = 1;
+  // 目盛り（50等分）
+  const div = center ? 76 : 50;
+  for (let i = 0; i <= div; i++) {
+    const x = min + (full - min) * i / div;
+    const a = ang(x);
+    const major = center ? (i % 10 === 8 || i === 38 || i % 10 === 3) : i % 5 === 0;
+    const len = (center ? (i === 38 ? 16 : i % 2 === 0 ? 9 : 5) : (i % 10 === 0 ? 16 : major ? 10 : 6));
+    c.beginPath();
+    c.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+    c.lineTo(cx + Math.cos(a) * (r - len), cy + Math.sin(a) * (r - len));
+    c.stroke();
+  }
+  c.beginPath(); c.arc(cx, cy, r, a0, a1); c.stroke();
+  c.font = '12px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  for (const [x, t] of labels) {
+    const a = ang(x);
+    c.fillText(t, cx + Math.cos(a) * (r - 28), cy + Math.sin(a) * (r - 28));
+  }
+  c.font = 'bold 13px sans-serif';
+  c.fillText(unit, cx, cy - 48);
+  if (leftText) { c.font = '11px sans-serif'; c.fillText(leftText, 30, 28); c.fillText(rightText, W - 30, 28); }
+  // 針
+  const v = clamp(value, min - (full - min) * 0.02, full + (full - min) * 0.02);
+  const a = ang(v);
+  c.strokeStyle = '#c00'; c.lineWidth = 2;
+  c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(a) * (r - 4), cy + Math.sin(a) * (r - 4)); c.stroke();
+  c.fillStyle = '#333'; c.beginPath(); c.arc(cx, cy, 6, 0, Math.PI * 2); c.fill();
+}
+
+function meterLabels(full) {
+  const out = [];
+  for (let i = 0; i <= 5; i++) {
+    const x = full * i / 5;
+    out.push([x, full >= 100 ? String(Math.round(x)) : String(+x.toFixed(2))]);
+  }
+  return out;
+}
+
+// -------------------------------------------------------------
+// 画面の更新
+// -------------------------------------------------------------
+function render() {
+  const T = S.tester;
+  const on = testerOn();
+  const shown = on && (T.set || outputActive());
+  const V = shown ? setV() : 0, I = shown ? setI() : 0, P = shown ? setP() : 0;
+
+  drawMeter($('m-v'), { value: V, full: vRange(), labels: meterLabels(vRange()), unit: `AC ${vRange()}V` });
+  drawMeter($('m-a'), { value: I, full: iRange(), labels: meterLabels(iRange()), unit: `AC ${iRange()}A` });
+  // 位相計：左が進み（LEAD）、右が遅れ（LAG）
+  drawMeter($('m-p'), {
+    value: -P, full: PHASE_MAX, min: -PHASE_MAX, center: true, unit: 'φ',
+    labels: [[-180, '180'], [-90, '90'], [0, '0'], [90, '90'], [180, '180']],
+    leftText: 'LEAD', rightText: 'LAG',
+  });
+  $('d-v').textContent = S.assist ? `${V.toFixed(vRange() < 100 ? 2 : 1)}V` : '';
+  $('d-a').textContent = S.assist ? `${I.toFixed(3)}A` : '';
+  $('d-p').textContent = S.assist ? phaseText(P) : '';
+
+  // レンジLED
+  $('v-range').replaceChildren(...V_RANGES.slice().reverse().map((r) => el('span', { class: V_RANGES[T.vRange] === r && on ? 'on' : '' }, `${r}V`)));
+  $('i-range').replaceChildren(...I_RANGES.slice().reverse().map((r) => el('span', { class: I_RANGES[T.iRange] === r && on ? 'on' : '' }, `${r}A`)));
+
+  // つまみ
+  for (const [id, key] of [['kn-v', 'v'], ['kn-i', 'i'], ['kn-p', 'p']]) {
+    $(id).querySelector('.cap').style.transform = `rotate(${knobAngle(key)}deg)`;
+  }
+
+  // キーのランプ
+  const lamp = (id, cls) => { const b = $(id); b.classList.remove('on', 'blink'); if (cls) b.classList.add(cls); };
+  const inWin = T.running && (!T.inertia || NOW - T.tStart <= T.inertiaMs / 1000);
+  lamp('k-set', on && (T.set || (T.inertia && inWin)) ? 'on' : null);
+  lamp('k-start', on && inWin ? 'on' : null);
+  lamp('k-inertia', on && T.inertia ? (T.inertiaResult === 'fail' ? 'blink' : 'on') : null);
+
+  // スイッチ
+  for (const [id, key] of [['sw-contact', 'contact'], ['sw-check', 'check'], ['sw-src', 'src']]) {
+    const b = $(id); const v = T[key];
+    b.textContent = v === 'a' ? b.dataset.a : b.dataset.b;
+    b.classList.toggle('b', v === 'b');
+  }
+  const ax = $('sw-aux'); ax.textContent = T.aux ? 'ON' : 'OFF'; ax.classList.toggle('b', T.aux);
+  const pw = $('sw-power'); pw.textContent = T.power ? 'ON' : 'OFF'; pw.classList.toggle('b', T.power);
+  $('lamp-pol').classList.toggle('on', on && S.wiring.plug === 'ok' && S.wiring.supply !== 'generator');
+
+  renderLcd();
+}
+
+function renderLcd() {
+  const T = S.tester, on = testerOn();
+  // 停電しても表示は約60秒保持される（説明書 1.5.2 表示器バックアップ時間）
+  const backup = !on && T.power && T.lostAt && NOW - T.lostAt < 60 && T.counter !== null;
+  $('lcd').classList.toggle('off', !on && !backup);
+  let main = '';
+  if (backup) main = T.counterMode === 'SEC' ? T.counter.toFixed(2) : String(Math.floor(T.counter * 1000));
+  else if (on) {
+    if (T.error) main = T.error;
+    else if (T.hzEdit) main = T.hz === 'PLL' ? 'PLL' : `${T.hz}`;
+    else if (T.inertia && !T.running && T.counter === 0) main = String(T.inertiaMs);
+    else if (T.inertia && !T.running && T.inertiaResult === null) main = String(T.inertiaMs);
+    else {
+      const t = T.running ? (performance.now() / 1000 - T.tStart) : (T.counter ?? 0);
+      if (T.counterMode === 'msec') main = String(Math.min(99999, Math.floor(t * 1000)));
+      else if (T.counterMode === 'SEC') main = Math.min(999.99, t).toFixed(2);
+      else main = String(Math.min(99999, Math.floor(t * freqOut())));
+    }
+  }
+  $('lcd-main').textContent = main || ' ';
+  const ind = (id, b) => $(id).classList.toggle('on', on && b);
+  ind('ind-pll', T.hz === 'PLL');
+  ind('ind-ms', T.counterMode === 'msec' || T.inertia);
+  ind('ind-sec', T.counterMode === 'SEC');
+  ind('ind-hz', T.counterMode === 'Hz' || T.hzEdit);
+  ind('ind-in', T.inertia);
+}
+function freqOut() { return S.tester.hz === 'PLL' ? (S.wiring.supply === 'generator' ? 60.4 : S.site.freq) : Number(S.tester.hz); }
+
+// ---- SOG制御装置 ----
+function renderSog() {
+  const d = def(), t = taps(), R = S.relay, uv = unitValues();
+  const powered = sogPowered();
+  const inp = relayInputs();
+  const tapBox = (title, list, key, fmtv) => el('div', { class: 'tap' }, [
+    el('div', { class: 'tap-title' }, title),
+    el('div', { class: 'tap-values' }, list.map((v) => el('button', {
+      type: 'button', class: t[key] === v ? 'sel' : '',
+      onclick: () => { t[key] = v; R.pending = null; renderSog(); renderGuide(); },
+    }, fmtv(v)))),
+  ]);
+  const children = [
+    el('div', { class: 'sog-name' }, [d.title, el('small', {}, `出典：${d.source}`)]),
+    el('div', { class: 'sog-grid' }, [
+      tapBox('動作電流整定（A）', d.ioTaps, 'io', (v) => v.toFixed(1)),
+      tapBox('動作電圧整定（％）', d.voTaps, 'vo', (v) => `${v}（${voVolts(d, v)}V）`),
+      tapBox('動作時間整定（秒）', d.timeTaps, 'time', (v) => v.toFixed(1)),
+      d.phaseSwitch.length > 1
+        ? tapBox('動作位相切替（Φo）', d.phaseSwitch.map((p) => p.id), 'phase', (id) => d.phaseSwitch.find((p) => p.id === id).label)
+        : el('div', { class: 'tap' }, [el('div', { class: 'tap-title' }, '動作位相'), el('div', {}, d.phaseSwitch[0].label)]),
+    ]),
+  ];
+  // 表示灯
+  const lampOn = {
+    '電源表示灯': powered,
+    '自己診断表示灯': powered && S.wiring.pasCtl === 'removed',
+    '微地絡検出・自己診断異常表示灯': powered && S.wiring.pasCtl === 'removed',
+    'Io表示灯': powered && inp.io >= uv.ipk,
+    'Vo表示灯': powered && inp.vo >= uv.vpk,
+  };
+  children.push(el('div', { class: 'sog-lamps' }, d.panel.lamps.map((n) => el('span', { class: 'sog-lamp' }, [el('i', { class: lampOn[n] ? 'on' : '' }), n]))));
+  children.push(el('div', { class: 'sog-flags' }, [
+    el('div', { class: 'flag' }, [el('b', { class: R.flags.gr ? 'on' : '' }), d.panel.flags[0]]),
+    el('div', { class: 'flag' }, [el('b', { class: R.flags.so ? 'on' : '' }), d.panel.flags[1]]),
+  ]));
+  children.push(el('div', { class: 'sog-buttons' }, [
+    el('button', { type: 'button', onclick: () => sogTest('gr') }, d.panel.tests[0]),
+    el('button', { type: 'button', onclick: () => sogTest('so') }, d.panel.tests[1]),
+    el('button', { type: 'button', onclick: () => { R.flags.gr = false; R.flags.so = false; renderSog(); } }, d.panel.reset),
+  ]));
+  // 端子台（使っている端子に色）
+  const used = new Set();
+  const w = S.wiring;
+  if (w.aux !== 'none') { used.add('P1'); used.add('P2'); }
+  if (w.cur !== 'none') { used.add('Kt'); used.add('Lt'); }
+  if (w.volt === 'ok' || w.volt === 'rev' || w.volt === 'float') { used.add('T'); if (w.volt !== 'float') used.add('Z2'); }
+  if (w.volt === 'y1') used.add('Y1');
+  if (w.trip === 'B') { used.add('Bc'); used.add('B1'); }
+  if (w.trip === 'V') { used.add('Va'); used.add('Vc'); }
+  children.push(el('div', {}, [el('small', {}, '端子台（黄色＝試験器のクリップをつないでいる端子）')]));
+  children.push(el('div', { class: 'terminal-strip' }, d.terminals.map((n) => el('span', { class: used.has(n) ? 'used' : '' }, n))));
+  $('sog').replaceChildren(el('div', { class: 'sog-box' }, children));
+
+  // 開閉器
+  const P = S.pas;
+  $('pas').replaceChildren(
+    el('div', {}, [el('strong', {}, '開閉器（PAS）'), '　', el('span', { class: 'pas-state ' + (P.closed ? 'closed' : 'open') }, P.closed ? '入' : '切（開放）')]),
+    el('div', { class: 'sog-buttons' }, [
+      el('button', { type: 'button', disabled: P.closed || !P.needReset, onclick: () => { P.needReset = false; say('操作ハンドルの「切」側を引いてリセットしました。'); renderSog(); } }, '操作ハンドル「切」側を引く（リセット）'),
+      el('button', { type: 'button', disabled: P.closed || P.needReset, onclick: () => { P.closed = true; say('開閉器を投入しました。'); renderSog(); render(); } }, '操作ハンドル「入」側を引く（投入）'),
+      el('button', { type: 'button', disabled: !P.closed, onclick: () => { P.closed = false; P.needReset = false; say('開閉器を手動で開放しました。'); renderSog(); render(); } }, '手動で開放'),
+    ]),
+    el('p', { class: 'hint' }, S.wiring.pasCtl === 'connected'
+      ? 'PAS制御線（Va・Vb・Vc）がつながっているので、制御装置が動作すると開閉器が開放します。'
+      : 'PAS制御線（Va・Vb・Vc）を外しているので、制御装置が動作しても開閉器は開放しません。'),
+  );
+}
+
+/** SOG表示の状態をまとめた文字列（変わったときだけ描き直すため） */
+function sogKey() {
+  const uv = unitValues(), inp = relayInputs(), p = sogPowered();
+  return [p, inp.io >= uv.ipk, inp.vo >= uv.vpk, S.relay.flags.gr, S.relay.flags.so, S.pas.closed, S.pas.needReset].join();
+}
+
+function sogTest(which) {
+  const R = S.relay;
+  if (!sogPowered()) { say('制御装置に制御電源が来ていません（電源表示灯が消えています）。', 'warn'); return; }
+  if (which === 'gr') R.flags.gr = true; else R.flags.so = true;
+  const tp = def().tripPoints.find((p) => p.id === S.wiring.trip) ?? def().tripPoints[0];
+  if (R.unit.defect !== 'no_output') {
+    R.contactFrom = NOW + 0.05; R.contactUntil = NOW + 0.05 + tp.pulse;
+    if (S.wiring.pasCtl === 'connected' && S.pas.closed) S.pas.openAt = NOW + 0.1;
+  }
+  say(`${which === 'gr' ? '地絡' : '過電流'}の試験スイッチを操作しました。`);
+  renderSog();
+}
+
+// ---- 結線 ----
+const WIRING_ITEMS = [
+  { key: 'hv', label: '① 高圧の状態', opts: [
+    ['dead', '停電（区分開閉器の一次側を停電させての試験）'],
+    ['live', '活線（PAS投入・受電中のまま試験）'],
+  ], hint: '活線では配電線の残留電圧が試験電圧に重なり、動作値がずれることがある。' },
+  { key: 'earth', label: '② 試験器の接地（2573形アースコード）', opts: [['yes', '接地端子 → 接地回路'], ['no', 'つないでいない']] },
+  { key: 'supply', label: '③ 試験器の電源（2571形電源コード）', opts: [
+    ['outlet', '別のAC100Vコンセント（商用）'],
+    ['generator', '発電機（900VA以上）'],
+    ['load', '開閉器の負荷側のコンセント（活線連動試験用）'],
+    ['vt', 'SOG制御装置のP1・P2（開閉器内蔵VT）'],
+  ], hint: '内蔵VTは定格負担25VA。試験器の電源には使えない。' },
+  { key: 'plug', label: '　 電源プラグの向き', opts: [['ok', '極性確認ランプが点く向き'], ['rev', '逆向き（ランプが消えたまま）']] },
+  { key: 'existingP', label: '④ 開閉器から来ている既設のP1・P2（内蔵VT）', opts: [
+    ['connected', '端子台につないだまま'],
+    ['removed', '端子台から外して絶縁テープで絶縁'],
+  ], hint: '補助電源を使うときは必ず外す。外さずに補助電源を加えると逆昇圧で主回路に約6600Vが出る。' },
+  { key: 'aux', label: '⑤ 補助電源コード（2572形）', opts: [
+    ['none', 'つながない（活線でVTから制御電源を取る）'],
+    ['ok', '赤クリップ→P1、黒クリップ→P2'],
+    ['rev', '赤クリップ→P2、黒クリップ→P1'],
+  ] },
+  { key: 'cur', label: '⑥ 電流コード（2574形）', opts: [
+    ['none', 'つながない'],
+    ['ok', '青クリップ（kt）→Kt、黒クリップ（lt）→Lt'],
+    ['rev', '青クリップ（kt）→Lt、黒クリップ（lt）→Kt（逆）'],
+  ] },
+  { key: 'volt', label: '⑦ 電圧コード（2575形）', opts: [
+    ['none', 'つながない'],
+    ['ok', '赤クリップ（Vo）→T、黒クリップ（E）→Z2・本体接地'],
+    ['rev', '赤クリップ（Vo）→Z2、黒クリップ（E）→T（逆）'],
+    ['float', '赤クリップ（Vo）→T、黒クリップ（E）はどこにもつながない'],
+    ['y1', '赤クリップ（Vo）→Y1、黒クリップ（E）→Z2'],
+  ], hint: '電圧要素の接地側は、必ず本体接地（またはZ2）につなぐ。' },
+  { key: 'trip', label: '⑧ トリップコード（2576形）', opts: () => [['none', 'つながない'], ...def().tripPoints.map((p) => [p.id, p.label])],
+    hint: '警報接点は無電圧接点 → 接点／電圧切換を「接点」。Va–Vcはトリップ出力（DC約140V） → 「電圧」。' },
+  { key: 'pasCtl', label: '⑨ PAS制御線 Va・Vb・Vc（開閉器のトリップコイルへ）', opts: [
+    ['connected', 'つないだまま（制御装置が動作すると開閉器が開く＝連動）'],
+    ['removed', '外して絶縁（制御装置だけの単体試験）'],
+  ] },
+  { key: 'cap', label: '⑩ 開閉器の負荷側の高圧進相コンデンサ', opts: [['off', '切り離してある'], ['on', 'つながっている']],
+    hint: '活線連動で時間を測るとき、コンデンサが残っていると電圧がゆっくり下がり、時間が長く出る。' },
+];
+
+function renderWiring() {
+  const w = S.wiring;
+  const rows = WIRING_ITEMS.map((it) => {
+    const opts = typeof it.opts === 'function' ? it.opts() : it.opts;
+    const sel = el('select', { onchange: (e) => { w[it.key] = e.target.value; onWiringChange(it.key); } },
+      opts.map(([v, t]) => el('option', { value: v, selected: w[it.key] === v }, t)));
+    const danger = (it.key === 'existingP' && w.existingP === 'connected' && w.aux !== 'none')
+      || (it.key === 'supply' && w.supply === 'vt') || (it.key === 'volt' && (w.volt === 'y1' || w.volt === 'float' || w.volt === 'rev'));
+    return el('div', { class: 'wire-row' + (danger ? ' danger' : '') }, [el('label', {}, it.label), sel, it.hint ? el('div', { class: 'hint' }, it.hint) : null]);
+  });
+  $('wiring').replaceChildren(
+    el('div', { class: 'sog-buttons' }, [
+      el('button', { type: 'button', onclick: () => presetWiring('unit') }, '停電・単体試験の結線にする'),
+      el('button', { type: 'button', onclick: () => presetWiring('link') }, '活線連動試験の結線にする'),
+      el('button', { type: 'button', onclick: () => presetWiring('none') }, '全部外す'),
+    ]),
+    el('p', { class: 'hint' }, '結線は自分で選んでください。ボタンは確認用の見本です。危ない組み合わせは赤く表示します。'),
+    ...rows,
+  );
+}
+
+function presetWiring(kind) {
+  const w = S.wiring;
+  if (kind === 'unit') Object.assign(w, { hv: 'dead', earth: 'yes', supply: 'outlet', plug: 'ok', existingP: 'removed', aux: 'ok', cur: 'ok', volt: 'ok', trip: 'B', pasCtl: 'removed', cap: 'off' });
+  if (kind === 'link') Object.assign(w, { hv: 'live', earth: 'yes', supply: 'load', plug: 'ok', existingP: 'connected', aux: 'none', cur: 'ok', volt: 'ok', trip: 'none', pasCtl: 'connected', cap: 'off' });
+  if (kind === 'none') Object.assign(w, { aux: 'none', cur: 'none', volt: 'none', trip: 'none', existingP: 'connected', pasCtl: 'connected' });
+  newResidual();
+  onWiringChange();
+}
+
+function onWiringChange(key) {
+  const w = S.wiring;
+  if (key === 'hv' || !S.residual) newResidual();
+  if (w.supply === 'generator' && S.tester.src === 'a') say('発電機を使うときは、電源切換スイッチを「発電機」にします（停電検知を無効にし、波形の歪みを許容）。', 'warn');
+  checkHazards();
+  renderWiring(); renderSog(); render(); renderGuide();
+}
+function newResidual() {
+  S.residual = S.wiring.hv === 'live' ? { mag: rnd(5, S.mode === 'training' ? 60 : 25), ang: rnd(-180, 180) } : { mag: 0, ang: 0 };
+}
+
+// ---- 手順ガイド ----
+const GUIDE_ITEMS = {
+  io: '動作電流値試験',
+  vo: '動作電圧値試験',
+  time: '動作時間試験（130％・400％）',
+  inertia: '慣性特性試験',
+  phase: '位相特性試験',
+  link: '活線連動試験',
+};
+let guideSel = 'io';
+
+function renderGuide() {
+  const d = def(), t = taps();
+  const vset = voVolts(d, t.vo);
+  const ph = d.test.phaseAngle();
+  const vrangeFor = (v) => V_RANGES.find((r) => r >= v * 1.05) ?? 1000;
+  const irangeFor = (i) => I_RANGES.find((r) => r >= i * 1.05) ?? 2.5;
+  const vt = vset * 1.5;
+  const it130 = t.io * 1.3, it400 = t.io * 4;
+  const ioForVo = t.io * d.test.voTest.ioPct / 100;
+  const lim130 = timeLimits(d, t.time, 130), lim400 = timeLimits(d, t.time, 400);
+  const zone = d.phaseSwitch.find((p) => p.id === t.phase) ?? d.phaseSwitch[0];
+
+  const target = el('div', { class: 'guide-target' }, [
+    el('strong', {}, `いまの整定：Io ${t.io}A ／ Vo ${t.vo}％（${vset}V） ／ 動作時間 ${t.time}秒 ／ ${zone.label}`),
+    el('table', {}, [
+      el('tr', {}, [el('th', {}, '試験'), el('th', {}, '試験器に合わせる値'), el('th', {}, '管理値')]),
+      el('tr', {}, [el('td', {}, '動作電流'), el('td', {}, `Vo ${vt.toFixed(0)}V（${vrangeFor(vt)}Vレンジ）・${d.test.phaseAngleText()}、電流を徐々に上げる（${irangeFor(t.io * 1.2)}Aレンジ）`), el('td', {}, `${(t.io * 0.9).toFixed(3)}～${(t.io * 1.1).toFixed(3)}A`)]),
+      el('tr', {}, [el('td', {}, '動作電圧'), el('td', {}, `Io ${ioForVo.toFixed(2)}A（${d.test.voTest.ioPct}％）・位相は同上、電圧を徐々に上げる`), el('td', {}, `${(vset * (1 - d.tolerance.voT)).toFixed(0)}～${(vset * (1 + d.tolerance.voT)).toFixed(0)}V（T端子入力）`)]),
+      el('tr', {}, [el('td', {}, '動作時間'), el('td', {}, `Vo ${vt.toFixed(0)}V、Io ${it130.toFixed(2)}A（130％）と ${it400.toFixed(2)}A（400％、${irangeFor(it400)}Aレンジ）`), el('td', {}, `130％：${lim130 ? lim130.map((x) => x.toFixed(2)).join('～') : '—'}秒／400％：${lim400 ? lim400.map((x) => x.toFixed(2)).join('～') : '—'}秒（単体）`)]),
+      el('tr', {}, [el('td', {}, '慣性特性'), el('td', {}, `Vo ${vt.toFixed(0)}V、Io ${it400.toFixed(2)}A（400％）を 50ms`), el('td', {}, '動作しないこと')]),
+      el('tr', {}, [el('td', {}, '位相特性'), el('td', {}, `Vo ${vt.toFixed(0)}V、Io ${d.test.phaseTest.ioA}A（2.5Aレンジ）`), el('td', {}, `遅れ${zone.lag[0]}～${zone.lag[1]}°、進み${zone.lead[0]}～${zone.lead[1]}°`)]),
+    ]),
+    el('small', {}, '※この表は Io・Vo の整定がいまの値のときの目安。JIS C 4609 は整定を最小にして試験する項目がある。メーカーの試験条件表に従う。'),
+  ]);
+
+  const steps = guideSteps(guideSel, { vt, it130, it400, ioForVo, vset, ph, d, t, vrangeFor, irangeFor });
+  $('guide').replaceChildren(
+    el('h3', {}, '試験値の目安'), target,
+    el('h3', {}, '手順'),
+    el('div', { class: 'sog-buttons' }, Object.entries(GUIDE_ITEMS).map(([k, v]) => el('button', { type: 'button', class: k === guideSel ? 'sel' : '', onclick: () => { guideSel = k; renderGuide(); } }, v))),
+    el('ol', { class: 'guide-steps' }, steps.map((s) => el('li', {}, s))),
+    el('h3', {}, `${d.maker}の注意事項`),
+    ...d.cautions.map((c) => el('div', { class: 'caution' }, c)),
+  );
+}
+
+function guideSteps(kind, p) {
+  const { vt, it130, it400, ioForVo, ph, d, vrangeFor, irangeFor } = p;
+  const prep = [
+    '［準備］電源スイッチOFF、電圧・電流つまみを0、位相つまみを0°、補助電源出力OFFにする。',
+    '［結線］「結線」タブで、既設P1・P2を外す → 補助電源 → 電流 → 電圧 → トリップの順につなぐ。',
+    '電源スイッチをON。極性確認ランプが点くことを確認する（点かなければプラグを逆に）。',
+    'Hzキーで出力周波数を確認（通常はPLL）。',
+    '補助電源出力をON。SOG制御装置の電源表示灯が点くことを確認する。',
+  ];
+  const phaseStep = `設定キーを押して点灯させ、位相計を見ながら位相つまみを ${phaseText(ph)} に合わせる（${d.test.phaseAngleText()}）。`;
+  switch (kind) {
+    case 'io': return [...prep,
+      '接点／電圧切換をトリップ接点に合わせる（警報接点なら「接点」）。動作確認スイッチを「接点確認」にする。',
+      `電流レンジを ${irangeFor(p.t.io * 1.2)}A、電圧レンジを ${vrangeFor(vt)}V にする。`,
+      `設定キーを点灯させ、電圧つまみで ${vt.toFixed(0)}V（整定の150％）に合わせる。`,
+      phaseStep, '設定キーを押して消灯させる。',
+      'START／STOPを押して出力を始める（ランプ点灯）。',
+      '電流つまみを時計方向にゆっくり回し、ブザーが「ピー」と鳴ったときの電流計を読む＝動作電流値。',
+      '（正確に取るには）一度ブザーが止まるまで電流を下げ、もう一度ゆっくり上げる。',
+      '電流・電圧・位相つまみを0に戻し、START／STOPで停止。制御装置の動作表示を復帰する。'];
+    case 'vo': return [...prep,
+      '動作確認スイッチを「接点確認」にする。',
+      `電圧レンジを整定電圧に合うレンジ（${vrangeFor(p.vset * 1.3)}V）、電流レンジを ${irangeFor(ioForVo)}A にする。`,
+      `設定キーを点灯させ、電流つまみで ${ioForVo.toFixed(2)}A（${d.test.voTest.ioPct}％）に合わせる。`,
+      phaseStep, '設定キーを押して消灯させる。',
+      'START／STOPで出力を始め、電圧つまみをゆっくり上げる。ブザーが鳴ったときの電圧計を読む＝動作電圧値。',
+      'つまみを0に戻して停止。動作表示を復帰する。'];
+    case 'time': return [...prep,
+      '動作確認スイッチを「トリップ」にする。MODEキーでカウンタをmsecにする。',
+      `電圧レンジ ${vrangeFor(vt)}V、電流レンジ ${irangeFor(it130)}A にする。`,
+      `設定キーを点灯させ、電圧 ${vt.toFixed(0)}V、電流 ${it130.toFixed(2)}A（130％）、位相 ${phaseText(ph)} に合わせる。`,
+      '設定キーを消灯させ、START／STOPを押す。継電器が動作すると出力と計測が止まり「ピピッ」と鳴る。カウンタの値が動作時間。',
+      '電流つまみを0に戻し、制御装置の動作表示を復帰する。',
+      `電流レンジを ${irangeFor(it400)}A にし、設定キーで ${it400.toFixed(2)}A（400％）に合わせて同じように測る。`,
+      'つまみを0に戻し、補助電源OFF、電源OFF、動作表示を復帰する。'];
+    case 'inertia': return [...prep,
+      '動作確認スイッチを「トリップ」にする。',
+      '慣性キーを押して点灯させ、カウンタが「50」（ms）であることを確認する。',
+      `電圧レンジ ${vrangeFor(vt)}V、電流レンジ ${irangeFor(it400)}A にする。`,
+      `設定キーを点灯させ、電圧 ${vt.toFixed(0)}V、電流 ${it400.toFixed(2)}A（400％）、位相 ${phaseText(ph)} に合わせて消灯させる。`,
+      'START／STOPを押す。50ms後に設定キーとSTARTのランプが消える。',
+      '継電器が動作していないことを確認する（慣性キー点灯＝合格、点滅＝不合格）。',
+      '慣性キーを押して消灯させ、つまみを0に戻す。'];
+    case 'phase': return [...prep,
+      '動作確認スイッチを「接点確認」にする。',
+      `電圧レンジ ${vrangeFor(vt)}V、電流レンジ 2.5A にする。`,
+      `設定キーを点灯させ、電圧 ${vt.toFixed(0)}V、電流 ${d.test.phaseTest.ioA}A に合わせる。位相つまみを反時計方向に回して LEAD 180° にする。`,
+      '設定キーを消灯させ、START／STOPで出力を始める。',
+      '位相つまみを時計方向（LAG方向）にゆっくり回し、ブザーが鳴った位相を読む＝進み側の動作位相角。',
+      'START／STOPで停止。設定キーを点灯させ、位相つまみを LAG 180° に合わせる。動作表示を復帰し、設定キーを消灯。',
+      'START／STOPで出力し、位相つまみを反時計方向（LEAD方向）にゆっくり回し、ブザーが鳴った位相を読む＝遅れ側の動作位相角。',
+      'つまみを0に戻して停止。動作表示を復帰する。'];
+    case 'link': return [
+      '「結線」タブで「活線連動試験の結線にする」を参考に結線する（トリップコードと補助電源コードは使わない。制御電源は開閉器内蔵VTから）。',
+      '試験器の電源は、開閉器の負荷側のコンセントから取る。負荷側の高圧進相コンデンサは切り離しておく。',
+      '開閉器を投入し、電源切換スイッチを「商用電源」にする（停電検知を使うため）。',
+      '電源ON。動作確認スイッチを「トリップ」、カウンタをmsecにする。',
+      `設定キーで電圧 ${vt.toFixed(0)}V、電流 ${it130.toFixed(2)}A（130％）、位相 ${phaseText(ph)} に合わせて消灯。`,
+      'START／STOPを押す。制御装置が動作して開閉器が開き、所内の停電でカウンタが止まる。この値が動作時間（開閉器と電圧減衰の時間を含む）。',
+      `管理値は、単体の管理値の上限に ${d.linkAdd} 秒を足した値。`,
+      '開閉器をリセット・投入して、400％でも同じように測る。'];
+  }
+  return [];
+}
+
+// ---- 記録 ----
+function renderRecords() {
+  const rows = S.records.map((r) => el('tr', {}, [
+    el('td', {}, String(r.no)),
+    el('td', {}, r.when),
+    el('td', {}, r.item),
+    el('td', {}, `${r.model} Io${r.taps.io}A Vo${r.taps.vo}% T${r.taps.time}s`),
+    el('td', {}, r.cond),
+    el('td', {}, r.meas),
+    el('td', {}, r.limit),
+    el('td', { class: r.judge }, { ok: '良', ng: '否', na: '—' }[r.judge] ?? '—'),
+    el('td', {}, r.note ?? ''),
+  ]));
+  $('records').replaceChildren(...[
+    S.records.length === 0 ? el('p', { class: 'hint' }, 'まだ記録がありません。継電器が動作すると、そのときの値をここに記録して管理値で判定します。') : null,
+    el('table', { class: 'rec' }, [
+      el('tr', {}, ['No', '時刻', '試験項目', '整定', '試験器の出力', '測定値', '管理値', '判定', '備考'].map((h) => el('th', {}, h))),
+      ...rows,
+    ]),
+  ].filter(Boolean));
+}
+
+function renderAnswer() {
+  const uv = unitValues(), u = S.relay.unit, d = def(), t = taps();
+  const box = $('answer');
+  box.hidden = false;
+  box.replaceChildren(
+    el('strong', {}, 'この個体の実際の値（いまの整定で）'),
+    el('ul', {}, [
+      el('li', {}, `動作電流値：${uv.ipk.toFixed(3)} A（整定 ${t.io}A）`),
+      el('li', {}, `動作電圧値：${uv.vpk.toFixed(1)} V（整定 ${voVolts(d, t.vo)}V）`),
+      el('li', {}, `動作位相：遅れ ${uv.lag.toFixed(0)}° ～ 進み ${uv.lead.toFixed(0)}°`),
+      el('li', {}, `動作時間：130％で約 ${(operateTime(1.3) * 1000).toFixed(0)} ms、400％で約 ${(operateTime(4) * 1000).toFixed(0)} ms`),
+      el('li', {}, `仕込んだ不良：${DEFECTS[u.defect]}`),
+      !uv.hzOk ? el('li', {}, '※出力周波数が制御電源の周波数と違うため、動作値に誤差が出ています。') : null,
+      S.wiring.hv === 'live' ? el('li', {}, `※活線のため残留電圧 約${S.residual.mag.toFixed(0)}V が重なっています。`) : null,
+    ]),
+  );
+}
+
+function exportCsv() {
+  const head = ['No', '時刻', '試験項目', '機種', 'Io整定A', 'Vo整定%', '時間整定s', '出力電流A', '出力電圧V', '位相deg(進み+)', '測定値', '管理値', '判定', '備考'];
+  const q = (s) => `"${String(s ?? '').replace(/"/g, '""')}"`;
+  const lines = [head.map(q).join(',')].concat(S.records.map((r) => [r.no, r.when, r.item, r.model, r.taps.io, r.taps.vo, r.taps.time, fmt(r.I, 3), fmt(r.V, 1), fmt(r.P, 0), r.meas, r.limit, { ok: '良', ng: '否' }[r.judge] ?? '', r.note].map(q).join(',')));
+  const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv' });
+  const a = el('a', { href: URL.createObjectURL(blob), download: `dgr-test-${Date.now()}.csv` });
+  document.body.append(a); a.click(); a.remove();
+}
+
+function showModal(title, html) {
+  $('modal-title').textContent = title;
+  $('modal-body').innerHTML = html; // 中身はこのファイル内の固定文だけ
+  $('modal').hidden = false;
+}
+
+// -------------------------------------------------------------
+// 起動
+// -------------------------------------------------------------
+function resetUnit() {
+  S.relay = makeUnit();
+  S.pas = { closed: true, needReset: false, openAt: null };
+  newResidual();
+  renderSog(); renderGuide(); renderWiring(); render();
+  $('answer').hidden = true;
+}
+
+function init() {
+  const rs = $('relay-select');
+  for (const [id, d] of Object.entries(RELAYS)) rs.append(el('option', { value: id }, `${d.maker} ${d.model}`));
+  rs.value = S.relayId;
+  rs.addEventListener('change', () => { S.relayId = rs.value; S.relay = null; resetUnit(); say(`被試験器を ${def().title} にしました。`); });
+  $('mode-select').addEventListener('change', (e) => { S.mode = e.target.value; resetUnit(); say(S.mode === 'training' ? '訓練モード：個体のばらつきが大きく、不良が入っていることがあります。' : '練習モード：ほぼ規定どおりの個体です。'); });
+  $('new-unit').addEventListener('click', () => { resetUnit(); say('新しい個体に替えました。'); });
+  $('assist').addEventListener('change', (e) => { S.assist = e.target.checked; render(); });
+
+  $('k-vrange').addEventListener('click', () => press('vrange'));
+  $('k-irange').addEventListener('click', () => press('irange'));
+  $('k-set').addEventListener('click', () => press('set'));
+  $('k-inertia').addEventListener('click', () => press('inertia'));
+  $('k-start').addEventListener('click', () => press('start'));
+  $('k-hz').addEventListener('click', () => press('hz'));
+  $('k-left').addEventListener('click', () => press('left'));
+  $('k-up').addEventListener('click', () => press('up'));
+  $('k-mode').addEventListener('click', () => press('mode'));
+  $('sw-power').addEventListener('click', () => toggle('power'));
+  $('sw-src').addEventListener('click', () => toggle('src'));
+  $('sw-aux').addEventListener('click', () => toggle('aux'));
+  $('sw-contact').addEventListener('click', () => toggle('contact'));
+  $('sw-check').addEventListener('click', () => toggle('check'));
+  setupKnob('kn-v', 'v', 0, 1);
+  setupKnob('kn-i', 'i', 0, 1);
+  setupKnob('kn-p', 'p', -1, 1);
+  setupFine();
+
+  document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('active', x === b));
+    document.querySelectorAll('.tab-body').forEach((x) => x.classList.toggle('active', x.id === 'tab-' + b.dataset.tab));
+    if (b.dataset.tab === 'sog') renderSog();
+  }));
+  $('rec-clear').addEventListener('click', () => { S.records = []; renderRecords(); });
+  $('rec-csv').addEventListener('click', exportCsv);
+  $('rec-print').addEventListener('click', () => window.print());
+  $('rec-answer').addEventListener('click', renderAnswer);
+  $('modal-close').addEventListener('click', () => { $('modal').hidden = true; });
+
+  resetUnit();
+  renderRecords();
+  say('電源スイッチを入れる前に、「結線」タブで結線してください。');
+
+  let lastSog = 0, lastSogKey = '';
+  const loop = () => {
+    const now = performance.now() / 1000;
+    step(now);
+    renderLcd();
+    if (S.tester.running || S.tester.set) render();
+    if (now - lastSog > 0.1) {
+      lastSog = now;
+      const k = sogKey();
+      if (k !== lastSogKey && $('tab-sog').classList.contains('active')) { lastSogKey = k; renderSog(); }
+    }
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+}
+
+// テスト・デバッグ用
+window.SIM = { S, press, toggle, presetWiring, unitValues, operateTime, step, def };
+
+init();

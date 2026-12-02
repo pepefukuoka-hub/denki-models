@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GR・DGRリレーテスタ 練習用シミュレータ（RDF-2A型の操作）</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="title">
+    <strong>DGR試験 練習用シミュレータ</strong>
+    <span class="sub">RDF-2A型リレーテスタの操作 × 方向性SOG制御装置</span>
+  </div>
+  <div class="top-ctrl">
+    <label>被試験器
+      <select id="relay-select"></select>
+    </label>
+    <label>モード
+      <select id="mode-select">
+        <option value="practice">練習（ほぼ規定どおりの個体）</option>
+        <option value="training">訓練（ばらつき大・不良が入ることがある）</option>
+      </select>
+    </label>
+    <button id="new-unit" type="button">個体を替える</button>
+    <label class="chk"><input type="checkbox" id="assist" checked> 数値表示</label>
+  </div>
+</header>
+
+<p class="disclaimer">
+  メーカー非公式の練習用ソフトです。操作と値は公開されている取扱説明書・製品資料をもとに再現していますが、実機と同じ動作を保証するものではありません。実際の試験は、必ずお手元の機器の取扱説明書に従ってください。
+</p>
+
+<main class="layout">
+  <!-- ======================= 試験器パネル ======================= -->
+  <section class="tester" aria-label="リレーテスタの前面パネル">
+    <div class="panel">
+      <div class="panel-name">2251 RDF-2A <span>GR・DGR RELAY TESTER（練習用）</span></div>
+
+      <!-- 上段：メーター -->
+      <div class="meters">
+        <figure class="meter"><canvas id="m-v" width="300" height="190"></canvas><figcaption>電圧計 <span id="d-v" class="digital"></span></figcaption></figure>
+        <figure class="meter"><canvas id="m-a" width="300" height="190"></canvas><figcaption>電流計 <span id="d-a" class="digital"></span></figcaption></figure>
+        <figure class="meter"><canvas id="m-p" width="300" height="190"></canvas><figcaption>位相計 <span id="d-p" class="digital"></span></figcaption></figure>
+      </div>
+
+      <!-- 中段：レンジ・つまみ -->
+      <div class="knobs">
+        <div class="knob-group">
+          <div class="range-keys" id="v-range"></div>
+          <button class="key small" id="k-vrange" type="button">電圧レンジ<br><small>V-RANGE</small></button>
+          <div class="knob" id="kn-v" tabindex="0" aria-label="電圧設定調整ツマミ"><div class="cap"><div class="mark"></div></div></div>
+          <div class="knob-label">電圧設定<br><small>VOLTAGE</small></div>
+          <div class="fine"><button type="button" data-fine="v:-1">◀</button><button type="button" data-fine="v:1">▶</button></div>
+        </div>
+        <div class="knob-group">
+          <div class="range-keys" id="i-range"></div>
+          <button class="key small" id="k-irange" type="button">電流レンジ<br><small>A-RANGE</small></button>
+          <div class="knob" id="kn-i" tabindex="0" aria-label="電流設定調整ツマミ"><div class="cap"><div class="mark"></div></div></div>
+          <div class="knob-label">電流設定<br><small>CURRENT</small></div>
+          <div class="fine"><button type="button" data-fine="i:-1">◀</button><button type="button" data-fine="i:1">▶</button></div>
+        </div>
+        <div class="knob-group">
+          <div class="range-keys phase-scale"><span>LEAD</span><span>0°</span><span>LAG</span></div>
+          <div class="spacer-key"></div>
+          <div class="knob" id="kn-p" tabindex="0" aria-label="位相設定ツマミ"><div class="cap"><div class="mark"></div></div></div>
+          <div class="knob-label">位相設定<br><small>時計方向＝LAG</small></div>
+          <div class="fine"><button type="button" data-fine="p:-1">◀</button><button type="button" data-fine="p:1">▶</button></div>
+        </div>
+
+        <!-- カウンタ -->
+        <div class="counter-group">
+          <div class="lcd" id="lcd">
+            <div class="lcd-main" id="lcd-main">&nbsp;</div>
+            <div class="lcd-ind">
+              <span id="ind-pll">PLL</span><span id="ind-ms">msec</span><span id="ind-sec">SEC</span><span id="ind-hz">Hz</span><span id="ind-in">INERTIA</span>
+            </div>
+          </div>
+          <div class="lcd-keys">
+            <button class="key tiny" id="k-hz" type="button">Hz</button>
+            <button class="key tiny" id="k-left" type="button" title="周波数の変更／慣性時間の桁移動">◀</button>
+            <button class="key tiny" id="k-up" type="button" title="慣性時間の変更">▲</button>
+            <button class="key tiny" id="k-mode" type="button">MODE</button>
+          </div>
+          <div class="main-keys">
+            <button class="key lamp" id="k-inertia" type="button">慣性<br><small>INERTIA</small></button>
+            <button class="key lamp" id="k-set" type="button">設定<br><small>SET</small></button>
+            <button class="key lamp start" id="k-start" type="button">START<br><small>STOP</small></button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 下段：スイッチ類 -->
+      <div class="switches">
+        <div class="sw">
+          <div class="sw-title">接点／電圧</div>
+          <button class="toggle" id="sw-contact" type="button" data-a="接点" data-b="電圧"></button>
+          <div class="sw-note">a/b接点 自動検出</div>
+        </div>
+        <div class="sw">
+          <div class="sw-title">動作確認</div>
+          <button class="toggle" id="sw-check" type="button" data-a="トリップ" data-b="接点確認"></button>
+          <div class="sw-note">TRIP／C.CHECK</div>
+        </div>
+        <div class="sw">
+          <div class="sw-title">補助電源出力</div>
+          <button class="toggle" id="sw-aux" type="button" data-a="OFF" data-b="ON"></button>
+          <div class="sw-note">5A ブレーカー</div>
+        </div>
+        <div class="sw">
+          <div class="sw-title">電源切換</div>
+          <button class="toggle" id="sw-src" type="button" data-a="商用電源" data-b="発電機"></button>
+          <div class="sw-note">POWER SOURCE</div>
+        </div>
+        <div class="sw">
+          <div class="sw-title">極性確認</div>
+          <div class="lamp-dot" id="lamp-pol"></div>
+          <div class="sw-note">POLARITY</div>
+        </div>
+        <div class="sw">
+          <div class="sw-title">電源</div>
+          <button class="toggle power" id="sw-power" type="button" data-a="OFF" data-b="ON"></button>
+          <div class="sw-note">POWER</div>
+        </div>
+      </div>
+      <div class="connectors">
+        <span>電圧出力／総合端子</span><span>電流出力</span><span>トリップ入力</span><span>補助電源出力</span><span>接地端子</span><span>電源入力</span>
+      </div>
+    </div>
+    <div id="message" class="message" role="status"></div>
+  </section>
+
+  <!-- ======================= 右側：タブ ======================= -->
+  <section class="side">
+    <nav class="tabs" role="tablist">
+      <button type="button" class="tab active" data-tab="sog">SOG制御装置</button>
+      <button type="button" class="tab" data-tab="wiring">結線</button>
+      <button type="button" class="tab" data-tab="guide">手順ガイド</button>
+      <button type="button" class="tab" data-tab="record">記録・判定</button>
+    </nav>
+
+    <div class="tab-body active" id="tab-sog">
+      <div class="sog" id="sog"></div>
+      <div class="pas" id="pas"></div>
+    </div>
+
+    <div class="tab-body" id="tab-wiring">
+      <div id="wiring"></div>
+    </div>
+
+    <div class="tab-body" id="tab-guide">
+      <div id="guide"></div>
+    </div>
+
+    <div class="tab-body" id="tab-record">
+      <div class="record-ctrl">
+        <button type="button" id="rec-clear">記録を消す</button>
+        <button type="button" id="rec-csv">CSVで保存</button>
+        <button type="button" id="rec-print">印刷</button>
+        <button type="button" id="rec-answer">答え合わせ（この個体の実際の値）</button>
+      </div>
+      <div id="answer" class="answer" hidden></div>
+      <div id="records"></div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <p>出典：ムサシインテック「2251 RDF-2A GR・DGRリレーテスタ 取扱説明書 第20版」、エナジーサポート「取扱説明書 過電流ロック形高圧気中開閉器 SOG」、戸上電機製作所「SOG制御装置(LTR)」製品資料、JIS C 4609。</p>
+</footer>
+
+<div class="modal" id="modal" hidden>
+  <div class="modal-box">
+    <h2 id="modal-title"></h2>
+    <div id="modal-body"></div>
+    <button type="button" id="modal-close">わかった</button>
+  </div>
+</div>
+
+<script src="relays.js"></script>
+<script src="sim.js"></script>
+</body>
+</html>

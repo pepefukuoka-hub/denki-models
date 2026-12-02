@@ -16,6 +16,8 @@ denki-models/
 │       ├─ pas.blend    Blenderの元データ（Git LFSで管理）
 │       ├─ pas.glb      Web表示用（普通のGitで管理）
 │       └─ pas.json     解説とメタデータ
+├─ simulators/          試験器の練習用シミュレータ
+│   └─ rdf-2a/          DGR試験（RDF-2A型リレーテスタ × 方向性SOG制御装置）
 ├─ viewer/              Three.jsのビューア（GitHub Pagesで公開）
 │   ├─ index.html
 │   ├─ main.js          画面と操作
@@ -34,6 +36,12 @@ denki-models/
 ```
 
 今は `pas.blend` と `pas.glb` はまだありません。glbが無い間、ビューアはjsonをもとに **仮の箱** を表示します。
+
+---
+
+## 練習用シミュレータ
+
+- [DGR試験 練習用シミュレータ](simulators/rdf-2a/)：RDF-2A型リレーテスタの操作で、エナジーサポート・戸上電機の方向性SOG制御装置を試験する練習ができる。`simulators/rdf-2a/index.html` を直接開いても動く。詳しくは [simulators/rdf-2a/README.md](simulators/rdf-2a/README.md)。
 
 ---
 
