@@ -988,7 +988,7 @@ function renderSog() {
   if (w.volt === 'y1') used.add('Y1');
   if (w.trip === 'B') { used.add('Bc'); used.add('B1'); }
   if (w.trip === 'V') { used.add('Va'); used.add('Vc'); }
-  children.push(el('div', {}, [el('small', {}, '端子台（黄色＝試験器のクリップをつないでいる端子）')]));
+  children.push(el('div', { class: 'term-label' }, [el('small', {}, '端子台（黄色＝試験器のクリップをつないでいる端子）')]));
   children.push(el('div', { class: 'terminal-strip' }, d.terminals.map((n) => el('span', { class: used.has(n) ? 'used' : '' }, n))));
   $('sog').replaceChildren(el('div', { class: 'sog-box' }, children));
 
