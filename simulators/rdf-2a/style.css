@@ -265,3 +265,18 @@ body.flat2d-ok:not(.mode3d):not(.relay-other):not(.paired) .flat-sog { display: 
 .f2-sogcase { max-width: 430px; margin: 0 auto; padding: 12px; background: linear-gradient(135deg, #6e6e6e, #565656); border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,.35), inset 0 0 0 1px #4a4a4a; }
 .f2-sogcase .f2-svg { border-radius: 3px; box-shadow: 0 1px 4px rgba(0,0,0,.5); }
 body.flat2d-ok:not(.mode3d):not(.relay-other):not(.paired) #sog :is(.sog-grid, .sog-lamps, .sog-flags, .sog-buttons, .terminal-strip, .term-label) { display: none; }
+/* ---- SOG制御装置と開閉器を並べる ---- */
+.equip-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px; margin-bottom: 10px; align-items: start; }
+.equip-col { min-width: 0; }
+.equip-title { font-weight: 700; font-size: 13px; margin: 0 0 4px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.pas-badge { font-size: 12px; padding: 1px 8px; border-radius: 10px; color: #fff; }
+.pas-badge.on { background: #c4271f; }
+.pas-badge.off { background: #23843f; }
+body.flat2d-ok:not(.mode3d):not(.paired) .flat-pas { display: block; }
+.flat-pas .f2-svg { border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,.35); }
+body.mode3d.relay-other .sog3d { display: none; }
+body.relay-other #col-sog .equip-title { display: none; }
+body.paired .equip-row { display: none; }
+body.role-relay .equip-row { display: grid; }
+@media (min-width: 1000px) { body.role-relay .equip-row { grid-template-columns: 1fr 1fr; } }
+.equip-col .stage-help { font-size: 10px; max-width: 70%; }

@@ -372,6 +372,105 @@
   }
 
   // ===========================================================
+  // 開閉器（PAS）：操作ハンドルの面（正面）と、背面の指針
+  //   tools/build_pas_cld.py と同じ寸法（mm）。原点は本体の底面中央、上が −y（画面の上）
+  // ===========================================================
+  const HANDLE_IN = 28, POINTER = 35;
+  function buildPas(host) {
+    // 表示範囲：x −560〜560、高さ −620〜600（mm）。画面では y を反転
+    const svg = s('svg', { viewBox: '-560 -620 1120 1080', class: 'f2-svg f2-pas', role: 'img', 'aria-label': '開閉器（PAS）' });
+    svg.appendChild(defs());
+    svg.appendChild(s('linearGradient', { id: 'f2-sky', x1: 0, y1: 0, x2: 0, y2: 1 }, [
+      s('stop', { offset: '0%', 'stop-color': '#a9c4dc' }), s('stop', { offset: '100%', 'stop-color': '#dfe9f1' })]));
+    svg.appendChild(s('rect', { x: -560, y: -620, width: 1120, height: 1080, fill: 'url(#f2-sky)' }));
+    const Y = (z) => -z;   // 高さ → 画面の y
+    const ref = {};
+    const root = s('g', {});
+    svg.appendChild(root);
+    // 腕金と取付金具
+    root.appendChild(s('rect', { x: -540, y: Y(600), width: 1080, height: 40, fill: '#8d9296', stroke: '#6b7074' }));
+    root.appendChild(s('rect', { x: -100, y: Y(590), width: 200, height: 12, fill: '#9ea3a6' }));
+    for (const x of [-45, 45]) root.appendChild(s('rect', { x: x - 6, y: Y(575), width: 12, height: 150, fill: '#9ea3a6' }));
+    root.appendChild(s('rect', { x: -100, y: Y(428), width: 200, height: 12, fill: '#9ea3a6' }));
+    // 口出線とゴムカバー（左＝電源、右＝負荷）
+    for (const sx of [-1, 1]) {
+      root.appendChild(s('path', { d: `M${sx * 175},${Y(285)} L${sx * 400},${Y(285)} L${sx * 540},${Y(130)}`, fill: 'none', stroke: '#111', 'stroke-width': 22, 'stroke-linejoin': 'round' }));
+      for (let i = 0; i < 12; i++) {
+        const x0 = sx * (175 + i * 14);
+        root.appendChild(s('rect', { x: Math.min(x0, x0 + sx * 14), y: Y(285) - (i % 2 ? 31 : 36), width: 14, height: (i % 2 ? 62 : 72), rx: 3, fill: i % 2 ? '#141414' : '#262626' }));
+      }
+      root.appendChild(s('text', { x: sx * 400, y: Y(330), 'text-anchor': 'middle', 'font-size': 34, fill: '#334', text: sx < 0 ? '電源側' : '負荷側' }));
+    }
+    // 本体
+    root.appendChild(s('rect', { x: -140, y: Y(140), width: 280, height: 140, rx: 8, fill: '#a9adab' }));
+    root.appendChild(s('rect', { x: -170, y: Y(154), width: 340, height: 14, rx: 3, fill: '#9ca09e' }));
+    root.appendChild(s('rect', { x: -155, y: Y(400), width: 310, height: 246, rx: 12, fill: '#b4b8b6', stroke: '#8f9391', 'stroke-width': 2 }));
+    root.appendChild(s('rect', { x: -163, y: Y(416), width: 326, height: 22, rx: 8, fill: '#b9bdbb', stroke: '#8f9391', 'stroke-width': 2 }));
+    root.appendChild(s('rect', { x: -130, y: Y(115), width: 170, height: 90, fill: '#d9dbd6', stroke: '#777', 'stroke-width': 2 }));
+    root.appendChild(s('text', { x: -45, y: Y(80), 'text-anchor': 'middle', 'font-size': 18, fill: '#333', text: '銘板（練習用）' }));
+    root.appendChild(s('rect', { x: 52, y: Y(90), width: 40, height: 40, fill: '#d8322b' }));
+    root.appendChild(s('rect', { x: 92, y: Y(90), width: 40, height: 40, fill: '#2e9d4e' }));
+    root.appendChild(s('text', { x: 72, y: Y(58), 'text-anchor': 'middle', 'font-size': 28, 'font-weight': 700, fill: '#fff', text: '入' }));
+    root.appendChild(s('text', { x: 112, y: Y(58), 'text-anchor': 'middle', 'font-size': 28, 'font-weight': 700, fill: '#fff', text: '切' }));
+    // 制御線
+    root.appendChild(s('line', { x1: 90, y1: Y(0), x2: 90, y2: Y(-560), stroke: '#2b2b2b', 'stroke-width': 18 }));
+    // 操作ハンドル（軸は高さ 255）
+    const PZ = 255, L = 300;
+    const hd = s('g', {}, [
+      s('rect', { x: -L, y: -22, width: 2 * L, height: 44, rx: 10, fill: '#d7d9d6', stroke: '#9b9e9b', 'stroke-width': 3 }),
+      s('circle', { cx: -L - 12, cy: 0, r: 20, fill: 'none', stroke: '#8c9196', 'stroke-width': 9 }),
+      s('circle', { cx: L + 12, cy: 0, r: 20, fill: 'none', stroke: '#8c9196', 'stroke-width': 9 }),
+      s('circle', { r: 26, fill: 'url(#f2-chrome)' })]);
+    const hdHolder = s('g', { transform: `translate(0 ${Y(PZ)})` }, [hd]);
+    root.appendChild(hdHolder);
+    // 操作ひもと握り（クリックで引く）
+    ref.ropes = {};
+    for (const [nm, col, label] of [['close', '#d8322b', '「入」のひも'], ['open', '#2e9d4e', '「切」のひも']]) {
+      const line = s('line', { stroke: '#f1efe6', 'stroke-width': 7 });
+      const grip = s('rect', { width: 40, height: 90, rx: 14, fill: col, stroke: '#0005', 'stroke-width': 3 });
+      const g = s('g', {}, [title(label + '（クリックで引く）'), line, grip]);
+      root.appendChild(clickable(g, () => SIM.pasRope(nm)));
+      ref.ropes[nm] = { line, grip, pull: 0 };
+    }
+    // 背面の指針（右上の小窓）
+    const ptr = s('g', {}, [s('rect', { x: -6, y: -150, width: 12, height: 150, rx: 4, fill: '#f4d23a' }), s('circle', { r: 16, fill: '#5c6064' })]);
+    svg.appendChild(s('g', { transform: 'translate(370 -500) scale(0.82)' }, [
+      s('rect', { x: -200, y: -130, width: 400, height: 260, rx: 14, fill: '#2c2f33', stroke: '#fff', 'stroke-width': 6 }),
+      s('text', { x: -195 + 14, y: -96, 'font-size': 28, fill: '#cfd3d6', text: '背面の指針' }),
+      s('text', { x: -105, y: 10, 'text-anchor': 'middle', 'font-size': 78, 'font-weight': 700, fill: '#e0302a', text: '入' }),
+      s('text', { x: 105, y: 10, 'text-anchor': 'middle', 'font-size': 78, 'font-weight': 700, fill: '#2fa44f', text: '切' }),
+      s('g', { transform: 'translate(0 110)' }, [ptr])]));
+    host.appendChild(svg);
+    Object.assign(ref, { hd, ptr, root, PZ, L, hAng: HANDLE_IN, pAng: POINTER, shake: 0, prev: null });
+    return ref;
+  }
+  function updatePas(ref, dt) {
+    const P = SIM.S.pas;
+    const prev = ref.prev ?? { closed: P.closed, needReset: P.needReset };
+    if (prev.closed && !P.closed && P.needReset) ref.shake = 0.35;
+    if ((prev.closed && !P.closed && !P.needReset) || (!P.closed && prev.needReset && !P.needReset)) ref.ropes.open.pull = 1;
+    if (!prev.closed && P.closed) ref.ropes.close.pull = 1;
+    ref.prev = { closed: P.closed, needReset: P.needReset };
+    const hGoal = (P.closed || P.needReset) ? HANDLE_IN : -HANDLE_IN;
+    const pGoal = P.closed ? -POINTER : POINTER;   // 画面：入＝左に傾く
+    ref.hAng += (hGoal - ref.hAng) * Math.min(1, dt * (hGoal > ref.hAng ? 22 : 7));
+    ref.pAng += (pGoal - ref.pAng) * Math.min(1, dt * 30);
+    ref.hd.setAttribute('transform', `rotate(${ref.hAng.toFixed(2)})`);   // 画面の時計回り＝右の端が下がる＝「入」
+    ref.ptr.setAttribute('transform', `rotate(${ref.pAng.toFixed(2)})`);
+    ref.shake = Math.max(0, ref.shake - dt);
+    ref.root.setAttribute('transform', ref.shake > 0 ? `translate(${((Math.random() - 0.5) * 14).toFixed(1)} ${((Math.random() - 0.5) * 8).toFixed(1)})` : '');
+    const a = ref.hAng * DEG;
+    for (const [nm, sx] of [['close', 1], ['open', -1]]) {
+      const r = ref.ropes[nm];
+      r.pull = Math.max(0, r.pull - dt * 2.5);
+      const rx = sx * (ref.L + 12) * Math.cos(a), ry = -ref.PZ + sx * (ref.L + 12) * Math.sin(a) + 20;
+      const gy = 380 + 50 * Math.sin(Math.min(1, r.pull) * Math.PI);
+      r.line.setAttribute('x1', rx); r.line.setAttribute('y1', ry); r.line.setAttribute('x2', rx); r.line.setAttribute('y2', gy);
+      r.grip.setAttribute('x', rx - 20); r.grip.setAttribute('y', gy);
+    }
+  }
+
+  // ===========================================================
   // 組み立て
   // ===========================================================
   function init() {
@@ -395,11 +494,14 @@
       ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => b.addEventListener(ev, () => clearInterval(timer)));
     });
 
-    const sog = document.getElementById('sog');
     const sHost = document.createElement('div');
     sHost.className = 'flat2d flat-sog';
     sHost.innerHTML = '<div class="f2-sogcase"></div>';
-    sog.parentNode.insertBefore(sHost, sog);
+    document.getElementById('col-sog').appendChild(sHost);
+    const pHost = document.createElement('div');
+    pHost.className = 'flat2d flat-pas';
+    document.getElementById('col-pas').appendChild(pHost);
+    const pRef = buildPas(pHost);
     const sRef = buildSog(sHost.querySelector('.f2-sogcase'));
     document.body.classList.add('flat2d-ok');
 
@@ -409,6 +511,7 @@
       const dt = Math.min(0.1, (now - last) / 1000); last = now;
       if (tHost.offsetParent !== null) updateTester(tRef, cur, dt, extra);
       if (sHost.offsetParent !== null) updateSog(sRef);
+      if (pHost.offsetParent !== null) updatePas(pRef, dt);
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);

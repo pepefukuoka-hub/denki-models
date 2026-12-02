@@ -34,7 +34,7 @@
     <button id="new-unit" type="button">個体を替える</button>
     <label class="chk"><input type="checkbox" id="assist" checked> 数値表示</label>
     <button id="view-toggle" type="button" hidden>平面の表示にする</button>
-    <button id="link-open" type="button" hidden title="iPad＝試験器、スマホ＝継電器（SOG制御装置）">📱 2台で使う</button>
+    <button id="link-open" type="button" hidden title="この端末＝試験器。ほかの端末（スマホ・パソコン）＝継電器と開閉器">📱 2台以上で使う</button>
   </div>
 </header>
 
@@ -168,11 +168,26 @@
     </nav>
 
     <div class="tab-body active" id="tab-sog">
-      <div class="stage3d sog3d" id="s3d">
-        <div class="stage-canvas">
-          <button type="button" class="stage-home" title="視点を戻す">⟲ 視点</button>
-          <div class="stage-help">整定タップ・位相切替：クリックで切り換え／試験スイッチ・表示復帰：クリック／扉：クリックで開け閉め</div>
-          <div class="stage-tip" hidden></div>
+      <div class="equip-row">
+        <div class="equip-col" id="col-sog">
+          <div class="equip-title">SOG制御装置</div>
+          <div class="stage3d sog3d" id="s3d">
+            <div class="stage-canvas">
+              <button type="button" class="stage-home" title="視点を戻す">⟲ 視点</button>
+              <div class="stage-help">整定タップ・位相切替：クリックで切り換え／試験スイッチ・表示復帰：クリック／扉：クリックで開け閉め</div>
+              <div class="stage-tip" hidden></div>
+            </div>
+          </div>
+        </div>
+        <div class="equip-col" id="col-pas">
+          <div class="equip-title">開閉器（PAS）<span class="pas-badge" id="pas-badge"></span></div>
+          <div class="stage3d pas3d" id="p3d">
+            <div class="stage-canvas">
+              <button type="button" class="stage-home" title="視点を戻す">⟲ 視点</button>
+              <div class="stage-help">操作ひも：右（赤）＝「入」、左（緑）＝「切」。握りをクリックで引く／右上は背面の指針</div>
+              <div class="stage-tip" hidden></div>
+            </div>
+          </div>
         </div>
       </div>
       <div class="sog" id="sog"></div>
@@ -206,7 +221,7 @@
 
 <div class="modal" id="link-modal" hidden>
   <div class="modal-box">
-    <h2>2台で使う（iPad＝試験器、スマホ＝継電器）</h2>
+    <h2>2台以上で使う（この端末＝試験器、ほかの端末＝継電器と開閉器）</h2>
     <div id="link-body"></div>
     <button type="button" id="link-close">閉じる</button>
   </div>

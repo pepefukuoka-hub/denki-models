@@ -7,6 +7,12 @@
       "glb": "../models/pas/pas.glb"
     },
     {
+      "id": "pas-cld",
+      "name": "方向性過電流ロック形 PAS（VT内蔵形、SOG用、練習用）",
+      "json": "../models/pas-cld/pas-cld.json",
+      "glb": "../models/pas-cld/pas-cld.glb"
+    },
+    {
       "id": "rdf-2a",
       "name": "RDF-2A型 GR・DGRリレーテスタ（練習用）",
       "json": "../models/rdf-2a/rdf-2a.json",

@@ -1,0 +1,57 @@
+{
+  "id": "pas-cld",
+  "name": "方向性過電流ロック形 高圧気中開閉器（VT内蔵形・SOG用 PAS、練習用）",
+  "category": "開閉器",
+  "summary": "責任分界点に置く区分開閉器。SOG制御装置が構内の地絡を検出するとトリップコイルで開き、波及事故を防ぐ。過電流（短絡）のときは自分では切らずにロックし、配電線が停電してから開く（過電流蓄勢トリップ）。内蔵VTが制御装置の電源になる。",
+  "standards": [
+    "JIS C 4607（引外し形高圧交流負荷開閉器）",
+    "JIS C 4609（高圧受電用地絡方向継電装置）※組み合わせる SOG制御装置",
+    "高圧受電設備規程（JEAC 8011）区分開閉器の施設 【要確認：版と条項】",
+    "電気設備技術基準 第15条（地絡に対する保護対策）【要確認】"
+  ],
+  "parts": [
+    { "id": "part_tank", "name": "本体（外箱）", "description": "開閉機構・消弧室・ZCT・ZPD・VT を収めた密閉の箱。外形寸法は取扱説明書の図の縦横比からの推測（幅約310・奥行約400・高さ約400mm）。", "inspection": "さび、塗装のはがれ、パッキンの劣化、雨水の侵入跡、異音・異臭。" },
+    { "id": "part_tank__flange", "name": "上下の箱のつなぎ（フランジ）", "description": "上下の箱を合わせてボルトで締めた部分。", "inspection": "ボルトのゆるみ、すき間、さび。" },
+    { "id": "part_bushing", "name": "ブッシング", "description": "電源側（ハンドルに向かって左）と負荷側（右）に3相ずつ。取扱説明書 p.8：左に電源、右に負荷をつなぐ。", "inspection": "汚損、ひび、トラッキング跡。" },
+    { "id": "part_bushing_boot", "name": "ゴムカバー（蛇腹）", "description": "ブッシングと口出線の根元を雨から守るゴムのカバー。", "inspection": "ひび割れ、硬化、ずれ。" },
+    { "id": "part_lead_wire", "name": "口出線", "description": "高圧の口出線。取扱説明書 p.8：根元を過度に曲げない。水切りのため下向きにして取り付ける。", "inspection": "被覆の劣化、端末処理部の異常、張力のかかり方。" },
+    { "id": "part_operating_handle", "name": "操作ハンドル", "description": "操作ひもで入・切する。右のひも（赤）を引くと「入」、左のひも（緑）を引くと「切」（取扱説明書 p.22）。トリップしても、ハンドルは「入」の位置のまま（ハンドル自由引外し）。投入する前に「切」のひもを最後まで引いてリセットする。操作力 100〜300N。", "inspection": "変形・さび。開閉操作が円滑にできること（JEM-TR173 による点検項目、p.36）。" },
+    { "id": "part_operating_handle__boss", "name": "ハンドルの軸受け", "description": "操作ハンドルの回転の中心。", "inspection": "がた、さび。" },
+    { "id": "part_position_indicator", "name": "指針（入・切の表示）", "description": "開閉器の本当の入・切は指針で確かめる（取扱説明書 p.22）。トリップしたとき、ハンドルは「入」の位置のままでも指針は「切」を示す。モデルでは背面に付けた（位置は推測）。", "inspection": "手動操作とトリップ動作に連動して、指針が円滑に動くか（p.36）。地上から見えるか。" },
+    { "id": "part_position_indicator__dial", "name": "指針の目盛り板", "description": "見る人から左が「入」、右が「切」（モデルでの配置。推測）。", "inspection": "汚れや退色で読めなくなっていないか。" },
+    { "id": "part_rope_tags", "name": "操作ひもの札", "description": "「入」（赤）・「切」（緑）。操作用握りは、ハンドルに向かって右のひもに「入」、左のひもに「切」を付ける（p.8）。", "inspection": "札・握りが外れていないか。" },
+    { "id": "part_nameplate", "name": "銘板", "description": "定格電圧 7.2kV、定格電流 200/300/400A、ロック電流値 600±180A（取扱説明書 p.2）。モデルの銘板は練習用で、メーカー名は入れていない。", "inspection": "形式・製造年を点検記録と照合する。" },
+    { "id": "part_mounting_bracket", "name": "取付金具", "description": "U ボルトと六角ナット（M12）で腕金に取り付ける（p.3）。", "inspection": "ボルトのゆるみ、さび、傾き。" },
+    { "id": "part_control_cable", "name": "制御線（11心、シールド付き）", "description": "SOG制御装置の端子台につなぐ。Z1・Z2・Y1・T（零相）、P1・P2（内蔵VTの電源）、Va・Vb・Vc（トリップ）、Kt・Lt（試験用）。", "inspection": "被覆の損傷、たるみ、固定の状態。絶縁抵抗 10MΩ以上（DC500V、p.36）。" },
+    { "id": "part_ground_terminal", "name": "接地端子（A種接地）", "description": "M8 ボルト。接地線 5.5mm² または 14mm²（p.3）。", "inspection": "接地線の断線、端子のゆるみや腐食。" },
+    { "id": "part_tank__bolts", "name": "フランジのボルト", "description": "上下の箱を締めるボルト。", "inspection": "ゆるみ、さび。" },
+    { "id": "part_tank__feet", "name": "脚", "description": "本体の底の脚。", "inspection": "さび。" },
+    { "id": "part_tank__lid", "name": "ふた", "description": "本体の上のふた。", "inspection": "パッキンの劣化。" }
+  ],
+  "ports": [
+    { "id": "port_primary_R", "type": "high_voltage", "phase": "R", "side": "primary" },
+    { "id": "port_primary_S", "type": "high_voltage", "phase": "S", "side": "primary" },
+    { "id": "port_primary_T", "type": "high_voltage", "phase": "T", "side": "primary" },
+    { "id": "port_secondary_R", "type": "high_voltage", "phase": "R", "side": "secondary" },
+    { "id": "port_secondary_S", "type": "high_voltage", "phase": "S", "side": "secondary" },
+    { "id": "port_secondary_T", "type": "high_voltage", "phase": "T", "side": "secondary" },
+    { "id": "port_control", "type": "control" },
+    { "id": "port_ground", "type": "ground" },
+    { "id": "port_mount", "type": "mount" }
+  ],
+  "inspection": {
+    "monthly": [
+      "指針が「入」になっているか（地上から目視）",
+      "本体や口出線に異常な音、におい、変色がないか",
+      "操作ひもが固定されているか（切ったときは「切」のひもを固定し、その上に「入」のひもを固定する。p.22）"
+    ],
+    "annual": [
+      "開閉操作を数回して、円滑にできること（ハンドル操作荷重 100〜300N）",
+      "操作用ロープが装柱金具などに引っかかっていないか、切れるおそれはないか",
+      "手動操作・トリップ動作に連動して指針が円滑に動くか",
+      "絶縁抵抗：主回路端子－外箱 100MΩ以上（DC1000V）、制御口出線－外箱 10MΩ以上（DC500V）",
+      "SOG制御装置と組み合わせた動作試験（動作電流・動作電圧・動作時間・位相特性）"
+    ]
+  },
+  "notes": "出典：エナジーサポート「取扱説明書 過電流ロック形高圧気中開閉器 SOG（200A,300A,400A）」p.2（仕様）、p.3（各部名称）、p.8（配線・操作ひも）、p.22（ハンドル操作・指針）、p.36（点検記録簿）。外形寸法・指針の位置・外装色は取扱説明書に載っていないため推測。メーカー名とロゴは入れていない（練習用の非公式モデル）。"
+}

@@ -44,6 +44,7 @@ async function makeStage(host, glbUrl, jsonUrl, view) {
   const nodes = {};
   gltf.scene.traverse((o) => { nodes[o.name] = o; });
   const parts = Object.fromEntries((info.parts ?? []).map((p) => [p.id, p]));
+  Object.assign(parts, view.extraParts ?? {});   // モデルにない部品（操作ひもなど）の説明
 
   const camera = new THREE.PerspectiveCamera(32, 1, 0.01, 20);
   const box = new THREE.Box3().setFromObject(gltf.scene);
@@ -168,7 +169,7 @@ async function makeStage(host, glbUrl, jsonUrl, view) {
     hb.position.y = size[1] / 2;
     o.add(hb);
   }
-  return { host, renderer, scene, camera, controls, nodes, own, update: null };
+  return { host, renderer, scene, camera, controls, nodes, own, root: gltf.scene, view, update: null, render: null };
 }
 
 // -------------------------------------------------------------
@@ -362,11 +363,111 @@ async function setupSog(host) {
 }
 
 // -------------------------------------------------------------
+// 開閉器（PAS）
+// -------------------------------------------------------------
+const HANDLE_IN = 28, POINTER = 35;   // tools/build_pas_cld.py と同じ角度（度）
+async function setupPas(host) {
+  const view = {
+    dir: [-0.42, -0.18, 1.0], dist: 1.45, aspect: 0.95, targetOffset: [0, 0.0, 0],
+    maxPolar: Math.PI * 0.95,
+    actions: { part_rope_close: () => SIM.pasRope('close'), part_rope_open: () => SIM.pasRope('open') },
+    extraParts: {
+      part_rope_close: { name: '操作ひも「入」（赤い握り）', description: '引くと開閉器が入る。トリップしたあとは、先に「切」のひもでリセットしないと入らない（取扱説明書 p.22）。' },
+      part_rope_open: { name: '操作ひも「切」（緑の握り）', description: '引くと開閉器が切れる。トリップしたあとは、最後までしっかり引いてリセットする（ハンドルが「切」の位置になる）。' },
+    },
+  };
+  const st = await makeStage(host, MODELS + 'pas-cld/pas-cld.glb', MODELS + 'pas-cld/pas-cld.json', view);
+  const N = st.nodes;
+  st.scene.background = new THREE.Color('#9fb7cc');   // 空
+
+  // 操作ひも（ハンドルの両端の環から真下へ。下に握り）
+  const GRIP_Y = -0.42;
+  const ropeMat = new THREE.MeshStandardMaterial({ color: '#f1efe6', roughness: 0.9 });
+  const ropes = {};
+  for (const [nm, col] of [['close', '#d8322b'], ['open', '#2e9d4e']]) {
+    const g = new THREE.Group(); g.name = 'part_rope_' + nm;
+    const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 1, 8), ropeMat);
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.09, 16), new THREE.MeshStandardMaterial({ color: col, roughness: 0.5 }));
+    const hit = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.2, 0.09), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+    hit.userData.hitbox = true;
+    g.add(rope, grip, hit);
+    st.root.add(g);
+    ropes[nm] = { rope, grip, hit, ring: N['part_operating_handle__rope_' + nm], pull: 0 };
+  }
+  // 指針を写す小さいカメラ（背面）
+  const ptr = N.part_position_indicator;
+  const inset = new THREE.PerspectiveCamera(30, 1.5, 0.01, 10);
+  const handle = N.part_operating_handle;
+  const pas = SIM.S.pas;
+  let hAng = HANDLE_IN, pAng = POINTER, shake = 0;
+  let prev = { closed: pas.closed, needReset: pas.needReset };
+  const wp = new THREE.Vector3();
+
+  st.update = (dt) => {
+    const P = SIM.S.pas;
+    // 状態の変化：トリップでは指針だけが「切」へ。ハンドルは「入」の位置のまま（ハンドル自由引外し）
+    if (prev.closed && !P.closed && P.needReset) shake = 0.35;
+    if (prev.closed !== P.closed && !P.closed && !P.needReset) ropes.open.pull = 1;
+    if (!prev.closed && P.closed) ropes.close.pull = 1;
+    if (!P.closed && prev.needReset && !P.needReset) ropes.open.pull = 1;
+    prev = { closed: P.closed, needReset: P.needReset };
+    const hGoal = (P.closed || P.needReset) ? HANDLE_IN : -HANDLE_IN;
+    const pGoal = P.closed ? POINTER : -POINTER;
+    hAng += (hGoal - hAng) * Math.min(1, dt * (hGoal > hAng ? 22 : 7));   // 入はばねで速く、リセットはゆっくり
+    pAng += (pGoal - pAng) * Math.min(1, dt * 30);
+    // Blender の Y 軸まわり ＝ glTF の -Z 軸まわり
+    if (handle) handle.rotation.set(0, 0, -hAng * DEG);
+    if (ptr) ptr.rotation.set(0, 0, -pAng * DEG);   // 背面から見て左（入）・右（切）。向きは画面で確かめた
+    shake = Math.max(0, shake - dt);
+    st.root.position.set(shake > 0 ? (Math.random() - 0.5) * 0.006 * shake / 0.35 : 0, shake > 0 ? (Math.random() - 0.5) * 0.004 : 0, 0);
+    // ひもは環から真下へ。引いたときは握りが少し下がる
+    for (const r of Object.values(ropes)) {
+      if (!r.ring) continue;
+      r.ring.getWorldPosition(wp); st.root.worldToLocal(wp);
+      r.pull = Math.max(0, r.pull - dt * 2.5);
+      const gy = GRIP_Y - 0.05 * Math.sin(Math.min(1, r.pull) * Math.PI);
+      const len = wp.y - gy;
+      r.rope.scale.set(1, len, 1);
+      r.rope.position.set(wp.x, gy + len / 2, wp.z);
+      r.grip.position.set(wp.x, gy - 0.045, wp.z);
+      r.hit.position.copy(r.grip.position);
+    }
+  };
+  st.render = () => {
+    const r = st.renderer, size = r.getSize(new THREE.Vector2());
+    r.setScissorTest(false);
+    r.setViewport(0, 0, size.x, size.y);
+    r.render(st.scene, st.camera);
+    if (!ptr) return;
+    // 右上に、背面の指針を写す
+    const w = Math.round(size.x * 0.36), h = Math.round(w * 0.7), x = size.x - w - 6, y = size.y - h - 44;   // 「視点」ボタンの下
+    ptr.parent.getWorldPosition(wp);
+    const c = ptr.getWorldPosition(new THREE.Vector3());
+    inset.aspect = w / h; inset.updateProjectionMatrix();
+    inset.position.set(c.x, c.y + 0.03, c.z - 0.42);
+    inset.lookAt(c.x, c.y + 0.035, c.z);
+    r.setScissorTest(true);
+    r.setScissor(x - 2, y - 2, w + 4, h + 4); r.setViewport(x - 2, y - 2, w + 4, h + 4);
+    r.setClearColor('#ffffff'); r.clear();
+    r.setScissor(x, y, w, h); r.setViewport(x, y, w, h);
+    r.setClearColor('#2b3036'); r.clear();
+    const bg = st.scene.background; st.scene.background = null;
+    r.render(st.scene, inset);
+    st.scene.background = bg;
+    r.setScissorTest(false);
+  };
+  st.kind = 'pas';
+  return st;
+}
+
+// -------------------------------------------------------------
 // 起動
 // -------------------------------------------------------------
 const stages = [];
+window.SIM3D = { stages, THREE };   // 確認用
 const tHost = document.getElementById('t3d');
 const sHost = document.getElementById('s3d');
+const pHost = document.getElementById('p3d');
 const toggleBtn = document.getElementById('view-toggle');
 
 function setMode(mode) {
@@ -380,6 +481,7 @@ function setMode(mode) {
     if (location.protocol === 'file:') throw new Error('file');
     if (SIM.ROLE !== 'relay') stages.push(await setupTester(tHost));   // スマホ（継電器側）では試験器を出さない
     stages.push(await setupSog(sHost));
+    stages.push(await setupPas(pHost));
     toggleBtn.hidden = false;
     document.body.dataset.v3d = 'ok';
     toggleBtn.addEventListener('click', () => setMode(document.body.classList.contains('mode3d') ? '2d' : '3d'));
@@ -407,7 +509,7 @@ function setMode(mode) {
       if (st.host === sHost && SIM.S.relayId !== 'es-dgcl-r3') continue;
       st.update(dt);
       st.controls.update();
-      st.renderer.render(st.scene, st.camera);
+      if (st.render) st.render(); else st.renderer.render(st.scene, st.camera);
     }
     requestAnimationFrame(loop);
   };

@@ -332,6 +332,8 @@ function step(now) {
 
   // 接点確認：閉じている間「ピー」
   continuousBeep(testerOn() && T.check === 'b' && !!det);
+  pasSound();
+  relaySound();
 }
 
 function relayOperate(tOp) {
@@ -376,6 +378,7 @@ function onTripDetected(t) {
     if (T.running && !T.inertia) {
       T.counter = t - T.tStart;
       T.running = false;
+      sfx('relay');   // 出力を切る
       beepTrip();
       addRecord({ kind: 'trip', time: T.counter });
       say(`継電器が動作しました。動作時間 ${(T.counter * 1000).toFixed(0)} ms`, '');
@@ -624,6 +627,95 @@ function beep(freq = 2000, dur = 0.08, type = 'square', delay = 0) {
   const t0 = a.currentTime + delay;
   o.start(t0); o.stop(t0 + dur);
 }
+// ---- 効果音（Web Audio で合成。音のファイルは使わない） ----
+let noiseBuf = null;
+function noiseSrc(a) {
+  if (!noiseBuf) {
+    noiseBuf = a.createBuffer(1, a.sampleRate, a.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  const n = a.createBufferSource(); n.buffer = noiseBuf; return n;
+}
+/** 雑音を短く鳴らす（打撃・クリック） */
+function hit({ t0 = 0, dur = 0.04, type = 'bandpass', freq = 3000, q = 1, gain = 0.3 } = {}) {
+  const a = audio; if (!a) return;
+  const n = noiseSrc(a), f = a.createBiquadFilter(), g = a.createGain();
+  f.type = type; f.frequency.value = freq; f.Q.value = q;
+  const t = a.currentTime + t0;
+  g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
+  n.connect(f); f.connect(g); g.connect(a.destination);
+  n.start(t, Math.random() * 0.5); n.stop(t + dur + 0.02);
+}
+/** 減衰する音（金属の響き・低い衝撃） */
+function ring({ t0 = 0, dur = 0.3, freq = 1000, f2 = null, gain = 0.1, type = 'sine' } = {}) {
+  const a = audio; if (!a) return;
+  const o = a.createOscillator(), g = a.createGain();
+  o.type = type;
+  const t = a.currentTime + t0;
+  o.frequency.setValueAtTime(freq, t);
+  if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
+  o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + dur + 0.02);
+}
+const SFX = {
+  key: () => { hit({ freq: 4200, q: 2, dur: 0.02, gain: 0.25 }); hit({ t0: 0.04, freq: 2800, q: 2, dur: 0.02, gain: 0.12 }); },
+  toggle: () => { hit({ freq: 2600, q: 1.5, dur: 0.03, gain: 0.5 }); ring({ freq: 950, dur: 0.05, gain: 0.05 }); },
+  rocker: () => { hit({ freq: 1100, q: 1, dur: 0.05, gain: 0.55 }); hit({ t0: 0.01, freq: 3200, q: 2, dur: 0.02, gain: 0.2 }); },
+  relay: () => { hit({ freq: 3600, q: 3, dur: 0.015, gain: 0.35 }); hit({ t0: 0.007, freq: 1700, q: 2, dur: 0.025, gain: 0.25 }); },
+  sogSwitch: () => { hit({ freq: 2000, q: 1.2, dur: 0.03, gain: 0.35 }); },
+  tap: () => { hit({ freq: 1500, q: 2, dur: 0.03, gain: 0.3 }); hit({ t0: 0.03, freq: 2400, q: 2, dur: 0.015, gain: 0.15 }); },
+  // 開閉器のトリップ（ばねで一気に開く「バンッ」）
+  pasTrip: () => {
+    hit({ type: 'lowpass', freq: 380, q: 0.7, dur: 0.4, gain: 1.2 });
+    hit({ freq: 2300, q: 0.7, dur: 0.1, gain: 0.7 });
+    ring({ freq: 170, f2: 55, dur: 0.3, gain: 0.55 });
+    [1240, 1830, 2710, 3900].forEach((f, i) => ring({ freq: f, dur: 0.7 - i * 0.1, gain: 0.06 / (i + 1) }));
+    hit({ t0: 0.085, type: 'lowpass', freq: 260, dur: 0.22, gain: 0.45 });
+  },
+  // 投入（「ガシャン」。トリップより重い）
+  pasClose: () => {
+    hit({ type: 'lowpass', freq: 300, q: 0.8, dur: 0.45, gain: 1.2 });
+    hit({ freq: 1600, q: 0.6, dur: 0.14, gain: 0.6 });
+    ring({ freq: 130, f2: 45, dur: 0.35, gain: 0.6 });
+    [980, 1520, 2380].forEach((f, i) => ring({ t0: 0.01, freq: f, dur: 0.6, gain: 0.05 / (i + 1) }));
+    hit({ t0: 0.11, type: 'lowpass', freq: 220, dur: 0.2, gain: 0.4 });
+  },
+  // 手動で切る（トリップより少し軽い）
+  pasOpen: () => {
+    hit({ type: 'lowpass', freq: 420, q: 0.7, dur: 0.3, gain: 0.9 });
+    hit({ freq: 2000, q: 0.7, dur: 0.08, gain: 0.5 });
+    ring({ freq: 190, f2: 60, dur: 0.25, gain: 0.4 });
+    [1240, 1830].forEach((f, i) => ring({ freq: f, dur: 0.5, gain: 0.04 / (i + 1) }));
+  },
+  // リセット（ハンドルを「切」側まで引く。ばねを蓄える「ギッ…カチン」）
+  pasReset: () => {
+    for (let i = 0; i < 5; i++) hit({ t0: i * 0.07, freq: 1300 + i * 120, q: 3, dur: 0.025, gain: 0.18 });
+    hit({ t0: 0.4, freq: 2600, q: 1.5, dur: 0.05, gain: 0.5 });
+    ring({ t0: 0.4, freq: 1450, dur: 0.25, gain: 0.04 });
+  },
+};
+function sfx(name) { if (audio && audio.state === 'running') SFX[name]?.(); }   // 画面に触れる前は鳴らさない
+
+/** 開閉器の状態が変わったら音を出す。音は開閉器を表示している端末で鳴らす */
+let pasPrev = null;
+function pasSound() {
+  const P = S.pas;
+  const cur = { closed: P.closed, needReset: P.needReset };
+  const prev = pasPrev; pasPrev = cur;
+  if (!prev || (ROLE !== 'relay' && document.body.classList.contains('paired'))) return;
+  if (prev.closed && !cur.closed) sfx(cur.needReset ? 'pasTrip' : 'pasOpen');
+  else if (!prev.closed && cur.closed) sfx('pasClose');
+  else if (!cur.closed && prev.needReset && !cur.needReset) sfx('pasReset');
+}
+/** 制御装置の出力リレーの音（動作表示が出たとき） */
+let flagPrev = null;
+function relaySound() {
+  const f = S.relay.flags, cur = (f.gr ? 1 : 0) + (f.so ? 2 : 0);
+  const prev = flagPrev; flagPrev = cur;
+  if (prev === null || (ROLE !== 'relay' && document.body.classList.contains('paired'))) return;
+  if ((cur & ~prev) !== 0) sfx('relay');
+}
 function beepTrip() { beep(2200, 0.07); beep(2200, 0.07, 'square', 0.12); } // ピピッ
 let contOsc = null;
 function continuousBeep(on) {
@@ -644,6 +736,7 @@ function say(text, cls = '') { const m = $('message'); m.textContent = text; m.c
 function press(name) {
   ac();
   const T = S.tester;
+  sfx('key');
   if (!testerOn() && name !== 'power') { beep(300, 0.05); say('試験器の電源が入っていません。', 'warn'); return; }
   switch (name) {
     case 'vrange':
@@ -690,7 +783,7 @@ function press(name) {
       break;
     case 'start':
       // 出力を止めると継電器は復帰する（次の計算を待たずに戻す。画面の書き換えが遅いときの取りこぼし防止）
-      if (T.running) { T.counter = performance.now() / 1000 - T.tStart; T.running = false; S.relay.latched = false; S.relay.pending = null; say('出力を停止しました。'); break; }
+      if (T.running) { T.counter = performance.now() / 1000 - T.tStart; T.running = false; S.relay.latched = false; S.relay.pending = null; sfx('relay'); say('出力を停止しました。'); break; }
       if (T.error) T.error = null;
       T.set = false; // 設定キー点灯中にSTARTを押すと設定モードを解除して出力
       T.hzEdit = false;
@@ -713,6 +806,7 @@ function press(name) {
       S.relay.latched = false; S.relay.pending = null;
       T.running = true; T.tStart = performance.now() / 1000; T.counter = 0; T.inertiaResult = null; T.inertiaDetected = false;
       S.relay.lastOpDuringRun = null;
+      sfx('relay');   // 出力リレー
       checkHazards();
       say(T.inertia ? `慣性特性試験：${T.inertiaMs} ms だけ出力します。` : '出力を開始しました。');
       break;
@@ -721,7 +815,7 @@ function press(name) {
 }
 
 function toggle(name) {
-  ac();
+  sfx(name === 'power' ? 'rocker' : 'toggle');
   const T = S.tester;
   if (name === 'power') {
     T.power = !T.power;
@@ -994,6 +1088,11 @@ function renderSog() {
 
   // 開閉器
   const P = S.pas;
+  const badge = $('pas-badge');
+  if (badge) {
+    badge.textContent = P.closed ? '指針：入' : (P.needReset ? '指針：切（トリップ。要リセット）' : '指針：切');
+    badge.className = 'pas-badge ' + (P.closed ? 'on' : 'off');
+  }
   $('pas').replaceChildren(
     el('div', {}, [el('strong', {}, '開閉器（PAS）'), '　', el('span', { class: 'pas-state ' + (P.closed ? 'closed' : 'open') }, P.closed ? '入' : '切（開放）')]),
     el('div', { class: 'sog-buttons' }, [
@@ -1015,6 +1114,7 @@ function sogKey() {
 }
 
 function sogTest(which) {
+  localSfx('sogSwitch');
   if (remoteAct('sogTest', which)) return;
   const R = S.relay;
   if (!sogPowered()) { say('制御装置に制御電源が来ていません（電源表示灯が消えています）。', 'warn'); return; }
@@ -1327,6 +1427,8 @@ function resetUnit() {
 }
 
 function init() {
+  // 音：スマホ・iPad は画面に触れたあとでないと鳴らせないので、最初のタッチで準備する
+  document.addEventListener('pointerdown', () => ac(), { capture: true });
   const rs = $('relay-select');
   for (const [id, d] of Object.entries(RELAYS)) rs.append(el('option', { value: id }, `${d.maker} ${d.model}`));
   rs.value = S.relayId;
@@ -1413,6 +1515,7 @@ function setKnob(key, val) {
 function nudge(key, dir) { setKnob(key, S.tester[key] + dir * (key === 'p' ? 2 / 380 : 1 / 500)); }
 /** SOG制御装置の整定・操作（3D 表示から使う） */
 function sogCycle(key) {
+  localSfx(key === 'phase' ? 'sogSwitch' : 'tap');
   if (remoteAct('sogCycle', key)) return;
   const d = def(), t = taps();
   const list = { io: d.ioTaps, vo: d.voTaps, time: d.timeTaps, phase: d.phaseSwitch.map((p) => p.id) }[key];
@@ -1423,6 +1526,7 @@ function sogCycle(key) {
   renderSog(); renderGuide();
 }
 function sogResetFlags(which) {
+  localSfx('sogSwitch');
   if (remoteAct('sogResetFlags', which)) return;
   if (!which || which === 'gr') S.relay.flags.gr = false;
   if (!which || which === 'so') S.relay.flags.so = false;
@@ -1442,6 +1546,20 @@ function sogSetTap(key, v) {
   if (!list || !list.includes(v)) return;
   taps()[key] = v; S.relay.pending = null;
   renderSog(); renderGuide();
+}
+/** 操作ひもを引く（右＝「入」、左＝「切」。取扱説明書 p.22） */
+function pasRope(which) {
+  if (remoteAct('pasRope', which)) return;
+  const P = S.pas;
+  if (which === 'close') {
+    if (P.closed) { say('開閉器はもう「入」です。'); return; }
+    if (P.needReset) { say('「入」のひもを引いても入りません。トリップしたあとは、先に「切」のひもを最後まで引いてリセットします（指針は「切」、ハンドルは「入」の位置のまま）。', 'warn'); return; }
+    pasOp('close');
+  } else {
+    if (P.closed) pasOp('open');
+    else if (P.needReset) pasOp('reset');
+    else say('開閉器はもう「切」です（リセット済み）。');
+  }
 }
 function pasOp(op) {
   if (remoteAct('pasOp', op)) return;
@@ -1464,6 +1582,7 @@ function pasOp(op) {
     }
   }
   if (op === 'open' && P.closed) { P.closed = false; P.needReset = false; say('開閉器を手動で開放しました。'); }
+  pasSound();
   renderSog(); render();
 }
 
@@ -1479,11 +1598,16 @@ function sogSnapshot() {
   };
 }
 /** 試験器側：継電器側から届いた操作を実行する */
-const REMOTE_ACTS = { sogTest, sogCycle, sogResetFlags, sogSetTap, pasOp };
+const REMOTE_ACTS = { sogTest, sogCycle, sogResetFlags, sogSetTap, pasOp, pasRope };
+let fromRemote = false;
 function applyRemote(msg) {
   const f = REMOTE_ACTS[msg?.act];
-  if (f) { ac(); f(...(msg.args ?? [])); }
+  if (!f) return;
+  fromRemote = true;
+  try { f(...(msg.args ?? [])); } finally { fromRemote = false; }
 }
+/** 押した端末だけで鳴らす（もう1台から届いた操作では鳴らさない） */
+function localSfx(name) { if (!fromRemote) sfx(name); }
 /** 継電器側：届いた状態を画面に反映する */
 function applySnapshot(snap) {
   const changedRelay = snap.relayId !== S.relayId;
@@ -1499,12 +1623,14 @@ function applySnapshot(snap) {
   Object.assign(S.wiring, snap.wiring);
   const m = $('message');
   if (m.textContent !== snap.msg) { m.textContent = snap.msg; m.className = snap.msgCls; }
+  pasSound();
+  relaySound();
   renderSog();
 }
 
 // 3D 表示・テスト用
 window.SIM = { S, press, toggle, presetWiring, unitValues, operateTime, step, def, taps, render, renderSog, say,
-  meterValues, setKnob, nudge, sogTest, sogCycle, sogResetFlags, sogSetTap, pasOp, sogLamps, sogPowered, testerOn, KNOB_ANGLE,
+  meterValues, setKnob, nudge, sogTest, sogCycle, sogResetFlags, sogSetTap, pasOp, pasRope, sfx, sogLamps, sogPowered, testerOn, KNOB_ANGLE,
   ROLE, sogSnapshot, applyRemote, applySnapshot, setSend: (f) => { SEND = f; } };
 
 init();
