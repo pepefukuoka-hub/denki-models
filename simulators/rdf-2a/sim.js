@@ -206,7 +206,7 @@ function setP() { return S.tester.p * PHASE_MAX; } // ＋＝進み
 /** 試験器そのものに電源が来ているか */
 function testerSupplied() {
   const w = S.wiring;
-  if (w.supply === 'vt') return !S.tester.dead && w.hv === 'live' && S.pas.closed !== null;
+  if (w.supply === 'vt') return !S.tester.dead && w.hv === 'live' && S.pas.closed === true;
   if (w.supply === 'load') return w.hv === 'live' && S.pas.closed;
   return true;
 }
@@ -239,7 +239,7 @@ function outI() { return outputActive() ? setI() : 0; }
 function sogPowered() {
   const w = S.wiring, T = S.tester;
   const byAux = w.aux !== 'none' && T.aux && testerOn() && w.existingP === 'removed';
-  const byVt = w.existingP === 'connected' && w.hv === 'live' && S.pas.closed !== null && !S.vtBurnt;
+  const byVt = w.existingP === 'connected' && w.hv === 'live' && S.pas.closed === true && !S.vtBurnt;  // 内蔵VTは主接点の負荷側
   return byAux || byVt;
 }
 
@@ -310,7 +310,7 @@ function step(now) {
     S.pas.closed = false;
     S.pas.needReset = true;
     beep(180, 0.06, 'square');
-    say(w.hv === 'live' ? '開閉器（PAS）が開放しました。構内は停電しています。開閉器内蔵VTは電源側なので、既設のP1・P2にはまだ電圧があります。' : '開閉器（PAS）が開放しました。', 'warn');
+    say(w.hv === 'live' ? '開閉器（PAS）が開放しました。構内は停電しています。開閉器内蔵VTは主接点より負荷側にあるので、SOG制御装置の電源も切れました（電源表示灯が消灯）。' : '開閉器（PAS）が開放しました。', 'warn');
     // 活線で負荷側から試験器の電源を取っているとき：停電検知
     if (w.supply === 'load' && T.power) {
       const decay = w.cap === 'on' ? rnd(0.12, 0.3) : rnd(0.015, 0.035);
@@ -1365,7 +1365,7 @@ function guideSteps(kind, p) {
       `SOG制御装置の試験スイッチ（${d.panel.tests[0]} か ${d.panel.tests[1]}）を指先で確実に押す。トリップ出力で開閉器が開放し、構内が停電する。開閉器のトリップ回路（制御線・トリップコイル）が働くことの確認にもなる。`,
       '開閉器の表示が「切」になったことを地上から確かめる。動作表示器が出ていることも確かめてから、表示を復帰する。',
       '開閉器は試験が終わるまで投入しない（操作ハンドルの「切」側を引いてリセットしておく）。',
-      '開閉器内蔵VTは電源側にあるので、開閉器を開放しても既設のP1・P2には電圧が来ている。補助電源を使う前に、既設のP1・P2を端子台から外して絶縁する（外さないと逆昇圧）。',
+      '開閉器内蔵VTは主接点より負荷側（構内側）にあるので、開閉器が開くと制御装置の電源表示灯も消える。既設のP1・P2はVTとつながったままなので、補助電源を使う前に端子台から外し、1本ずつテープで絶縁する（外さないと内蔵VTが逆に昇圧され、構内の高圧側に約6,600Vが出る）。',
       '開閉器を開放させない単体試験なら Va・Vb・Vc も外す（自己診断表示灯が点滅するが異常ではない）。',
       'ここから「結線」タブで試験の結線をして、動作電流値試験から進める。',
     ];
