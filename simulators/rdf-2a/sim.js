@@ -1700,8 +1700,24 @@ function applySnapshot(snap) {
   renderSog();
 }
 
+/** 練習モード（lesson.js）用：いまの整定で試験器に合わせる値 */
+function testTargets() {
+  const d = def(), t = taps();
+  const vset = voVolts(d, t.vo), vt = vset * 1.5;
+  const ph = d.test.phaseAngle();
+  return {
+    vset, vt, io: t.io, ph, phText: phaseText(ph), angleText: d.test.phaseAngleText(),
+    vRange: V_RANGES.find((r) => r >= vt * 1.05) ?? 1000,
+    iRange: I_RANGES.find((r) => r >= t.io * 1.2 * 1.05) ?? 2.5,
+    iRange130: I_RANGES.find((r) => r >= t.io * 1.3 * 1.05) ?? 2.5,
+    ioLo: t.io * 0.9, ioHi: t.io * 1.1,
+  };
+}
+/** 練習モード用：結線をまとめて変える（危ない組み合わせの警告も出る） */
+function setWiring(patch) { Object.assign(S.wiring, patch); onWiringChange(); }
+
 // 3D 表示・テスト用
-window.SIM = { S, press, toggle, presetWiring, unitValues, operateTime, step, def, taps, render, renderSog, say,
+window.SIM = { testTargets, setWiring, vRange, iRange, phaseText, setV, setI, setP, S, press, toggle, presetWiring, unitValues, operateTime, step, def, taps, render, renderSog, say,
   meterValues, setKnob, nudge, sogTest, sogCycle, sogResetFlags, sogSetTap, pasOp, pasRope, sfx, sogLamps, sogPowered, testerOn, KNOB_ANGLE,
   ROLE, sogSnapshot, applyRemote, applySnapshot, setSend: (f) => { SEND = f; } };
 
