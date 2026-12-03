@@ -229,10 +229,9 @@ def draw_panel():
     c.rect(x0, 160.0, x1 - x0, 10.5, fill=C_BLUE)
     c.poly([(x0, 170.5), (216.0, 170.5), (177.0, 212.0), (x0, 212.0)], fill=C_BLUE)
     c.poly([(216.0, 170.5), (x1, 170.5), (x1, 171.5), (216.9, 171.5), (178.0, 213.0), (177.0, 212.0)], fill=C_ORANGE)
-    c.text(24.0, 200.5, 15.0, "2251", color="#ffffff", w=6, align="l")
-    c.line(70.5, 191.0, 70.5, 209.0, stroke="#ffffff", lw=0.6)
-    c.text(73.0, 196.3, 4.4, "GR・DGRリレーテスタ", color="#ffffff", w=6, align="l")
-    c.text(73.0, 205.0, 6.6, "RDF-2A", color="#ffffff", w=6, align="l")
+    # 実在の型番（銘板の表示）は入れない。機種名だけを書く
+    c.text(24.0, 199.0, 9.0, "GR・DGRリレーテスタ", color="#ffffff", w=6, align="l")
+    c.text(24.5, 207.5, 3.6, "練習用モデル", color="#ffffff", w=4, align="l")
     c.text(16.0, 178.5, 2.2, "練習用モデル（メーカー非公式）", color="#cfdcff", w=3, align="l")
 
     # --- 下段：つまみまわり ---

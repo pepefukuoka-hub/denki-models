@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>方向性SOG（VT内蔵PAS）の継電器試験 手順書</title>
+<style>
+  :root { --ink:#1d2430; --mut:#5b6575; --line:#cfd6e0; --bg:#f6f8fb; --red:#c62828; --amb:#b26a00; --grn:#1b7f3b; --blu:#1f5fbf; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: "Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif; color:var(--ink); background:#fff; line-height:1.75; font-size:16px; }
+  main { max-width: 980px; margin: 0 auto; padding: 24px 20px 80px; }
+  h1 { font-size: 26px; margin: 8px 0 4px; }
+  h2 { font-size: 21px; margin: 44px 0 12px; padding: 6px 12px; background: var(--ink); color:#fff; border-radius: 6px; break-after: avoid; }
+  h3 { font-size: 18px; margin: 28px 0 8px; border-left: 6px solid var(--blu); padding-left: 10px; break-after: avoid; }
+  p { margin: 8px 0; }
+  .lead { color: var(--mut); }
+  .meta { font-size: 13px; color: var(--mut); }
+  nav.toc { background: var(--bg); border:1px solid var(--line); border-radius: 8px; padding: 10px 18px; margin: 18px 0; }
+  nav.toc ol { margin: 4px 0; padding-left: 22px; columns: 2; column-gap: 32px; }
+  nav.toc a { color: var(--blu); text-decoration: none; }
+  .box { border-radius: 8px; padding: 10px 14px; margin: 12px 0; border: 2px solid; break-inside: avoid; }
+  .box > strong:first-child { display:block; margin-bottom: 4px; }
+  .danger { border-color: var(--red); background: #fff4f4; }
+  .danger > strong:first-child { color: var(--red); }
+  .caution { border-color: var(--amb); background: #fff8ec; }
+  .caution > strong:first-child { color: var(--amb); }
+  .why { border-color: var(--blu); background: #f2f6ff; border-width: 1px; }
+  .why > strong:first-child { color: var(--blu); }
+  .tip { border-color: var(--grn); background: #f1fbf4; border-width: 1px; }
+  .tip > strong:first-child { color: var(--grn); }
+  ol.steps { list-style: none; counter-reset: st; padding-left: 0; margin: 10px 0; }
+  ol.steps > li { counter-increment: st; position: relative; padding: 8px 10px 8px 64px; border-bottom: 1px dashed var(--line); break-inside: avoid; }
+  ol.steps > li::before { content: counter(st); position: absolute; left: 30px; top: 8px; width: 26px; height: 26px; border-radius: 50%; background: var(--ink); color: #fff; font-size: 14px; text-align: center; line-height: 26px; font-weight: 700; }
+  ol.steps > li::after { content: ""; position: absolute; left: 4px; top: 11px; width: 18px; height: 18px; border: 2px solid var(--mut); border-radius: 3px; }
+  ol.steps .sub { display:block; color: var(--mut); font-size: 14px; }
+  .key { display:inline-block; padding: 0 6px; border:1px solid #888; border-radius: 4px; background:#f3f3f3; font-size: 14px; line-height: 1.5; white-space: nowrap; }
+  .t { font-weight: 700; color: #000; background: #fff1a8; padding: 0 3px; border-radius: 3px; white-space: nowrap; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 15px; break-inside: avoid; }
+  @media (max-width: 700px) { table { display: block; overflow-x: auto; font-size: 13px; } }
+  th, td { border: 1px solid var(--line); padding: 5px 8px; vertical-align: top; }
+  th { background: var(--bg); text-align: left; }
+  td.n { text-align: right; white-space: nowrap; }
+  figure { margin: 16px 0; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; break-inside: avoid; }
+  figure svg { width: 100%; height: auto; display: block; }
+  figcaption { font-size: 14px; color: var(--mut); margin-top: 6px; }
+  .src { font-size: 13px; color: var(--mut); }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .rec td { height: 30px; }
+  .noprint { }
+  .topbar { display:flex; gap: 10px; flex-wrap: wrap; align-items:center; font-size: 14px; }
+  .topbar a, .topbar button { color: var(--blu); background: none; border: 1px solid var(--line); border-radius: 6px; padding: 3px 10px; text-decoration: none; cursor: pointer; font: inherit; }
+  @media (max-width: 700px) { nav.toc ol { columns: 1; } .grid2 { grid-template-columns: 1fr; } ol.steps > li { padding-left: 58px; } body { font-size: 15px; } }
+  @media print {
+    body { font-size: 11pt; }
+    main { max-width: none; padding: 0; }
+    .noprint { display: none !important; }
+    h2 { break-before: page; }
+    h2.keep { break-before: auto; }
+    a { color: inherit; text-decoration: none; }
+    @page { size: A4; margin: 14mm 12mm; }
+  }
+</style>
+</head>
+<body>
+<main>
+
+<div class="topbar noprint">
+  <a href="./">← シミュレータに戻る</a>
+  <button type="button" onclick="window.print()">印刷・PDFにする</button>
+  <span class="meta">チェック欄（□）は印刷して現場で使えます</span>
+</div>
+
+<h1>方向性SOG（VT内蔵PAS）の継電器試験 手順書</h1>
+<p class="lead">高圧受電設備の年次点検で、責任分界点の PAS（地絡方向継電装置付き・VT内蔵形）と SOG制御装置を、リレーテスタで試験する手順です。
+はじめての人が、この手順書だけを見て、安全に・抜けなく作業できることを目指しています。</p>
+<p class="meta">版：2026年12月　／　図はすべて説明用の模式図です（実物の配置・色と違うことがあります）。</p>
+
+<div class="box danger">
+  <strong>この手順書で、いちばん大事なこと（3つ）</strong>
+  <ol>
+    <li><b>補助電源を入れる前に、既設の P1・P2（開閉器からの黒・白の線）を必ず外して、先をテープで絶縁する。</b>
+      外さずに AC100V を加えると、開閉器の中の VT が逆に昇圧して、<b>構内の高圧側に約6,600V が出ます</b>（<a href="#backfeed">図5</a>）。</li>
+    <li><b>動作表示が出たまま・リセットしないまま、開閉器を入れない。</b>表示を記録して復帰し、「切」のひもを引いてリセットしてから投入する。</li>
+    <li><b>わからないこと、手順と違うことが起きたら、手を止めて上の人に聞く。</b>試験は「止めても事故にならない」作業です。</li>
+  </ol>
+</div>
+
+<nav class="toc noprint">
+  <strong>目次</strong>
+  <ol>
+    <li><a href="#s1">しくみを知る</a></li>
+    <li><a href="#s2">全体の流れ</a></li>
+    <li><a href="#s3">用意するもの</a></li>
+    <li><a href="#s4">前の日までの段取り</a></li>
+    <li><a href="#s5">当日：試験前の確認</a></li>
+    <li><a href="#s6">停電させる（開閉器を開放）</a></li>
+    <li><a href="#s7">試験の結線（どこを外し、どこにつなぐか）</a></li>
+    <li><a href="#s8">試験器の準備</a></li>
+    <li><a href="#s9">各試験の手順と判定</a></li>
+    <li><a href="#s10">活線連動試験（行う場合）</a></li>
+    <li><a href="#s11">結線を元に戻す</a></li>
+    <li><a href="#s12">復電（開閉器の投入）</a></li>
+    <li><a href="#s13">うまくいかないとき</a></li>
+    <li><a href="#s14">記録用紙</a></li>
+    <li><a href="#s15">根拠と出典</a></li>
+  </ol>
+</nav>
+
+<!-- ============================================================ -->
+<h2 id="s1" class="keep">1. しくみを知る</h2>
+
+<p>試験の前に、どこに何があって、電気がどこまで来ているかを頭に入れます。ここがわかると、「なぜ P1・P2 を外すのか」「なぜ開閉器が切れると制御装置の電源が消えるのか」が自然にわかります。</p>
+
+<figure>
+<svg viewBox="0 0 900 470" role="img" aria-label="PASとSOG制御装置の構成図">
+  <defs>
+    <marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#1d2430"/></marker>
+  </defs>
+  <style>
+    .w{stroke:#1d2430;stroke-width:2.2;fill:none}
+    .thin{stroke:#1d2430;stroke-width:1.4;fill:none}
+    .lbl{font:600 15px sans-serif;fill:#1d2430}
+    .sm{font:13px sans-serif;fill:#5b6575}
+    .hot{stroke:#c62828}
+  </style>
+  <!-- 配電線 -->
+  <text x="20" y="30" class="lbl">配電線（電力会社）</text>
+  <text x="20" y="48" class="sm">常に電気が来ている</text>
+  <g class="w hot">
+    <line x1="20" y1="90" x2="230" y2="90"/><line x1="20" y1="115" x2="230" y2="115"/><line x1="20" y1="140" x2="230" y2="140"/>
+  </g>
+  <!-- PAS 箱 -->
+  <rect x="150" y="60" width="480" height="230" rx="10" fill="#f2f4f3" stroke="#7b8580" stroke-width="2" stroke-dasharray="7 5"/>
+  <text x="250" y="54" class="lbl">PAS（開閉器本体・柱の上）</text>
+  <!-- ZCT -->
+  <ellipse cx="205" cy="115" rx="16" ry="44" fill="none" stroke="#1f5fbf" stroke-width="3"/>
+  <text x="180" y="180" class="sm" fill="#1f5fbf">ZCT</text>
+  <!-- 接点 -->
+  <g class="w">
+    <line x1="230" y1="90" x2="262" y2="90"/><line x1="262" y1="90" x2="296" y2="74"/><circle cx="300" cy="90" r="3" fill="#1d2430"/>
+    <line x1="230" y1="115" x2="262" y2="115"/><line x1="262" y1="115" x2="296" y2="99"/><circle cx="300" cy="115" r="3" fill="#1d2430"/>
+    <line x1="230" y1="140" x2="262" y2="140"/><line x1="262" y1="140" x2="296" y2="124"/><circle cx="300" cy="140" r="3" fill="#1d2430"/>
+  </g>
+  <text x="250" y="168" class="sm">主接点</text>
+  <!-- 負荷側の線 -->
+  <g class="w"><line x1="300" y1="90" x2="880" y2="90"/><line x1="300" y1="115" x2="880" y2="115"/><line x1="300" y1="140" x2="880" y2="140"/></g>
+  <!-- ZPD -->
+  <g class="thin">
+    <line x1="350" y1="90" x2="350" y2="190"/><line x1="370" y1="115" x2="370" y2="190"/><line x1="390" y1="140" x2="390" y2="190"/>
+    <line x1="342" y1="190" x2="398" y2="190"/><line x1="342" y1="197" x2="398" y2="197"/>
+    <line x1="370" y1="197" x2="370" y2="230"/>
+  </g>
+  <text x="300" y="222" class="lbl" fill="#7a3fb0">ZPD</text>
+  <text x="246" y="242" class="sm">零相電圧を取る</text>
+  <!-- VT -->
+  <g class="thin">
+    <line x1="460" y1="90" x2="460" y2="170"/><line x1="500" y1="140" x2="500" y2="170"/>
+    <line x1="460" y1="170" x2="500" y2="170"/>
+    <circle cx="480" cy="188" r="16"/><circle cx="480" cy="212" r="16"/>
+  </g>
+  <text x="508" y="198" class="lbl" fill="#b26a00">VT</text>
+  <text x="506" y="222" class="sm">6,600V → 105V</text>
+  <text x="506" y="240" class="sm">制御装置の電源</text>
+  <!-- 負荷側 -->
+  <text x="645" y="72" class="lbl">構内へ</text>
+  <rect x="700" y="150" width="170" height="70" rx="6" fill="#fff" stroke="#1d2430" stroke-width="1.6"/>
+  <text x="712" y="176" class="lbl">VCB・変圧器</text>
+  <text x="712" y="198" class="sm">進相コンデンサ など</text>
+  <line x1="785" y1="140" x2="785" y2="150" class="thin"/>
+  <!-- 制御線 -->
+  <path d="M370 230 L370 300 M480 228 L480 300 M205 160 L205 300" class="thin" stroke-dasharray="4 3"/>
+  <rect x="160" y="300" width="380" height="18" fill="#444"/>
+  <text x="170" y="314" style="font:12px sans-serif;fill:#fff">制御線（11心）　柱を伝って下へ</text>
+  <line x1="350" y1="318" x2="350" y2="350" stroke="#444" stroke-width="5"/>
+  <!-- 制御装置 -->
+  <rect x="170" y="350" width="370" height="104" rx="8" fill="#eef1f6" stroke="#1d2430" stroke-width="2"/>
+  <text x="186" y="376" class="lbl">SOG制御装置（柱の下・地上で操作）</text>
+  <text x="186" y="398" class="sm">ZCT・ZPD の信号で、構内の地絡かを判定</text>
+  <text x="186" y="418" class="sm">→ 開閉器のトリップコイルに出力（Va・Vb・Vc）</text>
+  <text x="186" y="438" class="sm">電源は VT から（P1・P2）</text>
+  <!-- 吹き出し -->
+  <rect x="560" y="300" width="320" height="150" rx="8" fill="#fff4f4" stroke="#c62828" stroke-width="2"/>
+  <text x="574" y="326" class="lbl" fill="#c62828">ここがポイント</text>
+  <text x="574" y="350" class="sm" style="fill:#1d2430">VT と ZPD は、主接点より「負荷側」にある。</text>
+  <text x="574" y="374" class="sm" style="fill:#1d2430">→ 開閉器が切れると、制御装置の電源も消える。</text>
+  <text x="574" y="398" class="sm" style="fill:#1d2430">→ P1・P2 に外から 100V を入れると、VT が</text>
+  <text x="574" y="420" class="sm" style="fill:#1d2430">　 逆に昇圧して、構内の高圧側に 6,600V が出る。</text>
+  <text x="574" y="442" class="sm">（取扱説明書の結線図 p.14〜17 による）</text>
+</svg>
+<figcaption>図1　PAS（VT内蔵・方向性）と SOG制御装置のしくみ。ZCT は電源側、VT と ZPD は負荷側にある。</figcaption>
+</figure>
+
+<table>
+  <tr><th style="width:22%">部分</th><th>何をしているか</th><th style="width:30%">試験との関係</th></tr>
+  <tr><td>ZCT（零相変流器）</td><td>3本の電線の電流の差（地絡電流 Io）を取る。</td><td>試験では、ZCT の試験巻線（Kt・Lt）に電流を流す。</td></tr>
+  <tr><td>ZPD（零相電圧検出器）</td><td>電線と大地の間の電圧のずれ（零相電圧 Vo）を取る。</td><td>試験では、T 端子に電圧を加える（Z2 が接地側）。</td></tr>
+  <tr><td>VT（制御電源用変圧器）</td><td>6,600V を 105V にして、制御装置の電源（P1・P2）にする。容量は 25VA だけ。</td><td>開閉器が切れると電源が消えるので、試験は試験器の<b>補助電源</b>で行う。</td></tr>
+  <tr><td>トリップコイル</td><td>制御装置からの出力（約 DC140V）で、開閉器をばねの力で開く。</td><td>試験スイッチで開閉器を開くと、ここの確認にもなる。</td></tr>
+  <tr><td>SOG制御装置</td><td>Io と Vo の大きさと位相から「構内の地絡」と判断したら、開閉器を開く。過電流のときはロックして開かない（SO）。</td><td>この装置が試験の相手。</td></tr>
+</table>
+
+<h3>制御装置の端子台（15個）</h3>
+<table>
+  <tr><th>端子</th><th>Z1</th><th>Z2</th><th>Y1</th><th>T</th><th>P1</th><th>P2</th><th>Va</th><th>Vb</th><th>Vc</th><th>Bc</th><th>B1</th><th>B2</th><th>B3</th><th>Kt</th><th>Lt</th></tr>
+  <tr><th>線の色</th><td>赤</td><td>黒</td><td>（橙）</td><td>（灰）</td><td>黒</td><td>白</td><td>黄</td><td>青</td><td>緑</td><td colspan="4">警報接点（外部へ）</td><td>茶</td><td>白</td></tr>
+  <tr><th>役目</th><td colspan="2">ZCT の信号（Z2 は共通の接地側）</td><td colspan="2">ZPD の信号・試験用</td><td colspan="2">制御電源 AC100/110V（P2 が接地側）</td><td colspan="3">トリップ出力</td><td>共通</td><td>DGR</td><td>SO</td><td>自己診断</td><td colspan="2">ZCT の試験巻線</td></tr>
+</table>
+<p class="src">色は取扱説明書の結線図（開閉器の制御口出線）による。Y1・T の色は練習用モデルでの色。実物は銘板と線の札で必ず確かめる。</p>
+
+<!-- ============================================================ -->
+<h2 id="s2">2. 全体の流れ</h2>
+
+<figure>
+<svg viewBox="0 0 900 640" role="img" aria-label="試験全体の流れ">
+  <style>
+    .fb{fill:#fff;stroke:#1d2430;stroke-width:1.8}
+    .fh{fill:#fff4f4;stroke:#c62828;stroke-width:2}
+    .fg{fill:#f1fbf4;stroke:#1b7f3b;stroke-width:1.8}
+    .ft{font:600 15px sans-serif;fill:#1d2430}
+    .fs{font:13px sans-serif;fill:#5b6575}
+    .fa{stroke:#1d2430;stroke-width:2;fill:none;marker-end:url(#ar2)}
+  </style>
+  <defs><marker id="ar2" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#1d2430"/></marker></defs>
+  <g>
+    <rect x="40" y="10" width="380" height="54" rx="8" class="fb"/><text x="56" y="34" class="ft">① 前の日までの段取り</text><text x="56" y="54" class="fs">停電の連絡・整定値と前回記録の確認・道具</text>
+    <path d="M230 64 V84" class="fa"/>
+    <rect x="40" y="86" width="380" height="54" rx="8" class="fb"/><text x="56" y="110" class="ft">② 試験前の確認（受電中）</text><text x="56" y="130" class="fs">表示灯・自己診断灯・動作表示・整定タップを記録</text>
+    <path d="M230 140 V160" class="fa"/>
+    <rect x="40" y="162" width="380" height="54" rx="8" class="fh"/><text x="56" y="186" class="ft">③ 停電させる</text><text x="56" y="206" class="fs">構内の負荷・VCB を切る → 試験スイッチで PAS 開放</text>
+    <path d="M230 216 V236" class="fa"/>
+    <rect x="40" y="238" width="380" height="54" rx="8" class="fh"/><text x="56" y="262" class="ft">④ 検電・PAS のリセットと固定</text><text x="56" y="282" class="fs">負荷側が無電圧か確かめる・「切」のひもを固定</text>
+    <path d="M230 292 V312" class="fa"/>
+    <rect x="40" y="314" width="380" height="54" rx="8" class="fh"/><text x="56" y="338" class="ft">⑤ P1・P2 を外して絶縁 → 試験の結線</text><text x="56" y="358" class="fs">補助電源・電圧・電流・トリップ・アースの5本</text>
+    <path d="M230 368 V388" class="fa"/>
+    <rect x="40" y="390" width="380" height="54" rx="8" class="fb"/><text x="56" y="414" class="ft">⑥ 試験（単体試験）</text><text x="56" y="434" class="fs">動作電流 → 動作電圧 → 位相 → 動作時間 → 慣性</text>
+    <path d="M230 444 V464" class="fa"/>
+    <rect x="40" y="466" width="380" height="54" rx="8" class="fg"/><text x="56" y="490" class="ft">⑦ 結線を元に戻す</text><text x="56" y="510" class="fs">動作表示の復帰 → コードを外す → P1・P2 を戻す</text>
+    <path d="M230 520 V540" class="fa"/>
+    <rect x="40" y="542" width="380" height="54" rx="8" class="fg"/><text x="56" y="566" class="ft">⑧ 復電</text><text x="56" y="586" class="fs">VT の抵抗確認 → PAS リセット・投入 → 構内を順に入れる</text>
+  </g>
+  <g>
+    <rect x="480" y="390" width="380" height="74" rx="8" fill="#fff" stroke="#1f5fbf" stroke-width="1.8" stroke-dasharray="6 4"/>
+    <text x="496" y="414" class="ft">（必要なとき）活線連動試験</text>
+    <text x="496" y="434" class="fs">PAS を入れて、実際に開くまでの時間を測る。</text>
+    <text x="496" y="452" class="fs">構内が2回停電するので、段取りに入れておく。</text>
+    <path d="M420 417 H476" class="fa" stroke-dasharray="5 4"/>
+    <rect x="480" y="162" width="380" height="130" rx="8" fill="#fff4f4" stroke="#c62828" stroke-width="1"/>
+    <text x="496" y="188" class="ft" fill="#c62828">赤い枠＝事故につながる場面</text>
+    <text x="496" y="212" class="fs">・停電の連絡ができていないまま開放しない</text>
+    <text x="496" y="234" class="fs">・検電しないで触らない</text>
+    <text x="496" y="256" class="fs">・P1・P2 を外さないで補助電源を入れない</text>
+    <text x="496" y="278" class="fs">・一人で判断しない（声に出して確認）</text>
+  </g>
+</svg>
+<figcaption>図2　試験全体の流れ。目安の時間は、慣れた人で停電から復電まで 30〜60分。</figcaption>
+</figure>
+
+<!-- ============================================================ -->
+<h2 id="s3">3. 用意するもの</h2>
+
+<div class="grid2">
+<table>
+  <tr><th colspan="2">試験器と付属コード</th></tr>
+  <tr><td>リレーテスタ本体</td><td>GR・DGR 用（電圧1000V・電流2.5A まで出せるもの）</td></tr>
+  <tr><td>電源コード</td><td>AC100V を試験器に入れる</td></tr>
+  <tr><td>アースコード（緑）</td><td>試験器の接地端子 → 接地</td></tr>
+  <tr><td>補助電源コード</td><td>赤クリップ＝P1、黒クリップ＝P2</td></tr>
+  <tr><td>電圧コード</td><td>赤クリップ＝Vo（T へ）、黒クリップ＝E（Z2 へ）</td></tr>
+  <tr><td>電流コード</td><td>青クリップ＝kt（Kt へ）、黒クリップ＝lt（Lt へ）</td></tr>
+  <tr><td>トリップコード</td><td>黄クリップ2本＝警報接点 Bc・B1 へ</td></tr>
+  <tr><td>予備ヒューズ</td><td>試験器の F1・F2・F3</td></tr>
+</table>
+<table>
+  <tr><th colspan="2">安全具・道具</th></tr>
+  <tr><td>高圧検電器・低圧検電器</td><td>使う前に、検電器の動作を確かめる</td></tr>
+  <tr><td>電気用ゴム手袋</td><td>高圧の操作（ひも・断路器・検電）で使う</td></tr>
+  <tr><td>短絡接地器具</td><td>構内で並行して点検するとき</td></tr>
+  <tr><td>ビニール絶縁テープ</td><td><b>外した P1・P2 の先を絶縁する</b></td></tr>
+  <tr><td>回路計（テスタ）</td><td>VT の抵抗確認・電圧確認</td></tr>
+  <tr><td>ドライバー（＋・−）</td><td>端子台のねじ</td></tr>
+  <tr><td>電源</td><td>構内が停電するので、発電機（<b>900VA 以上</b>）か、別系統のコンセント</td></tr>
+  <tr><td>記録用紙・カメラ</td><td>試験前の状態を写真に残す</td></tr>
+  <tr><td>標識・施錠具</td><td>「操作禁止」の札など</td></tr>
+</table>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="s4">4. 前の日までの段取り</h2>
+<ol class="steps">
+  <li>停電の日時を、設置者（お客さま）と決める。停電で止まる設備（エレベーター・ポンプ・冷蔵庫・パソコン・防災設備など）を一緒に洗い出す。</li>
+  <li>前回の試験記録と、<b>整定値（協議した値）</b>を確かめる。電流・電圧・時間のタップと、位相切替スイッチ（遅れ30度／遅れ60度）。
+    <span class="sub">整定値は、電力会社の変電所の継電器との協調で決めた値。勝手に変えない。</span></li>
+  <li>開閉器の形式を銘板・図面で確かめる（方向性か、VT内蔵か）。この手順書は「方向性・VT内蔵形」用。違う形式なら、その取扱説明書の手順に従う。</li>
+  <li>警報接点（B1・B2・B3）が、外部の通報装置（監視センターなど）につながっているか確かめる。つながっていれば、試験の日に「試験で警報が出る」ことを先に連絡する。</li>
+  <li>電力会社への連絡が要るか確かめる（契約や地域によって違う）。<span class="sub">【要確認】各電力会社・保安規程の決まりに従う。</span></li>
+  <li>試験器の電源をどうするか決める。構内は停電するので、発電機か、別の系統のコンセントを用意する。</li>
+  <li>道具・安全具をそろえ、試験器のコードに断線・被覆の破れがないか点検する。</li>
+</ol>
+
+<!-- ============================================================ -->
+<h2 id="s5">5. 当日：試験前の確認（受電中）</h2>
+<p>まだ電気が来ている状態で、いまの状態を記録します。<b>試験の前と後で同じ状態に戻すため</b>です。</p>
+<ol class="steps">
+  <li>作業の内容と役割（操作する人・確認する人・記録する人）を全員で確認する（作業前ミーティング）。</li>
+  <li>開閉器の<b>指針</b>が「入」になっていることを地上から見る（ハンドルではなく指針で見る）。</li>
+  <li>制御装置の<b>電源表示灯が点灯</b>、<b>自己診断表示灯が消灯</b>していることを確かめる。
+    <span class="sub">自己診断表示灯：点灯＝自己診断の異常、点滅＝トリップ回路の異常。どちらかなら、試験の前に上の人に報告する。</span></li>
+  <li>動作表示器（DGR・SO）が出ていないことを確かめる。出ていたら、何かあった可能性があるので記録して報告する。</li>
+  <li>整定タップ（電流・電圧・時間）と位相切替スイッチの位置を記録し、写真を撮る。</li>
+  <li>端子台の線のつながりを写真に撮る（元に戻すときの見本）。</li>
+</ol>
+
+<!-- ============================================================ -->
+<h2 id="s6">6. 停電させる（開閉器を開放）</h2>
+<p>制御装置の<b>試験スイッチ</b>で開閉器を開きます。こうすると、制御装置 → 制御線 → トリップコイル → 開閉器の開放、という<b>トリップの回路全体が働くこと</b>を確かめられます。</p>
+
+<ol class="steps">
+  <li>停電することを、お客さまと関係者に知らせる。</li>
+  <li>構内の負荷を止め、低圧の配線用遮断器を切る。高圧の <b>VCB（または LBS）を「切」</b>にする。
+    <span class="sub">開閉器を負荷電流が流れていない状態で開くため。開閉器は負荷電流を切る力があるが、わざわざ大きな電流を切る必要はない。</span></li>
+  <li>制御装置の <b>DGR の試験スイッチ</b>を、<b>指先で確実に 1〜3秒</b> 押す。
+    <span class="sub">開閉器が「バンッ」と開く。大きな音がするので、周りの人に先に声をかけておく。</span></li>
+  <li>開閉器の<b>指針が「切」</b>になったことを地上から確かめる。
+    <span class="sub">トリップしたとき、<b>ハンドルは「入」の位置のまま</b>で、指針だけが「切」になる（ハンドル自由引外し）。ハンドルで判断しない。</span></li>
+  <li>制御装置の DGR 動作表示器が出ていること（橙色）を確かめて記録する。
+    <span class="sub">開閉器が切れると VT の電源が消えるので、<b>電源表示灯は消える</b>。表示器は磁気で保持するので、電源が消えても表示は残る。</span></li>
+  <li>開閉器の<b>「切」のひも（緑）を最後まで引いてリセット</b>する。ハンドルが「切」の位置に動く。
+    <span class="sub">ゴム手袋をつける。リセットしておかないと、あとで投入できない。</span></li>
+  <li>ひもを固定する（<b>「切」のひもを固定し、その上に「入」のひもを固定</b>）。「操作禁止」の札をつける。</li>
+  <li>構内の受電盤で、<b>高圧検電器で無電圧</b>を確かめる。構内でほかの点検をするなら、短絡接地器具をつける。</li>
+</ol>
+
+<figure>
+<svg viewBox="0 0 900 270" role="img" aria-label="開閉器のハンドルと指針の動き">
+  <style>
+    .pb{fill:#b4b8b6;stroke:#555;stroke-width:1.5}
+    .pt{font:600 14px sans-serif;fill:#1d2430}
+    .ps{font:12px sans-serif;fill:#5b6575}
+  </style>
+  <g id="pas-st">
+  </g>
+  <!-- 4 コマ -->
+  <g transform="translate(15,0)">
+    <text x="0" y="22" class="pt">A　受電中（入）</text>
+    <rect x="50" y="70" width="110" height="100" rx="6" class="pb"/>
+    <g transform="translate(105,110) rotate(28)"><rect x="-90" y="-5" width="180" height="10" rx="4" fill="#333"/></g>
+    <line x1="25" y1="68" x2="25" y2="230" stroke="#2e9d4e" stroke-width="3"/><line x1="185" y1="152" x2="185" y2="230" stroke="#d8322b" stroke-width="3"/>
+    <text x="10" y="250" class="ps">切（緑）</text><text x="165" y="250" class="ps">入（赤）</text>
+    <circle cx="105" cy="200" r="20" fill="#fff" stroke="#333"/><line x1="105" y1="200" x2="91" y2="186" stroke="#d8322b" stroke-width="3"/>
+    <text x="78" y="235" class="ps">指針：入</text>
+  </g>
+  <g transform="translate(240,0)">
+    <text x="0" y="22" class="pt">B　トリップ直後</text>
+    <rect x="50" y="70" width="110" height="100" rx="6" class="pb"/>
+    <g transform="translate(105,110) rotate(28)"><rect x="-90" y="-5" width="180" height="10" rx="4" fill="#333"/></g>
+    <line x1="25" y1="68" x2="25" y2="230" stroke="#2e9d4e" stroke-width="3"/><line x1="185" y1="152" x2="185" y2="230" stroke="#d8322b" stroke-width="3"/>
+    <circle cx="105" cy="200" r="20" fill="#fff" stroke="#333"/><line x1="105" y1="200" x2="119" y2="186" stroke="#2e9d4e" stroke-width="3"/>
+    <text x="78" y="235" class="ps">指針：切</text>
+    <text x="0" y="48" class="ps" fill="#c62828">ハンドルは「入」のまま！</text>
+  </g>
+  <g transform="translate(465,0)">
+    <text x="0" y="22" class="pt">C　「切」のひもでリセット</text>
+    <rect x="50" y="70" width="110" height="100" rx="6" class="pb"/>
+    <g transform="translate(105,110) rotate(-28)"><rect x="-90" y="-5" width="180" height="10" rx="4" fill="#333"/></g>
+    <line x1="25" y1="152" x2="25" y2="230" stroke="#2e9d4e" stroke-width="3"/><line x1="185" y1="68" x2="185" y2="230" stroke="#d8322b" stroke-width="3"/>
+    <path d="M25 236 v18" stroke="#2e9d4e" stroke-width="3" marker-end="url(#ar)"/>
+    <circle cx="105" cy="200" r="20" fill="#fff" stroke="#333"/><line x1="105" y1="200" x2="119" y2="186" stroke="#2e9d4e" stroke-width="3"/>
+    <text x="78" y="235" class="ps">指針：切</text>
+    <text x="0" y="48" class="ps">ハンドルが「切」の位置へ</text>
+  </g>
+  <g transform="translate(690,0)">
+    <text x="0" y="22" class="pt">D　「入」のひもで投入</text>
+    <rect x="50" y="70" width="110" height="100" rx="6" class="pb"/>
+    <g transform="translate(105,110) rotate(28)"><rect x="-90" y="-5" width="180" height="10" rx="4" fill="#333"/></g>
+    <line x1="25" y1="68" x2="25" y2="230" stroke="#2e9d4e" stroke-width="3"/><line x1="185" y1="152" x2="185" y2="230" stroke="#d8322b" stroke-width="3"/>
+    <path d="M185 236 v18" stroke="#d8322b" stroke-width="3" marker-end="url(#ar)"/>
+    <circle cx="105" cy="200" r="20" fill="#fff" stroke="#333"/><line x1="105" y1="200" x2="91" y2="186" stroke="#d8322b" stroke-width="3"/>
+    <text x="78" y="235" class="ps">指針：入</text>
+    <text x="0" y="48" class="ps">リセットしてからでないと入らない</text>
+  </g>
+</svg>
+<figcaption>図3　開閉器のハンドルと指針（ハンドルに向かって見た図）。右のひも（赤）＝入、左のひも（緑）＝切（取扱説明書 p.8・p.22）。指針の目盛りの向きは機種で違う。</figcaption>
+</figure>
+
+<!-- ============================================================ -->
+<h2 id="s7">7. 試験の結線（どこを外し、どこにつなぐか）</h2>
+
+<p>開閉器からの制御線は、<b>P1・P2 の2本だけを外します</b>。ほかの線（Z1・Z2・Y1・T・Va・Vb・Vc・Kt・Lt）は、つないだまま試験します（取扱説明書 p.30 の結線図）。</p>
+
+<figure>
+<svg viewBox="0 0 900 560" role="img" aria-label="試験の結線図">
+  <style>
+    .tb{fill:#fff;stroke:#1d2430;stroke-width:1.5}
+    .tn{font:700 15px sans-serif;fill:#1d2430;text-anchor:middle}
+    .tl{font:13px sans-serif;fill:#1d2430}
+    .tm{font:12px sans-serif;fill:#5b6575}
+    .cw{stroke-width:4;fill:none;stroke-linecap:round}
+  </style>
+  <text x="20" y="26" class="tl" style="font-weight:700">開閉器（柱の上）からの制御線</text>
+  <!-- 端子台 -->
+  <g transform="translate(40,210)">
+    <rect x="0" y="0" width="825" height="56" fill="#e7e9ec" stroke="#1d2430" stroke-width="1.5"/>
+    <!-- 15 端子 55px 間隔 -->
+    <g id="terms"></g>
+  </g>
+  <!-- 端子と上下の線は下のスクリプトで描く -->
+  <g id="wires"></g>
+  <!-- 試験器 -->
+  <rect x="300" y="440" width="300" height="100" rx="8" fill="#eef1f6" stroke="#1d2430" stroke-width="2"/>
+  <text x="318" y="466" class="tl" style="font-weight:700">リレーテスタ</text>
+  <text x="318" y="488" class="tm">補助電源 ／ 電圧出力 ／ 電流出力 ／ トリップ入力</text>
+  <text x="318" y="510" class="tm">接地端子 → アースコード（緑）で接地へ</text>
+  <text x="318" y="530" class="tm">電源：発電機（900VA以上）など</text>
+</svg>
+<figcaption>図4　制御装置の端子台と試験器のつなぎ方。×印は外す線、太い色線は試験器のコード。</figcaption>
+</figure>
+
+<table>
+  <tr><th style="width:24%">試験器のコード</th><th style="width:22%">クリップ</th><th style="width:16%">つなぐ端子</th><th>注意</th></tr>
+  <tr><td rowspan="2">補助電源コード</td><td>赤（P1・LINE）</td><td><b>P1</b></td><td rowspan="2"><b>既設の P1・P2 を外してから</b>つなぐ。黒（接地側）を P2 に。</td></tr>
+  <tr><td>黒（P2・EARTH）</td><td><b>P2</b></td></tr>
+  <tr><td rowspan="2">電圧コード</td><td>赤（Vo・LINE）</td><td><b>T</b></td><td rowspan="2">黒（接地側）は<b>必ず Z2（または本体の接地）</b>へ。間違えると正しい値が出ない（p.30 注1）。</td></tr>
+  <tr><td>黒（E・EARTH）</td><td><b>Z2</b></td></tr>
+  <tr><td rowspan="2">電流コード</td><td>青（kt）</td><td><b>Kt</b></td><td rowspan="2">ZCT の試験巻線に電流を流す。名前（kt→Kt、lt→Lt）で合わせる。</td></tr>
+  <tr><td>黒（lt）</td><td><b>Lt</b></td></tr>
+  <tr><td rowspan="2">トリップコード</td><td>黄</td><td><b>Bc</b></td><td rowspan="2">DGR の警報接点（無電圧接点）。試験器の「接点／電圧」切換は<b>接点</b>。向きはどちらでもよい。</td></tr>
+  <tr><td>黄</td><td><b>B1</b></td></tr>
+  <tr><td>アースコード</td><td>緑</td><td>接地</td><td>試験器の接地端子から、A種接地などの接地へ。</td></tr>
+</table>
+
+<h3>結線の手順</h3>
+<ol class="steps">
+  <li>試験器の<b>電源スイッチが OFF</b>、補助電源出力スイッチが OFF、電圧・電流つまみが 0、位相つまみが 0° であることを確かめる。</li>
+  <li>制御装置の端子台で、<b>P1（黒）・P2（白）の既設の線を外す</b>。外した線の先は<b>1本ずつビニールテープで巻いて絶縁</b>する（2本をいっしょに巻かない。先どうしが触れないように）。
+    <span class="sub">取扱説明書 p.30：「制御口出線の P1（黒色）、P2（白色）を制御装置の端子台より必ず外し、外したリード線は、短絡させないよう端末を絶縁テープ等で絶縁」</span></li>
+  <li>試験器の<b>アースコード</b>をつなぐ（試験器の接地端子 → 接地）。</li>
+  <li><b>補助電源コード</b>：赤 → P1、黒 → P2。</li>
+  <li><b>電圧コード</b>：赤 → T、黒 → Z2。</li>
+  <li><b>電流コード</b>：青（kt）→ Kt、黒（lt）→ Lt。</li>
+  <li><b>トリップコード</b>：黄 → Bc、黄 → B1。</li>
+  <li>2人目が、<b>この表と1本ずつ指差しで</b>照らし合わせる（特に P1・P2 が外れていること）。</li>
+</ol>
+
+<div class="box danger" id="backfeed">
+  <strong>なぜ P1・P2 を外すのか（逆昇圧）</strong>
+  <figure style="border:0;padding:0;margin:6px 0">
+  <svg viewBox="0 0 860 210" role="img" aria-label="逆昇圧のしくみ">
+    <style>.bt{font:600 14px sans-serif;fill:#1d2430}.bs{font:12px sans-serif;fill:#5b6575}</style>
+    <rect x="10" y="70" width="150" height="70" rx="8" fill="#eef1f6" stroke="#1d2430"/>
+    <text x="24" y="98" class="bt">試験器の補助電源</text><text x="24" y="120" class="bs">AC100V</text>
+    <path d="M160 92 H300 M160 118 H300" stroke="#1d2430" stroke-width="2"/>
+    <text x="190" y="84" class="bs">P1・P2 の既設の線</text>
+    <circle cx="330" cy="105" r="30" fill="none" stroke="#b26a00" stroke-width="3"/><circle cx="372" cy="105" r="30" fill="none" stroke="#b26a00" stroke-width="3"/>
+    <text x="318" y="160" class="bt" fill="#b26a00">VT（105V：6,600V）</text>
+    <path d="M402 92 H560 M402 118 H560" stroke="#c62828" stroke-width="3"/>
+    <text x="430" y="84" class="bt" fill="#c62828">約 6,300V（100V×6600/105）</text>
+    <rect x="560" y="50" width="290" height="110" rx="8" fill="#fff4f4" stroke="#c62828" stroke-width="2"/>
+    <text x="576" y="78" class="bt">構内の高圧側（開閉器の負荷側）</text>
+    <text x="576" y="102" class="bs">停電しているはずの母線・ケーブルに高電圧</text>
+    <text x="576" y="124" class="bs">→ 構内で作業している人が感電するおそれ</text>
+    <text x="576" y="146" class="bs">→ VT・試験器の補助電源（5A）にも大きな負担</text>
+    <text x="10" y="196" class="bs">VT は開閉器の主接点より負荷側にある（取扱説明書 p.14〜17）。開閉器が「切」でも、構内側に電圧が出る。</text>
+  </svg>
+  <figcaption>図5　逆昇圧のしくみ。</figcaption>
+  </figure>
+  リレーテスタの取扱説明書にも「P1，P2端子の既設配線を外さずに補助電源コードから電圧を印加すると、設備の一次側へ高電圧が発生し大変危険です」と書かれています。
+</div>
+
+<div class="box caution">
+  <strong>開閉器を開かせない「単体試験」にしたいとき</strong>
+  受電中のまま制御装置だけを試験する場合は、Va・Vb・Vc の線も外します（開閉器が開かない）。このとき自己診断表示灯が点滅しますが、トリップ回路を外したためで異常ではありません。動作したときは Va−Vc 間に約 DC140V が出ます（取扱説明書 p.30）。
+  ただし VT から電源を取ったままになるので、<b>P1・P2 の扱い（補助電源を使うか、VT の電源で試験するか）を必ず決めてから</b>行います。迷ったら、この手順書どおり停電させて試験します。
+</div>
+
+<!-- ============================================================ -->
+<h2 id="s8">8. 試験器の準備</h2>
+<ol class="steps">
+  <li>試験器の<b>電源切換スイッチ</b>を、使う電源に合わせる（発電機なら「発電機」、コンセントなら「商用電源」）。</li>
+  <li>電源コードを試験器につなぎ、プラグを差す。
+    <span class="sub">発電機は 900VA 以上。電源ドラムを長く伸ばすと電圧が下がって正しく試験できない。</span></li>
+  <li>電源スイッチを ON。<b>極性確認ランプが点く</b>ことを確かめる。点かなければプラグを逆に差し直す。
+    <span class="sub">発電機など、極性のない電源では点かないことがある。発電機を使うときは、補助電源の P2 側を接地する（SOG 取扱説明書 p.30）。</span></li>
+  <li>出力周波数を確かめる（ふつうは <b>PLL</b>＝電源の周波数に合わせる）。
+    <span class="sub">制御電源と試験電流・電圧の周波数が違うと、動作値がずれる。</span></li>
+  <li><b>補助電源出力スイッチを ON</b>。制御装置の<b>電源表示灯が点く</b>ことを確かめる。</li>
+  <li>自己診断表示灯が消えていることを確かめる。</li>
+  <li>動作表示器が出ていたら、表示復帰スイッチで復帰する（停電させたときの表示は、記録してあることを確かめてから）。</li>
+  <li><b>接点／電圧切換スイッチ</b>を「接点」にする（警報接点 Bc−B1 は無電圧接点のため）。</li>
+</ol>
+
+<h3>いまの整定で、試験器に合わせる値</h3>
+<p>例：電流タップ <span class="t">0.2A</span>、電圧タップ <span class="t">5％（190V）</span>、時間タップ <span class="t">0.2秒</span>、位相切替 <span class="t">遅れ30度</span> のとき（取扱説明書 p.31 の試験条件と同じ）。</p>
+<table>
+  <tr><th>試験</th><th>電圧（T−Z2）</th><th>電流（Kt−Lt）</th><th>位相</th><th>判定（管理値）</th></tr>
+  <tr><td>動作電流</td><td class="n">285V（整定の150％）<br>500V レンジ</td><td>0 から少しずつ上げる<br>0.5A レンジ</td><td>0°</td><td><b>0.18〜0.22A</b>（±10％）</td></tr>
+  <tr><td>動作電圧</td><td>0 から少しずつ上げる<br>250V レンジ</td><td class="n">0.3A（整定の150％）<br>0.5A レンジ</td><td>0°</td><td><b>133〜248V</b>（3,810V×5％＝190.5V の±30％）</td></tr>
+  <tr><td>位相特性</td><td class="n">285V</td><td class="n">2.0A（整定の1000％）<br>2.5A レンジ</td><td>LEAD180°／LAG180° から回す</td><td><b>遅れ 10〜60°・進み 115〜165°</b>（遅れ30度のとき）</td></tr>
+  <tr><td>動作時間 130％</td><td class="n">285V</td><td class="n">0.26A　0.5A レンジ</td><td>0°</td><td><b>0.1〜0.3秒</b></td></tr>
+  <tr><td>動作時間 400％</td><td class="n">285V</td><td class="n">0.8A　2.5A レンジ</td><td>0°</td><td><b>0.1〜0.2秒</b></td></tr>
+  <tr><td>慣性特性</td><td class="n">285V</td><td class="n">0.8A を 50ms だけ</td><td>0°</td><td><b>動作しないこと</b></td></tr>
+</table>
+
+<details open>
+  <summary><b>ほかの整定のときの値（早見表）</b></summary>
+  <table>
+    <tr><th>電圧タップ</th><th>整定電圧</th><th>試験電圧（150％）とレンジ</th><th>動作電圧の管理値（T端子）</th></tr>
+    <tr><td>2.0％</td><td class="n">76V</td><td>114V（250V）</td><td>53〜99V</td></tr>
+    <tr><td>5.0％</td><td class="n">190V</td><td>285V（500V）</td><td>133〜248V</td></tr>
+    <tr><td>7.5％</td><td class="n">285V</td><td>429V（500V）</td><td>200〜371V</td></tr>
+    <tr><td>10.0％</td><td class="n">381V</td><td>572V（1000V）</td><td>267〜495V</td></tr>
+  </table>
+  <table>
+    <tr><th>時間タップ</th><th>130％の管理値</th><th>400％の管理値</th><th>電流タップ</th><th>130％</th><th>400％</th><th>動作電流の管理値</th></tr>
+    <tr><td>0.1秒（埋込形のみ）</td><td>0.07〜0.17秒</td><td>0.07〜0.13秒</td><td>0.2A</td><td>0.26A</td><td>0.8A</td><td>0.18〜0.22A</td></tr>
+    <tr><td>0.2秒</td><td>0.1〜0.3秒</td><td>0.1〜0.2秒</td><td>0.3A</td><td>0.39A</td><td>1.2A</td><td>0.27〜0.33A</td></tr>
+    <tr><td>0.3秒</td><td>0.2〜0.45秒</td><td>0.2〜0.4秒</td><td>0.4A</td><td>0.52A</td><td>1.6A</td><td>0.36〜0.44A</td></tr>
+    <tr><td>0.4秒</td><td>0.3〜0.55秒</td><td>0.3〜0.5秒</td><td>0.6A</td><td>0.78A</td><td>2.4A</td><td>0.54〜0.66A</td></tr>
+    <tr><td>0.6秒</td><td>0.5〜0.75秒</td><td>0.5〜0.7秒</td><td colspan="4" rowspan="2" class="src">位相特性の試験電流（1000％）が 2.5A を超えるとき（電流タップ 0.3A 以上）は、試験器の最大の 2.5A で試験する（リレーテスタ取扱説明書）。</td></tr>
+    <tr><td>0.8秒（埋込形のみ）</td><td>0.7〜0.95秒</td><td>0.7〜0.9秒</td></tr>
+  </table>
+  <p class="src">出典：SOG 取扱説明書 p.24（電圧タップと零相電圧）、p.31（試験条件と管理値）。位相：遅れ60度（PC接地地区）のときは 遅れ 40〜80°・進み 90〜140°。開閉器と組み合わせた動作時間は、この表に 0.1秒を足した値。</p>
+</details>
+
+<!-- ============================================================ -->
+<h2 id="s9">9. 各試験の手順と判定</h2>
+
+<div class="box tip">
+  <strong>どの試験にも共通の型</strong>
+  ① 設定キーを点灯させる → ② メーターを見ながらつまみで値を合わせる（このときは継電器に出力されない）→ ③ 設定キーを消灯 → ④ START/STOP で出力 → ⑤ 読む・記録 → ⑥ つまみを 0 に戻す → ⑦ 動作表示を復帰。
+  レンジは、出力していないときしか切り換えられません。
+</div>
+
+<h3>9-1　動作電流値試験</h3>
+<ol class="steps">
+  <li><b>動作確認スイッチ</b>を「接点確認」にする（動作しても出力が止まらず、ブザーが鳴る）。</li>
+  <li>電流レンジを <span class="t">0.5A</span>、電圧レンジを <span class="t">500V</span> にする。</li>
+  <li>設定キーを押して点灯させる。電圧つまみで <span class="t">285V</span> に合わせる。</li>
+  <li>位相つまみで <span class="t">0°</span> に合わせる（位相計を見る）。</li>
+  <li>設定キーを押して消灯させる。</li>
+  <li>START/STOP を押して出力を始める。</li>
+  <li>電流つまみを時計方向に<b>ゆっくり</b>回す。ブザーが「ピー」と鳴ったときの電流計を読む。<b>これが動作電流値</b>。
+    <span class="sub">正確に取るには、ブザーが止まるまで一度電流を下げ、もう一度ゆっくり上げて読む。</span></li>
+  <li>電流・電圧つまみを 0 に戻し、START/STOP で止める。動作表示を復帰する。</li>
+  <li>判定：整定値の <b>±10％以内</b>（0.2A なら 0.18〜0.22A）。</li>
+</ol>
+
+<h3>9-2　動作電圧値試験</h3>
+<ol class="steps">
+  <li>動作確認スイッチは「接点確認」のまま。</li>
+  <li>電圧レンジを <span class="t">250V</span>（整定 190V が読みやすいレンジ）、電流レンジを <span class="t">0.5A</span> にする。</li>
+  <li>設定キーを点灯させ、電流つまみで <span class="t">0.3A</span> に、位相を <span class="t">0°</span> に合わせて、設定キーを消灯。</li>
+  <li>START/STOP で出力し、電圧つまみをゆっくり上げる。ブザーが鳴ったときの電圧計を読む。<b>これが動作電圧値</b>。</li>
+  <li>つまみを 0 に戻して止める。動作表示を復帰する。</li>
+  <li>判定：T 端子に入れたとき <b>3,810V × 電圧タップ（％）の ±30％</b>（5％なら 133〜248V）。</li>
+</ol>
+
+<h3>9-3　位相特性試験</h3>
+<figure>
+<svg viewBox="0 0 860 330" role="img" aria-label="位相特性の図">
+  <style>.ph{font:13px sans-serif;fill:#1d2430}.phb{font:600 14px sans-serif;fill:#1d2430}</style>
+  <g transform="translate(220,170)">
+    <circle r="130" fill="none" stroke="#cfd6e0"/>
+    <!-- 動作範囲：遅れ35°(−35)〜進み140°(+140)。数学座標で、進み＝反時計回り。SVG の y は下向きなので符号を反転 -->
+    <path d="M0 0 L106.5 74.6 A130 130 0 0 0 -99.6 -83.6 Z" fill="#c62828" fill-opacity="0.15" stroke="#c62828"/>
+    <!-- 許容の帯 -->
+    <path d="M0 0 L128 22.6 A130 130 0 0 1 65 112.6 Z" fill="#b26a00" fill-opacity="0.25"/>
+    <path d="M0 0 L-54.9 -117.8 A130 130 0 0 0 -125.6 -33.6 Z" fill="#b26a00" fill-opacity="0.25"/>
+    <line x1="0" y1="0" x2="150" y2="0" stroke="#1d2430" stroke-width="3" marker-end="url(#ar)"/>
+    <text x="154" y="5" class="phb">Vo（基準 0°）</text>
+    <text x="-30" y="-140" class="ph">進み（LEAD）↺</text>
+    <text x="-30" y="152" class="ph">遅れ（LAG）↻</text>
+    <text x="-125" y="-100" class="ph" fill="#b26a00">進み 115〜165°</text>
+    <text x="60" y="128" class="ph" fill="#b26a00">遅れ 10〜60°</text>
+    <text x="-40" y="-50" class="phb" fill="#c62828">動作する範囲</text>
+  </g>
+  <g transform="translate(530,40)">
+    <text x="0" y="0" class="phb">読み方</text>
+    <text x="0" y="26" class="ph">・Io が Vo より進んでいる＝進み（LEAD）</text>
+    <text x="0" y="50" class="ph">・構内で地絡すると、Io はおよそ「進み」になる。</text>
+    <text x="0" y="74" class="ph">　この方向の地絡だけで動くのが「方向性」。</text>
+    <text x="0" y="110" class="phb">測り方</text>
+    <text x="0" y="136" class="ph">① LEAD 180° から LAG 方向へ回す</text>
+    <text x="0" y="158" class="ph">　→ 鳴った角度＝進み側の境目</text>
+    <text x="0" y="184" class="ph">② LAG 180° から LEAD 方向へ回す</text>
+    <text x="0" y="206" class="ph">　→ 鳴った角度＝遅れ側の境目</text>
+    <text x="0" y="242" class="ph">橙の帯の中で鳴れば良（遅れ30度に整定したとき）。</text>
+    <text x="0" y="266" class="ph">遅れ60度（PC接地地区）は 遅れ40〜80°・進み90〜140°。</text>
+  </g>
+</svg>
+<figcaption>図6　位相特性（遅れ30度に整定した場合の目安）。取扱説明書 p.24・p.31 の管理値から作図。</figcaption>
+</figure>
+<ol class="steps">
+  <li>動作確認スイッチは「接点確認」。電圧レンジ <span class="t">500V</span>、電流レンジ <span class="t">2.5A</span>。</li>
+  <li>設定キーを点灯させ、電圧 <span class="t">285V</span>、電流 <span class="t">2.0A</span> に合わせる。位相つまみを反時計方向に回して <span class="t">LEAD 180°</span> にする。設定キーを消灯。</li>
+  <li>START/STOP で出力し、位相つまみを<b>時計方向（LAG 方向）にゆっくり</b>回す。ブザーが鳴った角度を読む＝<b>進み側の動作位相</b>。</li>
+  <li>START/STOP で止める。設定キーを点灯させ、位相つまみを <span class="t">LAG 180°</span> にする。動作表示を復帰し、設定キーを消灯。</li>
+  <li>START/STOP で出力し、位相つまみを<b>反時計方向（LEAD 方向）にゆっくり</b>回す。ブザーが鳴った角度を読む＝<b>遅れ側の動作位相</b>。</li>
+  <li>つまみを 0 に戻して止める。動作表示を復帰する。</li>
+  <li>判定：<b>遅れ 10〜60°、進み 115〜165°</b>（遅れ30度に整定のとき）。</li>
+</ol>
+
+<h3>9-4　動作時間試験（130％・400％）</h3>
+<ol class="steps">
+  <li><b>動作確認スイッチを「トリップ」</b>にする（動作した瞬間に出力と時間の計測が止まる）。カウンタを <b>msec</b> にする。</li>
+  <li>電圧レンジ <span class="t">500V</span>、電流レンジ <span class="t">0.5A</span>。</li>
+  <li>設定キーを点灯させ、電圧 <span class="t">285V</span>、電流 <span class="t">0.26A</span>（130％）、位相 <span class="t">0°</span> に合わせて消灯。</li>
+  <li>START/STOP を押す。継電器が動作すると、出力と計測が止まる。<b>カウンタの値が動作時間</b>。</li>
+  <li>電流つまみを 0 に戻し、動作表示を復帰する。</li>
+  <li>電流レンジを <span class="t">2.5A</span> にし、設定キーを点灯させて電流を <span class="t">0.8A</span>（400％）に合わせ、消灯。</li>
+  <li>START/STOP を押して、同じように動作時間を読む。</li>
+  <li>つまみを 0 に戻し、動作表示を復帰する。</li>
+  <li>判定：時間タップ 0.2秒なら <b>130％：0.1〜0.3秒、400％：0.1〜0.2秒</b>。</li>
+</ol>
+
+<h3>9-5　慣性特性試験</h3>
+<ol class="steps">
+  <li>動作確認スイッチは「トリップ」。<b>慣性キー</b>を押して点灯させ、時間が <b>50ms</b> になっていることを確かめる。</li>
+  <li>電圧レンジ <span class="t">500V</span>、電流レンジ <span class="t">2.5A</span>。設定キーを点灯させ、電圧 <span class="t">285V</span>、電流 <span class="t">0.8A</span>（400％）、位相 <span class="t">0°</span> に合わせて消灯。</li>
+  <li>START/STOP を押す。50ms 後に、設定キーと START/STOP のランプが消える。</li>
+  <li>判定：<b>継電器が動作しないこと</b>。慣性キーが<b>点灯＝合格</b>、<b>点滅＝不合格</b>（動作した）。</li>
+  <li>慣性キーを押して消灯させ、つまみを 0 に戻す。</li>
+</ol>
+
+<div class="box caution">
+  <strong>過電流（SO）の動作は、この試験器では確かめない</strong>
+  SO（過電流ロック・蓄勢トリップ）の確認は、取扱説明書 p.32 のスイッチ（SW1・SW2）を使った方法、または SO の試験スイッチで行います。行うかどうかは、保安規程と前回の記録に合わせて決めます。
+</div>
+
+<!-- ============================================================ -->
+<h2 id="s10">10. 活線連動試験（行う場合）</h2>
+<p>開閉器を入れた状態で試験電流を流し、<b>制御装置が動作して開閉器が開き、構内が停電するまでの時間</b>を測ります。開閉器を含めた本当の動作時間がわかります。構内がもう一度停電します。</p>
+
+<figure>
+<svg viewBox="0 0 860 250" role="img" aria-label="活線連動試験の結線">
+  <style>.lt{font:600 14px sans-serif;fill:#1d2430}.ls{font:12px sans-serif;fill:#5b6575}</style>
+  <rect x="20" y="30" width="230" height="90" rx="8" fill="#f2f4f3" stroke="#7b8580" stroke-dasharray="6 4"/>
+  <text x="34" y="56" class="lt">PAS（入）</text><text x="34" y="78" class="ls">VT から制御装置へ電源（P1・P2 はつないだまま）</text><text x="34" y="100" class="ls">Va・Vb・Vc もつないだまま</text>
+  <path d="M250 75 H420" stroke="#c62828" stroke-width="3"/>
+  <rect x="420" y="30" width="200" height="90" rx="8" fill="#fff" stroke="#1d2430"/>
+  <text x="434" y="56" class="lt">構内（受電中）</text><text x="434" y="78" class="ls">進相コンデンサは切り離す</text><text x="434" y="100" class="ls">負荷側のコンセント</text>
+  <path d="M520 120 V170" stroke="#1d2430" stroke-width="2"/>
+  <rect x="420" y="170" width="200" height="60" rx="8" fill="#eef1f6" stroke="#1d2430"/>
+  <text x="434" y="196" class="lt">リレーテスタ</text><text x="434" y="216" class="ls">電源切換＝「商用電源」</text>
+  <rect x="120" y="170" width="200" height="60" rx="8" fill="#eef1f6" stroke="#1d2430"/>
+  <text x="134" y="196" class="lt">SOG制御装置</text><text x="134" y="216" class="ls">T−Z2・Kt−Lt だけつなぐ</text>
+  <path d="M420 200 H320" stroke="#1f5fbf" stroke-width="3"/><text x="330" y="190" class="ls">電圧・電流コード</text>
+  <text x="640" y="60" class="ls">✕ 補助電源コード：使わない</text>
+  <text x="640" y="84" class="ls">✕ トリップコード：使わない</text>
+  <text x="640" y="108" class="ls">開閉器が開いて試験器の電源が</text>
+  <text x="640" y="128" class="ls">切れた瞬間に、カウンタが止まる</text>
+</svg>
+<figcaption>図7　活線連動試験の結線（リレーテスタ取扱説明書 3.2.6・3.3.7、SOG 取扱説明書 p.31 による）。</figcaption>
+</figure>
+
+<ol class="steps">
+  <li>単体試験の結線のうち、<b>補助電源コードとトリップコードを外す</b>。既設の P1・P2 を元どおりにつなぐ。
+    <span class="sub">制御電源は VT から取る。このとき試験器の補助電源を P1・P2 に加えてはいけない（SOG 取扱説明書 p.30）。</span></li>
+  <li>構内の<b>高圧進相コンデンサを切り離す</b>。
+    <span class="sub">つないだままだと、開閉器が開いたあとも電圧がすぐに消えず、時間が長く出る（p.31）。</span></li>
+  <li>試験器の電源を、<b>開閉器の負荷側（構内）のコンセント</b>から取る。電源切換スイッチを「<b>商用電源</b>」にする（停電検知を使うため）。</li>
+  <li>開閉器を投入する（<a href="#s12">12章</a>の手順で）。制御装置の電源表示灯が点き、自己診断表示灯が消えていることを確かめる。</li>
+  <li>動作確認スイッチを「トリップ」、カウンタを msec。設定キーで電圧 <span class="t">285V</span>・電流 <span class="t">0.26A</span>・位相 <span class="t">0°</span> に合わせて消灯。</li>
+  <li>周りに声をかけてから START/STOP。開閉器が開き、構内が停電してカウンタが止まる。<b>その値が動作時間</b>。</li>
+  <li>判定：<b>単体の管理値 ＋ 0.1秒</b>（時間タップ 0.2秒・130％なら 0.2〜0.4秒）。
+    <span class="sub">開閉器と組み合わせた動作時間（SOG 取扱説明書 p.31）。測った値には、開閉器の動作時間と構内の電圧が消えるまでの時間も入る。</span></li>
+  <li>400％も行う場合は、動作表示の復帰・開閉器のリセットと投入をしてから、同じように測る。</li>
+</ol>
+<div class="box caution">
+  <strong>活線のときは値がずれることがある</strong>
+  受電中は、配電線の残留電圧や構内の漏れ電流が試験の出力に重なるため、動作値が低く（または高く）出ることがあります。おかしいと思ったら、停電させた単体試験の値で判断します（リレーテスタ取扱説明書 Q&A）。
+</div>
+
+<!-- ============================================================ -->
+<h2 id="s11">11. 結線を元に戻す</h2>
+<ol class="steps">
+  <li>すべての試験が終わったら、つまみを 0、START/STOP を止める。</li>
+  <li><b>補助電源が入っているうちに</b>、動作表示器（DGR・SO）を復帰する。表示が全部消えたことを確かめる。</li>
+  <li>補助電源出力スイッチを OFF、電源スイッチを OFF。</li>
+  <li>試験器のコードを外す（トリップ → 電流 → 電圧 → 補助電源 → アースの順）。</li>
+  <li><b>VT の抵抗を測る</b>（外してある P1・P2 の線で）：P1−P2 間が <b>0Ω でない</b>（約6Ω）こと、P1−接地間が <b>0Ω でない</b>こと。
+    <span class="sub">SOG 取扱説明書 p.34（試験後の正常確認）・p.35（VT の P1−P2 間 約6Ω）。0Ω なら短絡・地絡しているので、投入しない。</span></li>
+  <li>P1 の線（黒）を P1 端子に、P2 の線（白）を P2 端子に戻す。テープを外したあと、心線に傷がないか見てから締める。</li>
+  <li>全部の端子のねじを確かめる（ゆるみ・線の抜け）。試験前の写真と見比べる。</li>
+  <li>整定タップと位相切替スイッチが、<b>試験前に記録した位置</b>にあることを確かめる。</li>
+</ol>
+
+<!-- ============================================================ -->
+<h2 id="s12">12. 復電（開閉器の投入）</h2>
+<ol class="steps">
+  <li>構内の短絡接地器具を外したこと、作業していた人が全員離れたことを確かめる。</li>
+  <li>構内の VCB（LBS）が「<b>切</b>」になっていることを確かめる（開閉器を負荷なしで入れるため）。</li>
+  <li>制御装置の動作表示器が<b>出ていないこと</b>を確かめる。<b>出たままなら投入しない</b>。</li>
+  <li>ゴム手袋をつけ、ひもの固定を外す。<b>「切」のひも（緑）を最後まで引いて</b>リセットを確かめる。</li>
+  <li><b>「入」のひも（赤）を引いて投入</b>する。
+    <span class="sub">リセットしていないと入らない。無理に引かない。</span></li>
+  <li>開閉器の<b>指針が「入」</b>になったことを確かめる。</li>
+  <li>制御装置の<b>電源表示灯が点灯</b>（VT から電源が来た）、<b>自己診断表示灯が消灯</b>していることを確かめる。
+    <span class="sub">点滅していたら、トリップ回路（Va・Vb・Vc や トリップコイル）に異常。すぐ報告する。</span></li>
+  <li>受電盤の電圧計で電圧が正常か確かめ、VCB を入れる。変圧器・負荷を順に入れる。</li>
+  <li>ひもを「入」の状態で固定する。お客さまと関係者に復電を知らせる。警報の通報先に「試験終了」を連絡する。</li>
+</ol>
+
+<!-- ============================================================ -->
+<h2 id="s13">13. うまくいかないとき</h2>
+<table>
+  <tr><th style="width:30%">こんなとき</th><th>まず確かめること</th></tr>
+  <tr><td>補助電源を入れても電源表示灯が点かない</td><td>補助電源出力スイッチ・試験器の補助電源（5A）のサーキットプロテクタ・クリップの外れ。</td></tr>
+  <tr><td>試験スイッチを押しても開閉器が開かない</td><td>Va・Vc を外し、試験スイッチを押して Va(＋)−Vc(−) 間に DC140V が出るか（15kΩ 5W の抵抗をつないで測る）。出れば、Va−Vc 間の抵抗（トリップコイル 約30Ω）を測る（SOG 取扱説明書 p.35 フローチャート）。</td></tr>
+  <tr><td>電流を上げても動作しない</td><td>電流コードが Kt・Lt に正しくついているか。電圧コードの黒が Z2 についているか。位相が 0° か。動作確認スイッチと接点／電圧の切換。</td></tr>
+  <tr><td>動作値が大きくずれる</td><td>出力周波数（PLL か）。発電機の電源の質。電圧コードの接地側の位置。整定タップの目盛り合わせ。</td></tr>
+  <tr><td>自己診断表示灯が点滅</td><td>Va・Vb・Vc が外れている（単体試験で外したなら正常）。外していないなら、トリップ回路の断線を疑う。</td></tr>
+  <tr><td>動作表示が復帰しない</td><td>制御電源が入っているか（補助電源 ON か）。</td></tr>
+</table>
+<p class="src">制御回路の目安の値（制御装置を外した状態）：Va−Vc 約30Ω（トリップコイル）、Z1−Z2 約16Ω（ZCT）、Y1−Z2 約80Ω（ZPD）、P1−P2 約6Ω（VT）。（SOG 取扱説明書 p.35）</p>
+
+<!-- ============================================================ -->
+<h2 id="s14">14. 記録用紙</h2>
+<table class="rec">
+  <tr><th style="width:22%">試験日</th><td></td><th style="width:18%">試験者／確認者</th><td></td></tr>
+  <tr><th>事業場名</th><td></td><th>天候・気温</th><td></td></tr>
+  <tr><th>開閉器の形式・製造番号</th><td></td><th>制御装置の形式・製造番号</th><td></td></tr>
+  <tr><th>整定（試験前）</th><td>Io　　A　Vo　　％　T　　秒　位相 遅れ　　度</td><th>整定（試験後）</th><td>Io　　A　Vo　　％　T　　秒　位相 遅れ　　度</td></tr>
+  <tr><th>試験器の形式・校正期限</th><td></td><th>電源</th><td>発電機・商用</td></tr>
+</table>
+<table class="rec">
+  <tr><th>項目</th><th>試験条件</th><th>測定値</th><th>管理値</th><th>判定</th></tr>
+  <tr><td>試験スイッチによる開放</td><td>DGR 試験スイッチ</td><td>開放した・しない</td><td>開放すること</td><td>良・否</td></tr>
+  <tr><td>動作電流値</td><td>Vo　　V・位相 0°</td><td>　　　A</td><td></td><td>良・否</td></tr>
+  <tr><td>動作電圧値</td><td>Io　　A・位相 0°</td><td>　　　V</td><td></td><td>良・否</td></tr>
+  <tr><td>位相特性（進み側）</td><td>Vo　　V・Io　　A</td><td>進み　　°</td><td></td><td>良・否</td></tr>
+  <tr><td>位相特性（遅れ側）</td><td>Vo　　V・Io　　A</td><td>遅れ　　°</td><td></td><td>良・否</td></tr>
+  <tr><td>動作時間 130％</td><td>Io　　A</td><td>　　　秒</td><td></td><td>良・否</td></tr>
+  <tr><td>動作時間 400％</td><td>Io　　A</td><td>　　　秒</td><td></td><td>良・否</td></tr>
+  <tr><td>慣性特性</td><td>400％・50ms</td><td>動作した・しない</td><td>動作しないこと</td><td>良・否</td></tr>
+  <tr><td>活線連動 130％</td><td>Io　　A</td><td>　　　秒</td><td>単体＋0.1秒</td><td>良・否・未実施</td></tr>
+  <tr><td>VT の抵抗</td><td>P1−P2 ／ P1−接地</td><td>　　Ω ／　　Ω</td><td>0Ω でないこと</td><td>良・否</td></tr>
+  <tr><td>復電後の表示</td><td>電源灯・自己診断灯・指針</td><td></td><td>点灯・消灯・入</td><td>良・否</td></tr>
+</table>
+<p class="src">SOG 取扱説明書 p.36〜37 の「SOG 点検記録簿」も合わせて使う（絶縁抵抗・開閉操作など、開閉器の点検項目）。</p>
+
+<!-- ============================================================ -->
+<h2 id="s15">15. 根拠と出典</h2>
+<table>
+  <tr><th style="width:34%">決まり・資料</th><th>この手順書との関係</th></tr>
+  <tr><td>電気事業法 第42条（保安規程）</td><td>点検の頻度・方法は、事業場の保安規程に従う。年次点検でこの試験を行うのは保安規程にもとづく。</td></tr>
+  <tr><td>電気設備に関する技術基準を定める省令 第15条（地絡に対する保護対策）</td><td>地絡のとき自動的に電路を遮断する装置を施設する。その装置が働くことを確かめるのがこの試験。</td></tr>
+  <tr><td>電気設備の技術基準の解釈 第36条（地絡遮断装置の施設）</td><td>高圧の電路での地絡遮断装置の施設。【要確認：条文と項】</td></tr>
+  <tr><td>労働安全衛生規則 第339条（停電作業を行う場合の措置）</td><td>開路した開閉器の施錠・表示、検電、短絡接地。6章・12章の手順の根拠。</td></tr>
+  <tr><td>JIS C 4609（高圧受電用地絡方向継電装置）</td><td>試験の項目と条件（動作電流・動作電圧・位相・動作時間 130％と400％・慣性 400％ 50ms）。</td></tr>
+  <tr><td>JIS C 4607（引外し形高圧交流負荷開閉器）</td><td>開閉器の規格。</td></tr>
+  <tr><td>JEM-TR 173（高圧交流負荷開閉器の選定および保守・点検指針）</td><td>開閉器の点検の種類と頻度（SOG 取扱説明書 p.34 が引用）。</td></tr>
+  <tr><td>SOG（過電流ロック形高圧気中開閉器）取扱説明書</td><td>p.8・22（ひもと指針）、p.14〜17（VT・ZPD の位置）、p.24（整定）、p.30〜31（方向性の試験の結線・条件・管理値）、p.34（試験後の確認）、p.35（フローチャート・特性値）、p.36〜37（点検記録簿）。</td></tr>
+  <tr><td>GR・DGR リレーテスタ 取扱説明書（第22版）</td><td>3.1（試験を始める前に）、3.3（地絡方向継電器試験）、3.2.6（活線連動試験）、4.3（Q&A）。付属コードの色。</td></tr>
+</table>
+<div class="box why">
+  <strong>この手順書の使い方の注意</strong>
+  値と手順は、上の2つの取扱説明書（方向性・VT内蔵形の SOG と、組み合わせるリレーテスタ）にもとづいています。ほかのメーカー・形式では、端子の名前・管理値・手順が違います。<b>現場では、必ずその機器の取扱説明書と事業場の保安規程を優先</b>してください。法令の条項で【要確認】としたものは、最新の条文で確かめてから使ってください。
+</div>
+
+<p class="noprint" style="margin-top:30px"><a href="./">← シミュレータで練習する</a></p>
+</main>
+
+<script>
+// 図4：端子台と線を描く（端子の数が多いので、手書きせずに計算で並べる）
+(function () {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.querySelector('svg[aria-label="試験の結線図"]');
+  const terms = ['Z1','Z2','Y1','T','P1','P2','Va','Vb','Vc','Bc','B1','B2','B3','Kt','Lt'];
+  const lead = { Z1:'#d32f2f', Z2:'#222', Y1:'#ef8a1f', T:'#999', P1:'#222', P2:'#f5f5f5', Va:'#f2d21b', Vb:'#2b63d0', Vc:'#2e9d4e', Kt:'#7a4a22', Lt:'#f5f5f5' };
+  const x0 = 40, w = 55, ty = 210;
+  const cx = (n) => x0 + w * terms.indexOf(n) + w / 2;
+  const mk = (tag, attrs, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; svg.appendChild(e); return e; };
+  terms.forEach((n, i) => {
+    mk('rect', { x: x0 + w * i + 3, y: ty + 4, width: w - 6, height: 48, fill: '#fff', stroke: '#1d2430', 'stroke-width': 1.2 });
+    mk('circle', { cx: x0 + w * i + w / 2, cy: ty + 16, r: 6, fill: '#ddd', stroke: '#555' });
+    mk('text', { x: x0 + w * i + w / 2, y: ty + 44, class: 'tn' }, n);
+  });
+  // 開閉器からの線（上から）
+  Object.entries(lead).forEach(([n, c]) => {
+    const x = cx(n), off = (n === 'P1' || n === 'P2');
+    mk('path', { d: `M${x} 70 V${off ? 140 : ty + 10}`, stroke: '#555', 'stroke-width': 8, fill: 'none', 'stroke-linecap': 'round' });
+    mk('path', { d: `M${x} 70 V${off ? 140 : ty + 10}`, stroke: c, 'stroke-width': 5, fill: 'none', 'stroke-linecap': 'round' });
+    if (off) {
+      mk('rect', { x: x - 9, y: 136, width: 18, height: 22, rx: 3, fill: '#333' });
+      mk('text', { x: x, y: 190, 'text-anchor': 'middle', fill: '#c62828', style: 'font:700 24px sans-serif' }, '✕');
+    }
+  });
+  mk('text', { x: (cx('P1') + cx('P2')) / 2, y: 58, 'text-anchor': 'middle', fill: '#c62828', style: 'font:700 14px sans-serif' }, 'P1・P2 の既設の線 → 外してテープで絶縁');
+  mk('text', { x: cx('Bc') - 10, y: 58, class: 'tm' }, 'ほかの線は、つないだまま');
+  // 試験器のコード（下から）
+  const cords = [
+    ['P1', '#d32f2f', '補助電源 赤'], ['P2', '#222', '補助電源 黒'],
+    ['T', '#d32f2f', '電圧 赤'], ['Z2', '#222', '電圧 黒'],
+    ['Kt', '#2b63d0', '電流 青(kt)'], ['Lt', '#222', '電流 黒(lt)'],
+    ['Bc', '#e0b800', 'トリップ 黄'], ['B1', '#e0b800', 'トリップ 黄'],
+  ];
+  const tx = { P1: 350, P2: 375, T: 400, Z2: 425, Kt: 525, Lt: 550, Bc: 475, B1: 500 };
+  cords.forEach(([n, c, lab], i) => {
+    const x = cx(n), bx = tx[n], my = 300 + (i % 4) * 22;
+    mk('path', { d: `M${x} ${ty + 56} V${my} H${bx} V440`, stroke: c, 'stroke-width': 4, fill: 'none', 'stroke-linejoin': 'round', opacity: 0.9 });
+    mk('rect', { x: x - 6, y: ty + 56, width: 12, height: 16, rx: 2, fill: c, stroke: '#333' });
+  });
+  const labs = [['補助電源 → P1・P2', 290, 410, 'end', '#d32f2f'], ['電圧 → T・Z2', 290, 432, 'end', '#1d2430'],
+    ['トリップ → Bc・B1', 610, 410, 'start', '#8a6d00'], ['電流 → Kt・Lt', 610, 432, 'start', '#2b63d0']];
+  labs.forEach(([t, x, y, a, c]) => mk('text', { x, y, class: 'tl', 'text-anchor': a, fill: c, 'font-weight': 700 }, t));
+})();
+</script>
+</body>
+</html>

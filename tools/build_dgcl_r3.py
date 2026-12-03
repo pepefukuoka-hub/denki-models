@@ -69,7 +69,7 @@ def draw_panel():
     c = K.Canvas(FIG_W, FIG_H, 1024, bg=C_PANEL)
     c.rect(0.8, 0.8, FIG_W - 1.6, FIG_H - 1.6, stroke="#9a9a96", lw=0.4)
     c.text(FIG_W / 2, 23.0, 5.2, "方向性ＳＯＧ制御装置", w=6)
-    c.text(5.0, 35.0, 2.0, "形　式：DGCL-R3-J", w=6, align="l")
+    c.text(5.0, 35.0, 2.0, "形　式：（練習用）", w=6, align="l")   # 実在の型番は入れない
     c.rect(60.0, 33.0, 22.0, 4.0, stroke=C_INK, lw=0.25)
     c.text(85.0, 35.0, 2.0, "製造番号", w=6, align="l")
     c.text(5.0, 42.0, 2.0, "定格制御電圧：AC100／110V，50／60Hz", w=6, align="l")
@@ -165,7 +165,7 @@ def draw_nameplate():
     c.rect(0.8, 0.8, 88.4, 46.4, stroke="#333", lw=0.6)
     c.text(45.0, 15.0, 8.0, "方向性", w=6)
     c.text(45.0, 28.0, 8.0, "ＳＯＧ制御装置", w=6)
-    c.text(45.0, 40.0, 3.6, "DGCL-R3-J　練習用モデル", w=6)
+    c.text(45.0, 40.0, 3.6, "練習用モデル", w=6)   # 実在の型番は入れない
     return c.save(os.path.join(TEX, "nameplate.png"))
 
 
