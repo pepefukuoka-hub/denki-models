@@ -110,7 +110,7 @@ def draw_meter(c, name):
     a0, a1 = meter_angle(0), meter_angle(1)
     # ミラー（読み取りの視差をなくす鏡の帯）
     c.arc(cx, cy, R - 4.6, a0, a1, stroke="#b9c0c6", lw=0.9)
-    c.arc(cx, cy, R, a0, a1, stroke=C_INK, lw=0.28)
+    c.arc(cx, cy, R, a0, a1, stroke=C_INK, lw=0.5)
 
     def scale(rows):
         # rows: [(目盛りの最大, 主目盛りの数, 細目盛りの分割, 数字の半径, 書式, 表示)]
@@ -120,28 +120,28 @@ def draw_meter(c, name):
                 f = i / n
                 big = i % minor == 0
                 mid = (minor % 2 == 0) and (i % (minor // 2) == 0)
-                L = 3.2 if big else (2.2 if mid else 1.4)
+                L = 3.6 if big else (2.5 if mid else 1.6)
                 xa, ya = pt(R, f)
                 xb, yb = pt(R + L, f)
                 if r_txt > R:
-                    c.line(xa, ya, xb, yb, stroke=C_INK, lw=0.22 if big else 0.15)
+                    c.line(xa, ya, xb, yb, stroke=C_INK, lw=0.5 if big else 0.32)
                 if big:
                     tx, ty = pt(r_txt, f)
-                    c.text(tx, ty, 2.3 if r_txt > R else 2.0, fmt(full * i / n), color=C_INK, w=3)
+                    c.text(tx, ty, 2.9 if r_txt > R else 2.5, fmt(full * i / n), color=C_INK, w=6)
             if label:
                 tx, ty = pt(r_txt, 1.0)
-                c.text(tx + 4.2, ty, 1.7, label, color="#444", w=3, align="l")
+                c.text(tx + 4.2, ty, 2.0, label, color="#222", w=6, align="l")
 
     if name == "voltage":
         scale([(25, 5, 10, R + 6.0, lambda v: f"{v:g}", "25V/250V"),
                (100, 5, 1, R - 9.0, lambda v: f"{v:g}", "500V/1000V")])
-        c.text(cx, y1 - 13, 7.5, "V", w=3)
-        c.text(cx, y1 - 6.5, 1.8, "AC  CLASS 1.0", color="#555", w=3)
+        c.text(cx, y1 - 13, 8.0, "V", w=6)
+        c.text(cx, y1 - 6.5, 2.0, "AC  CLASS 1.0", color="#333", w=3)
     elif name == "current":
         scale([(0.5, 5, 10, R + 6.0, lambda v: f"{v:g}", "0.5A"),
                (2.5, 5, 1, R - 9.0, lambda v: f"{v:g}", "2.5A")])
-        c.text(cx, y1 - 13, 7.5, "A", w=3)
-        c.text(cx, y1 - 6.5, 1.8, "AC  CLASS 1.0", color="#555", w=3)
+        c.text(cx, y1 - 13, 8.0, "A", w=6)
+        c.text(cx, y1 - 6.5, 2.0, "AC  CLASS 1.0", color="#333", w=3)
     else:
         # 位相計：左＝進み（LEAD）190°、中央 0°、右＝遅れ（LAG）190°
         n = 38
@@ -150,17 +150,17 @@ def draw_meter(c, name):
             deg = abs(-190 + 10 * i)
             big = deg % 30 == 0 or deg == 190
             xa, ya = pt(R, f)
-            xb, yb = pt(R + (3.2 if big else 1.6), f)
-            c.line(xa, ya, xb, yb, stroke=C_INK, lw=0.22 if big else 0.15)
+            xb, yb = pt(R + (3.6 if big else 1.8), f)
+            c.line(xa, ya, xb, yb, stroke=C_INK, lw=0.5 if big else 0.32)
             if deg in (0, 30, 60, 90, 120, 150, 180) and big:
                 tx, ty = pt(R + 6.0, f)
-                c.text(tx, ty, 2.2, str(deg), w=3)
+                c.text(tx, ty, 2.8, str(deg), w=6)
         xa, ya = pt(R + 3.5, 0.5)
-        c.line(cx, cy - R + 8, xa, ya, stroke="#c0302b", lw=0.3)
+        c.line(cx, cy - R + 8, xa, ya, stroke="#c0302b", lw=0.5)
         c.text(cx - 34, y1 - 9, 2.3, "LEAD", w=6)
         c.text(cx + 34, y1 - 9, 2.3, "LAG", w=6)
-        c.text(cx, y1 - 13, 7.0, "φ", w=3)
-        c.text(cx, y1 - 6.5, 1.8, "±190°  ±3°", color="#555", w=3)
+        c.text(cx, y1 - 13, 7.5, "φ", w=6)
+        c.text(cx, y1 - 6.5, 2.0, "±190°  ±3°", color="#333", w=3)
 
 
 # ---------------------------------------------------------------
@@ -413,7 +413,7 @@ def build():
         f0 = 0.5 if name == "phase" else 0.0
         ang = math.radians(-(meter_angle(f0) + 90))   # 画像の角度 → Blender の Z 回転（反時計回りが正）
         needle.rotation_euler.z = ang
-        K.box(f"part_meter_{name}__needle_body", 0.45, METER_R + 0.5, 0.3, at=(0, (METER_R + 0.5) / 2 + 3.5, 0),
+        K.box(f"part_meter_{name}__needle_body", 0.7, METER_R + 0.5, 0.3, at=(0, (METER_R + 0.5) / 2 + 3.5, 0),
               material=m_needle, parent=needle)
         K.box(f"part_meter_{name}__needle_tail", 1.2, 4.0, 0.3, at=(0, 1.5, 0), material=m_needle, parent=needle)
         # 零位調整ねじ

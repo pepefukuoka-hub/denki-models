@@ -690,40 +690,76 @@ function big() {
   inp.connect(dl); dl.connect(dlLp); dlLp.connect(dg); dg.connect(comp);
   bigBus = inp; return inp;
 }
-/** 交流のアーク：電流が 0 になるたび（60Hz なら 8.3ms ごと）に途切れながら「ジジッ」と鳴る */
-function arc({ t0 = 0, cycles = 4, gain = 0.9, out }) {
-  const half = 1 / 120;
-  for (let k = 0; k < cycles; k++) {
-    const g = gain * (1 - k / (cycles + 1));
-    hit({ t0: t0 + k * half, freq: 3200, q: 0.8, dur: half * 0.8, gain: g, out });
-    hit({ t0: t0 + k * half, type: 'highpass', freq: 6000, q: 0.5, dur: half * 0.5, gain: g * 0.6, out });
+/**
+ * アークの「バチバチ・ジジジ」：細かいパルスがランダムに出る雑音。
+ * 交流なので電流が 0 になるたび（60Hz なら 8.3ms ごと）に弱まる。dur 秒・強さ gain
+ */
+function sizzle({ t0 = 0, dur = 0.12, gain = 0.8, out }) {
+  const a = audio; if (!a) return;
+  const sr = a.sampleRate, n = Math.floor(sr * dur), buf = a.createBuffer(1, n, sr), d = buf.getChannelData(0);
+  let v = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / sr;
+    const env = Math.min(1, t / 0.004) * Math.exp(-t / (dur * 0.45));          // 立ち上がり → 消えていく
+    const ac60 = Math.pow(Math.abs(Math.sin(2 * Math.PI * 60 * t)), 0.6);      // 電流の山で強く、0 で途切れる
+    if (Math.random() < 0.035 * ac60) v = (Math.random() * 2 - 1) * 1.0;        // パチッという小さな放電
+    v *= 0.82;                                                                  // すぐ消える
+    d[i] = (v + (Math.random() * 2 - 1) * 0.25 * ac60) * env;                  // ＋シャーという放電の雑音
   }
-  ring({ t0, freq: 120, dur: cycles * half + 0.03, gain: gain * 0.35, type: 'sawtooth', out });   // うなり
+  const src = a.createBufferSource(); src.buffer = buf;
+  const hp = a.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1800;
+  const g = a.createGain(); g.gain.value = gain;
+  src.connect(hp); hp.connect(g); g.connect(out || a.destination);
+  src.start(a.currentTime + t0);
 }
-/** 電気が来ているときの開閉（大電流を切る・入れる）。lv＝大きさ */
+/** アークのうなり「ジーッ」：電源周波数の2倍（120Hz）で、倍音の多い音 */
+function buzz({ t0 = 0, dur = 0.12, gain = 0.4, out }) {
+  const a = audio; if (!a) return;
+  const o = a.createOscillator(), bp = a.createBiquadFilter(), g = a.createGain();
+  o.type = 'square'; o.frequency.value = 120;
+  bp.type = 'bandpass'; bp.frequency.value = 1100; bp.Q.value = 0.7;
+  const t = a.currentTime + t0;
+  g.gain.setValueAtTime(0.0005, t); g.gain.exponentialRampToValueAtTime(gain, t + 0.004);
+  g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
+  o.connect(bp); bp.connect(g); g.connect(out || a.destination); o.start(t); o.stop(t + dur + 0.02);
+}
+/** 「バチッ」：接点が離れた瞬間（触れた瞬間）の鋭い放電音 */
+function crack({ t0 = 0, gain = 1.2, out }) {
+  hit({ t0, type: 'highpass', freq: 2500, q: 0.6, dur: 0.012, gain, out });
+  hit({ t0, freq: 5200, q: 0.8, dur: 0.02, gain: gain * 0.6, out });
+  hit({ t0: t0 + 0.001, type: 'lowpass', freq: 900, dur: 0.03, gain: gain * 0.5, out });
+}
+/**
+ * 電気が来ているときの開閉（負荷電流を切る・入れる）。
+ * 開閉器はばねで一気に開き（速断式）、接点の間に出たアークを消弧室で冷やして消す。
+ * 音は「ばねの機構のバチン」＋「放電のバチッ」＋数サイクルの「ジジッ」というアーク。爆発のような低い音は出さない。
+ */
 function liveBang(kind) {
   const o = big(); if (!o) return;
-  const lv = kind === 'trip' ? 1 : kind === 'open' ? 0.8 : 0.7;
-  const tm = kind === 'close' ? 0.012 : 0;   // 投入：先にアーク（先行放電）してから接触
-  if (kind === 'close') arc({ t0: 0, cycles: 2, gain: 0.7 * lv, out: o });
-  // 1) 「パーンッ」：耳に刺さる破裂音
-  hit({ t0: tm, type: 'highpass', freq: 600, q: 0.5, dur: 0.035, gain: 1.4 * lv, out: o });
-  hit({ t0: tm, type: 'allpass', freq: 1000, dur: 0.012, gain: 1.6 * lv, out: o });
-  // 2) 「ドンッ」：腹に響く低い衝撃（スマホでも聞こえるように倍音を含む三角波も重ねる）
-  ring({ t0: tm, freq: 95, f2: 30, dur: 0.7, gain: 1.1 * lv, out: o });
-  ring({ t0: tm, freq: 180, f2: 60, dur: 0.35, gain: 0.5 * lv, type: 'triangle', out: o });
-  hit({ t0: tm, type: 'lowpass', freq: 240, q: 0.7, dur: 0.6, gain: 1.6 * lv, out: o });
-  // 3) 接点が離れるときのアーク（電流を切る）
-  if (kind !== 'close') arc({ t0: 0.004, cycles: kind === 'trip' ? 5 : 4, gain: 0.9 * lv, out: o });
-  // 4) 機構がぶつかって跳ねる「ガチャ」
-  [[0.028, 2200, 0.5], [0.06, 1500, 0.35], [0.11, 2600, 0.22], [0.17, 1800, 0.12]].forEach(([t, f, g]) =>
-    hit({ t0: tm + t, freq: f, q: 1.5, dur: 0.03, gain: g * lv, out: o }));
-  // 5) 鉄の箱の響き「ワァン…」
-  [[310, 0.16], [742, 0.1], [1187, 0.07], [1730, 0.05], [2410, 0.035]].forEach(([f, g], i) =>
-    ring({ t0: tm + 0.005, freq: f, dur: 1.4 - i * 0.18, gain: g * lv, out: o }));
-  // 6) 腕金・電線が揺れる余韻
-  hit({ t0: tm + 0.09, type: 'lowpass', freq: 160, dur: 0.4, gain: 0.6 * lv, out: o });
-  try { navigator.vibrate?.(kind === 'trip' ? [180, 60, 90] : 120); } catch {}
+  const lv = kind === 'trip' ? 1 : kind === 'open' ? 0.85 : 0.8;
+  if (kind === 'close') {
+    // 投入：接点が近づいたところで先に放電（先行アーク）→ 接触
+    crack({ t0: 0, gain: 1.1 * lv, out: o });
+    sizzle({ t0: 0, dur: 0.035, gain: 0.9 * lv, out: o });
+    buzz({ t0: 0, dur: 0.03, gain: 0.3 * lv, out: o });
+  } else {
+    // 開放：接点が離れた瞬間に「バチッ」、消えるまでの数サイクル「ジジジッ」
+    const arcDur = kind === 'trip' ? 0.09 : 0.07;
+    crack({ t0: 0.006, gain: 1.4 * lv, out: o });
+    sizzle({ t0: 0.006, dur: arcDur, gain: 1.1 * lv, out: o });
+    buzz({ t0: 0.006, dur: arcDur, gain: 0.45 * lv, out: o });
+    crack({ t0: 0.006 + arcDur * 0.6, gain: 0.6 * lv, out: o });   // 消える直前の再点弧
+  }
+  // ばねの機構が動いて止まる「バチン・ガチャ」（金属の打撃音）
+  const tm = kind === 'close' ? 0.03 : 0;
+  hit({ t0: tm, freq: 2400, q: 1.2, dur: 0.035, gain: 0.7 * lv, out: o });
+  hit({ t0: tm, type: 'lowpass', freq: 350, q: 0.7, dur: 0.12, gain: 0.7 * lv, out: o });
+  [[0.045, 1800, 0.35], [0.08, 2600, 0.2], [0.13, 2100, 0.1]].forEach(([t, f, g]) =>
+    hit({ t0: tm + t, freq: f, q: 1.5, dur: 0.025, gain: g * lv, out: o }));
+  // 鉄の箱の短い響き
+  [[620, 0.06], [1340, 0.04], [2210, 0.025]].forEach(([f, g], i) =>
+    ring({ t0: tm + 0.004, freq: f, dur: 0.45 - i * 0.1, gain: g * lv, out: o }));
+  try { navigator.vibrate?.(kind === 'trip' ? [60, 30, 40] : 50); } catch {}
 }
 const SFX = {
   key: () => { hit({ freq: 4200, q: 2, dur: 0.02, gain: 0.25 }); hit({ t0: 0.04, freq: 2800, q: 2, dur: 0.02, gain: 0.12 }); },

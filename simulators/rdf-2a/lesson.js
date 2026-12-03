@@ -109,7 +109,7 @@
   //   skip(): true ならとばす
   //   auto(): お手本（やってみせる）
   const CH = [];
-  const ch = (title, setup, steps) => CH.push({ title, setup, steps });
+  const ch = (title, setup, steps, now) => CH.push({ title, setup, steps, now });
 
   // ---------- 章ごとの「ここから始める」ときの状態 ----------
   function baseState() {
@@ -159,6 +159,9 @@
       labels: { jack_volt: '電圧', jack_cur: '電流', jack_trip: 'トリップ', jack_aux: '補助電源', knob_v: '電圧つまみ', knob_i: '電流つまみ', knob_p: '位相つまみ', key_start: 'START' } },
     { photo: 'tester_top', title: '試験の流れ',
       text: '<ol class="ls-flow"><li><b>止める</b>：開閉器を開いて、構内を停電させる</li><li><b>つなぐ</b>：制御装置の端子台と試験器をコードでつなぐ</li><li><b>測る</b>：動作電流、動作時間などを測る</li><li><b>戻す</b>：線を元に戻して、開閉器を入れる</li></ol>まちがえても大丈夫です。理由が出ます。わからないときは「お手本」を押すと、やってみせます。' },
+    { photo: 'sog_front', title: 'もう1台あれば、制御装置の動きも見られます',
+      text: 'パソコンでは、試験器の下に<b>制御装置と開閉器</b>の画面が出ています。スマホやタブレットがもう1台あれば、そちらに制御装置と開閉器を出して、<b>試験器を操作しながら、制御装置の表示灯や動作表示器、開閉器の動き</b>を横で見られます。<br>上の「<b>📱 2台で</b>」を押して、出てきた QR コードをもう1台で読みます。1台だけでも、そのまま続けられます。',
+      extra: () => h('div', { class: 'ls-links' }, [h('button', { type: 'button', onclick: openLink }, '📱 2台で使う（QR コードを出す）')]) },
   ]);
 
   // ---------- 止める ----------
@@ -179,8 +182,8 @@
     { photo: () => S.pas.closed ? 'pas_back_on' : 'pas_back', title: '開閉器が「切」になったか見る', target: 'indicator',
       text: '開閉器の<b>指針が「切」</b>になったことを、地上から目で確かめます。指針をタップしてください。',
       ok: '指針は「切」です。' },
-    { photo: 'sog_panel', title: '動作表示器を戻す', target: 'reset_dgr',
-      text: 'DGR の動作表示器が出ています。記録したら、<b>表示復帰ボタン</b>をタップして戻します。',
+    { photo: 'sog_panel', title: '動作表示器を戻す', target: 'reset_dgr', labels: { reset_dgr: '復帰ボタン' },
+      text: () => S.relay.flags.gr ? 'DGR の動作表示器が出ています（<b style="color:#e65c00">オレンジ</b>）。記録したら、すぐ右下の<b>復帰ボタン</b>をタップして戻します。' : 'DGR の動作表示器が戻りました（黒）。',
       act: () => SIM.sogResetFlags('gr'), done: () => !S.relay.flags.gr,
       ok: '表示を戻しました。', auto: () => SIM.sogResetFlags('gr') },
     { photo: 'sog_panel', title: '電源表示灯が消えた', labels: { led_power: '消えた' },
@@ -188,7 +191,7 @@
       why: 'SOG 取扱説明書 p.14〜17 の結線図では、VT と ZPD は開閉器の主接点の負荷側（構内側）、ZCT は電源側にあります。' },
     { photo: 'pas_front', title: '試験中は開閉器を入れない', labels: { ring_close: '引かない' },
       text: '試験が終わるまで、開閉器は入れません。「入」のひもは引かないように固定しておきます。' },
-  ]);
+  ], '止める：開閉器を開いて停電させる');
 
   // ---------- 端子台をつなぐ ----------
   const termStep = (cord, idx, extra = {}) => {
@@ -239,7 +242,7 @@
       auto: () => { delete L.clips.Bc; delete L.clips.B1; SIM.setWiring({ trip: 'B' }); } },
     { photo: 'sog_terms', title: '端子台はこれで完成',
       text: 'P1・P2 だけ外して、補助電源・電圧・電流・トリップの4本のコードをつなぎました。<b>Z1・Z2・Y1・T・Va・Vb・Vc・Kt・Lt の既設の線は、つないだまま</b>です。' },
-  ]);
+  ], 'つなぐ：制御装置の端子台');
 
   // ---------- 試験器側をつなぐ ----------
   const jackStep = (key, title, text, wrong = {}, extra = {}) => ({
@@ -274,7 +277,7 @@
       text: () => `発電機を使うときは、<b>電源切換スイッチ</b>を「発電機」にします。いま：<b>${T().src === 'b' ? '発電機' : '商用電源'}</b>`,
       act: () => { if (T().src !== 'b') SIM.toggle('src'); }, done: () => T().src === 'b', auto: () => { if (T().src !== 'b') SIM.toggle('src'); },
       why: '「発電機」にすると、停電検知を止めて、発電機の波形の乱れを許すようになります（リレーテスタ 取扱説明書）。発電機のときは、補助電源の P2 側を接地します。' },
-  ]);
+  ], 'つなぐ：試験器側');
 
   // ---------- 試験器の準備 ----------
   ch('試験器の準備', stPlugged, [
@@ -290,7 +293,7 @@
     { photo: 'sog_panel', title: '制御装置の電源表示灯を見る', target: 'led_power',
       text: '制御装置の<b>電源表示灯</b>が点いたか見ます。点いていたらタップしてください。',
       done: () => SIM.sogLamps().power, ok: '点きました。補助電源が正しく来ています。' },
-  ]);
+  ], '試験器の準備');
 
   // ---------- 動作電流値試験 ----------
   const rangeStep = (kind) => {
@@ -335,8 +338,8 @@
     act: () => { if (T().running) SIM.press('start'); },
     done: () => !T().running && T().i === 0 && T().v === 0,
     auto: () => { SIM.setKnob('i', 0); SIM.setKnob('v', 0); if (T().running) SIM.press('start'); } };
-  const resetFlag = { photo: 'sog_panel', title: '動作表示器を戻す', target: 'reset_dgr',
-    text: '制御装置の DGR 動作表示器が出ています。<b>表示復帰ボタン</b>で戻します。',
+  const resetFlag = { photo: 'sog_panel', title: '動作表示器を戻す', target: 'reset_dgr', labels: { reset_dgr: '復帰ボタン' },
+    text: () => S.relay.flags.gr ? '制御装置が動いたので、DGR の動作表示器が出ています（<b style="color:#e65c00">オレンジ</b>）。記録したら、すぐ右下の<b>復帰ボタン</b>で戻します。' : 'DGR の動作表示器が戻りました（黒）。',
     act: () => SIM.sogResetFlags('gr'), done: () => !S.relay.flags.gr, auto: () => SIM.sogResetFlags('gr') };
 
   ch('測る①　動作電流値試験', stReady, [
@@ -357,7 +360,7 @@
       done: (st) => !!lastRec('ccheck', st.base),
       auto: () => { const io = tgt().io; let x = 0; const id = setInterval(() => { x += io * 0.01; SIM.setKnob('i', x / SIM.iRange()); if (x > io * 1.3 || S.records.length && S.records[S.records.length - 1].kind === 'ccheck') clearInterval(id); }, 120); } },
     zeroStop, resetFlag,
-  ]);
+  ], '動作電流値試験（何Aで動くか）');
 
   // ---------- 動作時間試験 ----------
   const iKnob130 = { photo: 'tester_top', title: '電流を 130％ に合わせる', widget: 'i', labels: { knob_i: '電流つまみ', meter_i: '電流計' },
@@ -386,7 +389,7 @@
         h('button', { type: 'button', onclick: () => { minimize(true); document.querySelector('[data-tab=guide]')?.click(); } }, '手順ガイドを開く'),
         h('a', { href: 'procedure.html', target: '_blank' }, '📘 手順書（図つき）'),
       ]) },
-  ]);
+  ], '動作時間試験（130％で何秒で動くか）');
 
   // ---------- 戻す ----------
   ch('戻す', () => { stReady(); }, [
@@ -428,7 +431,7 @@
     { photo: 'sog_panel', title: '電源表示灯を見て終わり', target: 'led_power',
       text: '制御装置の<b>電源表示灯</b>が点いたことを確かめます（VT から電気が来た）。構内の受電を確かめて、関係者に連絡したら終わりです。',
       done: () => SIM.sogLamps().power, ok: 'おつかれさまでした！ これで試験は終わりです。' },
-  ]);
+  ], '戻す：線を戻して開閉器を入れる');
 
   // =============================================================
   // 画面
@@ -436,7 +439,7 @@
   const FLAT = [];
   CH.forEach((c, ci) => c.steps.forEach((s, si) => FLAT.push({ ...s, ci, si })));
   let cur = 0, st = FLAT[0], miss = 0, okShown = false;
-  let root, elHead, elBar, elPhoto, elImg, elSvg, gLive, gSpots, elTitle, elText, elWidget, elFb, elWhy, elExtra, btnPrev, btnNext, btnAuto, elMenu;
+  let btnAgain, elNow, root, elHead, elBar, elPhoto, elImg, elSvg, gLive, gSpots, elTitle, elText, elWidget, elFb, elWhy, elExtra, btnPrev, btnNext, btnAuto, elMenu;
 
   function build() {
     root = h('aside', { class: 'lesson', id: 'lesson', hidden: true, 'aria-label': '練習モード' });
@@ -444,6 +447,8 @@
     const btnMenu = h('button', { type: 'button', class: 'ls-ico', title: '目次', onclick: () => { elMenu.hidden = !elMenu.hidden; } }, '目次');
     const btnMin = h('button', { type: 'button', class: 'ls-ico', title: '小さくする', onclick: () => minimize() }, '＿');
     const btnClose = h('button', { type: 'button', class: 'ls-ico', title: '閉じる', onclick: close }, '✕');
+    const btnRestart = h('button', { type: 'button', class: 'ls-ico', title: '最初からやり直す', onclick: restart }, '↺ 最初から');
+    const btnLink = h('button', { type: 'button', class: 'ls-ico', title: 'スマホなどもう1台に、制御装置と開閉器を出す', onclick: openLink }, '📱 2台で');
     elBar = h('i');
     elMenu = h('div', { class: 'ls-menu', hidden: true }, CH.map((c, ci) => h('button', { type: 'button', onclick: () => jump(ci) }, `${ci + 1}. ${c.title}`)));
     elImg = h('img', { alt: '' });
@@ -451,6 +456,7 @@
     gSpots = sv('g'); gLive = sv('g');
     elSvg.append(gLive, gSpots);
     elPhoto = h('div', { class: 'ls-photo' }, [elImg, elSvg]);
+    elNow = h('div', { class: 'ls-now' });
     elTitle = h('h3', { class: 'ls-title' });
     elText = h('div', { class: 'ls-text' });
     elWidget = h('div', { class: 'ls-widget' });
@@ -459,12 +465,13 @@
     elWhy = h('details', { class: 'ls-why' });
     btnPrev = h('button', { type: 'button', class: 'ls-prev', onclick: () => go(cur - 1) }, '◀ もどる');
     btnAuto = h('button', { type: 'button', class: 'ls-auto', onclick: doAuto }, 'お手本');
+    btnAgain = h('button', { type: 'button', class: 'ls-again', onclick: restart }, '↺ 最初から');
     btnNext = h('button', { type: 'button', class: 'ls-next' }, 'つぎへ ▶');   // 押したときの動きは tick() で決める
     root.append(
-      h('div', { class: 'ls-top', onclick: (e) => { if (root.classList.contains('min') && e.target === e.currentTarget) minimize(false); } }, [elHead, btnMenu, btnMin, btnClose]),
+      h('div', { class: 'ls-top', onclick: (e) => { if (root.classList.contains('min') && e.target === e.currentTarget) minimize(false); } }, [elHead, btnLink, btnRestart, btnMenu, btnMin, btnClose]),
       h('div', { class: 'ls-bar' }, elBar), elMenu,
-      h('div', { class: 'ls-body' }, [elPhoto, elTitle, elText, elWidget, elExtra, elFb, elWhy]),
-      h('div', { class: 'ls-nav' }, [btnPrev, btnAuto, btnNext]),
+      h('div', { class: 'ls-body' }, [elNow, elPhoto, elTitle, elText, elWidget, elExtra, elFb, elWhy]),
+      h('div', { class: 'ls-nav' }, [btnPrev, btnAuto, btnAgain, btnNext]),
     );
     document.body.append(root);
     const opener = h('button', { type: 'button', id: 'lesson-open', class: 'lesson-open', onclick: open }, '🎓 はじめての練習');
@@ -475,6 +482,8 @@
   function open() {
     if (!started) { started = true; CH[0].setup(); refresh(); enter(); }
     root.hidden = false; document.body.classList.add('lesson-on'); minimize(false); localStorage.setItem(KEY_SEEN, '1'); show(); }
+  function restart() { jump(0); }
+  function openLink() { const b = document.getElementById('link-open'); if (b) b.click(); }
   function close() { root.hidden = true; document.body.classList.remove('lesson-on'); }
   function minimize(v) { root.classList.toggle('min', v === undefined ? !root.classList.contains('min') : v); }
   function jump(ci) {
@@ -507,6 +516,9 @@
   function show() {
     const c = CH[st.ci];
     elHead.textContent = `${st.ci + 1}. ${c.title}`;
+    elNow.hidden = !c.now;
+    elNow.className = 'ls-now' + (c.title.startsWith('測る') ? ' test' : '');
+    elNow.innerHTML = c.now ? `いまやっていること：<b>${c.now}</b>` : '';
     elBar.style.width = `${((cur + 1) / FLAT.length) * 100}%`;
     elTitle.textContent = st.title;
     elWhy.hidden = !st.why;
@@ -543,16 +555,22 @@
       const lab = st.labels?.[k] ?? (isT && showT && !TERM[k] && k === firstT ? (tg.length > 1 && st.groupLabel ? st.groupLabel : NAME[k]) : null);
       if (lab) {
         if (!isT) sv('circle', { cx: x, cy: y, r: r * 0.8, class: 'ls-mark' }, gSpots);
-        label(gSpots, x, y, r, lab, fs, m);
+        label(gSpots, x, y, r, lab, fs, m, k.startsWith('reset_'));
       }
     }
   }
-  function label(g, x, y, r, text, fs, m) {
+  function label(g, x, y, r, text, fs, m, side = false) {
     const above = y - r - fs * 1.6 > 0;
-    const ty = above ? y - r - fs * 0.6 : y + r + fs * 1.3;
+    let ty = above ? y - r - fs * 0.6 : y + r + fs * 1.3;
     const t = sv('text', { x, y: ty, 'font-size': fs, class: 'ls-lab', 'text-anchor': 'middle' }, null, text);
     const wEst = [...text].reduce((a, ch) => a + (ch.charCodeAt(0) < 0x2000 ? 0.58 : 1.0), 0) * fs;
     let tx = Math.min(Math.max(x, wEst / 2 + 6), m.w - wEst / 2 - 6);
+    if (side) {
+      // 下に出して、上の動作表示器に重ねない（右にはみ出すなら左へ寄せる）
+      ty = Math.min(y + r + fs * 1.3, m.h - fs * 0.4);
+      tx = Math.min(x, m.w - wEst / 2 - 6);
+      t.setAttribute('y', ty);
+    }
     t.setAttribute('x', tx);
     sv('rect', { x: tx - wEst / 2 - fs * 0.3, y: ty - fs * 1.0, width: wEst + fs * 0.6, height: fs * 1.35, rx: fs * 0.3, class: 'ls-labbg' }, g);
     g.append(t);
@@ -616,25 +634,56 @@
     }
     const key = st.widget;
     const isP = key === 'p';
-    const unit = { v: 'V', i: 'A', p: '' }[key];
     const read = h('div', { class: 'ls-read' });
-    const slider = h('input', { type: 'range', min: 0, max: 2000, step: 1, 'aria-label': NAME['knob_' + key] });
-    const toSlider = () => (isP ? (1 - T().p) * 1000 : T()[key] * 2000);
-    slider.value = toSlider();
-    slider.addEventListener('input', () => SIM.setKnob(key, isP ? 1 - slider.value / 1000 : slider.value / 2000));
-    const nb = (lab, d) => h('button', { type: 'button', onclick: () => { for (let n = 0; n < Math.abs(d); n++) SIM.nudge(key, Math.sign(d) * (isP ? -1 : 1)); slider.value = toSlider(); } }, lab);
+    // 位相は p＞0 が進み。右へなぞる／▶ で時計方向（遅れ）に回す
+    const dirOf = (d) => (isP ? -d : d);
+    let fine = key === 'i';                    // 電流は「細かく」から始める（動作値を探すため）
+    const PER_PX = () => (fine ? 0.00025 : 0.0015) * (isP ? 2 : 1);
+    const fill = h('i'), mark = h('b');
+    const jog = h('div', { class: 'ls-jog', role: 'slider', tabindex: 0, 'aria-label': NAME['knob_' + key] }, [fill, mark, h('span', {}, '◀ ここを左右になぞって回す ▶')]);
+    let drag = null;
+    jog.addEventListener('pointerdown', (e) => { e.preventDefault(); try { jog.setPointerCapture(e.pointerId); } catch (_) { /* 取れなくても動かす */ } drag = e.clientX; jog.classList.add('on'); });
+    jog.addEventListener('pointermove', (e) => {
+      if (drag === null) return;
+      const dx = e.clientX - drag; drag = e.clientX;
+      SIM.setKnob(key, T()[key] + dirOf(dx) * PER_PX());
+    });
+    const end = () => { drag = null; jog.classList.remove('on'); };
+    jog.addEventListener('pointerup', end); jog.addEventListener('pointercancel', end);
+    jog.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === 'ArrowUp') { SIM.nudge(key, dirOf(1)); e.preventDefault(); }
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') { SIM.nudge(key, dirOf(-1)); e.preventDefault(); }
+    });
+    // ボタン：押すと少し、押したままだと続けて動く（長く押すと速くなる）
+    const hold = (lab, d) => {
+      const b = h('button', { type: 'button' }, lab);
+      let timer = null, n = 0;
+      const stepOnce = () => { const k = (fine ? 1 : 5) * (n > 15 ? 4 : 1); for (let j = 0; j < k; j++) SIM.nudge(key, dirOf(d)); n++; };
+      const stop = () => { clearInterval(timer); timer = null; };
+      b.addEventListener('pointerdown', (e) => { e.preventDefault(); n = 0; stepOnce(); stop(); timer = setInterval(stepOnce, 90); });
+      b.addEventListener('pointerup', stop); b.addEventListener('pointercancel', stop); b.addEventListener('pointerleave', stop);
+      b.addEventListener('contextmenu', (e) => e.preventDefault());
+      return b;
+    };
+    const bFine = h('button', { type: 'button', class: 'ls-mode' });
+    const showMode = () => { bFine.innerHTML = fine ? 'いまは<b>細かく</b>動きます（押すと大きく）' : 'いまは<b>大きく</b>動きます（押すと細かく）'; };
+    bFine.addEventListener('click', () => { fine = !fine; showMode(); });
+    showMode();
     elWidget.append(h('div', { class: 'ls-knob' }, [
       read,
-      h('div', { class: 'ls-slide' }, [h('span', {}, isP ? '進み' : '0'), slider, h('span', {}, isP ? '遅れ' : '最大')]),
-      h('div', { class: 'ls-fine' }, [nb('◀◀', -10), nb('◀', -1), nb('▶', 1), nb('▶▶', 10)]),
+      jog,
+      h('div', { class: 'ls-fine' }, [hold(isP ? '◀ 進み' : '◀ 下げる', -1), hold(isP ? '遅れ ▶' : '上げる ▶', 1)]),
+      bFine,
     ]));
+    const pos = () => (isP ? (1 - T().p) / 2 : T()[key]);   // 帯の上の位置（0〜1、右が時計方向）
     st._read = () => {
       const mv = SIM.meterValues();
       const v = { v: `${fmt(mv.V, 1)} V`, i: `${fmt(mv.I, 3)} A`, p: SIM.phaseText(mv.P) }[key];
       const set = { v: `${fmt(SIM.setV(), 1)} V`, i: `${fmt(SIM.setI(), 3)} A`, p: SIM.phaseText(SIM.setP()) }[key];
       read.innerHTML = `${{ v: '電圧計', i: '電流計', p: '位相計' }[key]}：<b>${v}</b>` + (mv.V || mv.I || T().set || T().running ? '' : `<small>（メーターは設定キーか出力中だけ動きます。つまみの位置：${set}）</small>`);
-      if (document.activeElement !== slider) slider.value = toSlider();
-      void unit;
+      const x = Math.max(0, Math.min(1, pos()));
+      fill.style.width = (isP ? 0 : x * 100) + '%';
+      mark.style.left = x * 100 + '%';
     };
   }
 
@@ -647,9 +696,13 @@
     if (name === 'sog_front' || name === 'sog_panel') {
       const lp = SIM.sogLamps();
       if (lp.power) sv('circle', { cx: X('led_power'), cy: Y('led_power'), r: m.w * 0.012, class: 'ls-glow-g' }, gLive);
-      for (const f of ['dgr', 'so']) if (S.relay.flags[f === 'dgr' ? 'gr' : 'so']) {
+      for (const f of ['dgr', 'so']) {
         const k = 'flag_' + f;
-        sv('rect', { x: X(k) - m.w * 0.012, y: Y(k) - m.w * 0.02, width: m.w * 0.024, height: m.w * 0.04, rx: 3, fill: '#ff7a00', stroke: '#fff', 'stroke-width': 2 }, gLive);
+        if (!sp[k]) continue;
+        const on = S.relay.flags[f === 'dgr' ? 'gr' : 'so'];
+        const fw = sp[k].w * m.w * 0.95, fh = sp[k].h * m.h * 0.8;
+        sv('rect', { x: X(k) - fw / 2, y: Y(k) - fh / 2, width: fw, height: fh, rx: 4, fill: on ? '#ff7a00' : '#1b1b1b', stroke: on ? '#fff' : '#555', 'stroke-width': 3, style: 'pointer-events:none' }, gLive);
+        sv('text', { x: X(k), y: Y(k) - fs * 0.9, 'font-size': fs * 0.85, fill: on ? '#fff' : '#9aa', 'text-anchor': 'middle', 'font-weight': 700, 'writing-mode': 'tb', style: 'pointer-events:none' }, gLive, on ? '動作' : '復帰');
       }
     }
     if (name === 'sog_terms') {
@@ -741,6 +794,7 @@
     if (cur === FLAT.length - 1 && (!action || done)) btnNext.onclick = close; else btnNext.onclick = () => go(cur + 1);
     btnPrev.disabled = cur === 0;
     btnAuto.hidden = !action || done;
+    btnAgain.hidden = cur !== FLAT.length - 1;
   }
 
   // ---------- はじめる ----------
