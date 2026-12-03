@@ -71,8 +71,6 @@
     Lt: 'Lt は、ZCT から来ている線です。',
   };
   const TERMS = Object.keys(TERM);
-  // 既設の線（つないだままにする線）。色は端子の色札に合わせる。P1 は黒、P2 は白（SOG 取扱説明書 p.30）
-  const EXIST = { Z1: '#d32f2f', Z2: '#222', Y1: '#ef7d1a', T: '#9a9a9a', P1: '#222', P2: '#f4f4f4', Va: '#f2d000', Vb: '#2b63d0', Vc: '#2e9e44', Kt: '#8a4b20', Lt: '#f4f4f4' };
 
   // 試験器のコード：クリップの色と、つなぐ端子
   const CORD = {
@@ -86,9 +84,11 @@
   // 練習モードの中だけで持つ状態（写真に描くため）
   const L = { off: new Set(), tape: new Set(), clips: {}, plugs: new Set(), measured: false };
 
+  // 練習モードの途中の状態を sim.js に渡す（3D の端子台と、2台目の画面にも出る）
+  function syncTerm() { S.term = { off: [...L.off], tape: [...L.tape], clips: { ...L.clips } }; }
   function cordsOnTerminals() {
-    const m = { ...L.clips };
-    for (const [k, c] of Object.entries(CORD)) if (W()[k] === CORD_OK[k]) for (const [term, col, lab] of c.clips) m[term] = { col, tag: c.name.replace('コード', '') + ' ' + lab };
+    const m = {};
+    for (const c of SIM.terminalView().clips) m[c.t] = { col: c.col, tag: c.tag };
     return m;
   }
 
@@ -484,7 +484,7 @@
     root.hidden = false; document.body.classList.add('lesson-on'); minimize(false); localStorage.setItem(KEY_SEEN, '1'); show(); }
   function restart() { jump(0); }
   function openLink() { const b = document.getElementById('link-open'); if (b) b.click(); }
-  function close() { root.hidden = true; document.body.classList.remove('lesson-on'); }
+  function close() { S.term = null; root.hidden = true; document.body.classList.remove('lesson-on'); }
   function minimize(v) { root.classList.toggle('min', v === undefined ? !root.classList.contains('min') : v); }
   function jump(ci) {
     elMenu.hidden = true;
@@ -707,16 +707,17 @@
     }
     if (name === 'sog_terms') {
       const wr = m.w * 0.011;
-      for (const [t, col] of Object.entries(EXIST)) {
+      const tv = SIM.terminalView();
+      for (const [t, col] of Object.entries(tv.wires)) {
         if (!sp[t]) continue;
         const x = X(t), y = Y(t);
-        if ((t === 'P1' || t === 'P2') && L.off.has(t)) {
-          const dx = t === 'P1' ? -m.w * 0.035 : m.w * 0.035;
+        if (tv.off.includes(t)) {
+          const dx = ['P1', 'Va'].includes(t) ? -m.w * 0.035 : t === 'Vb' ? 0 : m.w * 0.035;
           const path = `M${x + dx} ${m.h} C${x + dx} ${y + m.h * 0.3} ${x + dx * 1.6} ${y + m.h * 0.2} ${x + dx * 1.3} ${y + m.h * 0.12}`;
           sv('path', { d: path, stroke: '#555', 'stroke-width': wr + 4, fill: 'none', 'stroke-linecap': 'round' }, gLive);
           sv('path', { d: path, stroke: col, 'stroke-width': wr, fill: 'none', 'stroke-linecap': 'round' }, gLive);
           const ex = x + dx * 1.3, ey = y + m.h * 0.12;
-          if (L.tape.has(t)) sv('rect', { x: ex - wr * 1.1, y: ey - wr * 0.6, width: wr * 2.2, height: wr * 2.6, rx: wr * 0.5, fill: '#2b2b2b', stroke: '#888', 'stroke-width': 2 }, gLive);
+          if (tv.tape.includes(t)) sv('rect', { x: ex - wr * 1.1, y: ey - wr * 0.6, width: wr * 2.2, height: wr * 2.6, rx: wr * 0.5, fill: '#2b2b2b', stroke: '#888', 'stroke-width': 2 }, gLive);
           else sv('circle', { cx: ex, cy: ey, r: wr * 0.5, fill: '#c98b2b' }, gLive);
           // 外した線もタップできるように、タップの当たりを線の先にも置く
           const hit = sv('circle', { cx: ex, cy: ey, r: m.w * 0.03, class: 'ls-hit' }, gLive);
@@ -780,6 +781,7 @@
   // ---------- 毎回の更新 ----------
   function tick() {
     if (!root || root.hidden || !st) return;
+    syncTerm();
     elText.innerHTML = typeof st.text === 'function' ? st.text(st) : st.text;
     st._read?.();
     drawLive();

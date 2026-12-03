@@ -61,6 +61,7 @@ const S = {
   sogOnAt: null,         // SOG制御装置に制御電源が加わった時刻
   records: [],
   hazards: new Set(),
+  term: null,            // 練習モードの途中の端子台の状態 { off:[], tape:[], clips:{端子:{col,tag}} }。null なら結線から決める
 };
 
 let NOW = 0;                 // シミュレーション時刻（秒）
@@ -1701,7 +1702,7 @@ function sogSnapshot() {
   return {
     relayId: S.relayId, taps: { ...taps() }, flags: { ...S.relay.flags },
     pas: { closed: S.pas.closed, needReset: S.pas.needReset },
-    wiring: { ...S.wiring }, lamps: sogLamps(), lampStates: sogLampStates(),
+    wiring: { ...S.wiring }, term: S.term, lamps: sogLamps(), lampStates: sogLampStates(),
     msg: m.textContent, msgCls: m.className,
   };
 }
@@ -1729,11 +1730,34 @@ function applySnapshot(snap) {
   Object.assign(S.relay.flags, snap.flags);
   Object.assign(S.pas, snap.pas);
   Object.assign(S.wiring, snap.wiring);
+  S.term = snap.term ?? null;
   const m = $('message');
   if (m.textContent !== snap.msg) { m.textContent = snap.msg; m.className = snap.msgCls; }
   pasSound();
   relaySound();
   renderSog();
+}
+
+// ---- 端子台の見た目（3D・練習モード・継電器側の画面で共通） ----
+/** 既設の線の色（端子の色札に合わせる。P1 は黒、P2 は白：SOG 取扱説明書 p.30） */
+const TERM_WIRE = { Z1: '#d32f2f', Z2: '#222222', Y1: '#ef7d1a', T: '#9a9a9a', P1: '#222222', P2: '#f4f4f4', Va: '#f2d000', Vb: '#2b63d0', Vc: '#2e9e44', Kt: '#8a4b20', Lt: '#f4f4f4' };
+/** 試験器のコードのクリップ：結線の選び方ごとに、どの端子に何色を挟むか */
+const CLIP_MAP = {
+  aux: { ok: [['P1', '#d32f2f', '補助電源 赤'], ['P2', '#222222', '補助電源 黒']], rev: [['P2', '#d32f2f', '補助電源 赤'], ['P1', '#222222', '補助電源 黒']] },
+  volt: { ok: [['T', '#d32f2f', '電圧 赤（Vo）'], ['Z2', '#222222', '電圧 黒（E）']], rev: [['Z2', '#d32f2f', '電圧 赤（Vo）'], ['T', '#222222', '電圧 黒（E）']],
+    float: [['T', '#d32f2f', '電圧 赤（Vo）']], y1: [['Y1', '#d32f2f', '電圧 赤（Vo）'], ['Z2', '#222222', '電圧 黒（E）']] },
+  cur: { ok: [['Kt', '#2b63d0', '電流 青（kt）'], ['Lt', '#222222', '電流 黒（lt）']], rev: [['Lt', '#2b63d0', '電流 青（kt）'], ['Kt', '#222222', '電流 黒（lt）']] },
+  trip: { B: [['Bc', '#f2c200', 'トリップ 黄'], ['B1', '#f2c200', 'トリップ 黄']], V: [['Va', '#f2c200', 'トリップ 黄'], ['Vc', '#f2c200', 'トリップ 黄']] },
+};
+/** いまの端子台：外してある線・テープを巻いた線・挟んであるクリップ */
+function terminalView() {
+  const w = S.wiring, off = new Set(), tape = new Set(), clips = [];
+  if (S.term) { S.term.off.forEach((t) => off.add(t)); S.term.tape.forEach((t) => tape.add(t)); }
+  else if (w.existingP === 'removed') ['P1', 'P2'].forEach((t) => { off.add(t); tape.add(t); });
+  if (w.pasCtl === 'removed') ['Va', 'Vb', 'Vc'].forEach((t) => { off.add(t); tape.add(t); });
+  for (const [k, m] of Object.entries(CLIP_MAP)) for (const [t, col, tag] of (m[w[k]] ?? [])) clips.push({ t, col, tag });
+  if (S.term) for (const [t, c] of Object.entries(S.term.clips)) if (!clips.some((x) => x.t === t)) clips.push({ t, col: c.col, tag: c.tag });
+  return { wires: TERM_WIRE, off: [...off], tape: [...tape], clips };
 }
 
 /** 練習モード（lesson.js）用：いまの整定で試験器に合わせる値 */
@@ -1753,7 +1777,7 @@ function testTargets() {
 function setWiring(patch) { Object.assign(S.wiring, patch); onWiringChange(); }
 
 // 3D 表示・テスト用
-window.SIM = { testTargets, setWiring, vRange, iRange, phaseText, setV, setI, setP, S, press, toggle, presetWiring, unitValues, operateTime, step, def, taps, render, renderSog, say,
+window.SIM = { terminalView, testTargets, setWiring, vRange, iRange, phaseText, setV, setI, setP, S, press, toggle, presetWiring, unitValues, operateTime, step, def, taps, render, renderSog, say,
   meterValues, setKnob, nudge, sogTest, sogCycle, sogResetFlags, sogSetTap, pasOp, pasRope, sfx, sogLamps, sogPowered, testerOn, KNOB_ANGLE,
   ROLE, sogSnapshot, applyRemote, applySnapshot, setSend: (f) => { SEND = f; } };
 

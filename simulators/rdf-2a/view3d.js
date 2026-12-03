@@ -21,6 +21,7 @@ const TOGGLE_TILT = 22;          // トグルスイッチの倒れ（度）
 const TAP_ANGLES = [-150, -116, -82, -48];   // SOG の整定タップの矢印（tools/build_dgcl_r3.py）
 
 const baseId = (name) => name.split('__')[0];
+const V0 = (x, y, z) => new THREE.Vector3(x, y, z);
 
 /** glb を読み込んで、カメラ・操作・光をそろえた「舞台」をつくる */
 async function makeStage(host, glbUrl, jsonUrl, view) {
@@ -62,12 +63,14 @@ async function makeStage(host, glbUrl, jsonUrl, view) {
 
   const resize = () => {
     const w = host.querySelector('.stage-canvas').clientWidth;
-    const h = Math.round(w * view.aspect);
+    const full = host.classList.contains('stage-full');
+    const h = full ? Math.max(200, (host.parentElement?.clientHeight || window.innerHeight) - 2) : Math.round(w * view.aspect);
     renderer.setSize(w, h, false);   // 大きさは CSS（幅100％）に任せる
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
   };
   new ResizeObserver(resize).observe(host);
+  window.addEventListener('resize', resize);
   resize();
 
   // 光る部品は、マテリアルを個別にする
@@ -169,7 +172,8 @@ async function makeStage(host, glbUrl, jsonUrl, view) {
     hb.position.y = size[1] / 2;
     o.add(hb);
   }
-  return { host, renderer, scene, camera, controls, nodes, own, root: gltf.scene, view, update: null, render: null };
+  const lookAt = (pos, target) => { camera.position.copy(pos); controls.target.copy(target); controls.update(); };
+  return { host, renderer, scene, camera, controls, nodes, own, root: gltf.scene, view, update: null, render: null, home, lookAt, resize };
 }
 
 // -------------------------------------------------------------
@@ -335,12 +339,108 @@ async function setupSog(host) {
   };
   const st = await makeStage(host, MODELS + 'dgcl-r3-j/dgcl-r3-j.glb', MODELS + 'dgcl-r3-j/dgcl-r3-j.json', view);
   const N = st.nodes;
+  // 「継電器だけ大きく」：画面いっぱいに出して、操作面と端子台が正面から見えるようにする
+  const fullBtn = document.createElement('button');
+  fullBtn.type = 'button'; fullBtn.className = 'stage-full-btn'; fullBtn.textContent = '⛶ 継電器だけ大きく';
+  host.querySelector('.stage-canvas').append(fullBtn);
+  const box0 = new THREE.Box3().setFromObject(N.part_control_unit__panel ?? st.root);
+  const pc = box0.getCenter(new THREE.Vector3());
+  const setFull = (on) => {
+    document.body.classList.toggle('sog-full', on);
+    host.classList.toggle('stage-full', on);
+    fullBtn.textContent = on ? '✕ もとの大きさに戻す' : '⛶ 継電器だけ大きく';
+    requestAnimationFrame(() => {
+      st.resize();
+      if (on) {
+        // 操作面（幅約0.14m）と端子台の下の線まで（高さ約0.26m）が入る距離にする
+        const fov = st.camera.fov * Math.PI / 180, asp = st.camera.aspect;
+        const halfH = 0.14, halfW = 0.09;
+        const d = Math.max(halfH / Math.tan(fov / 2), halfW / (Math.tan(fov / 2) * asp)) * 1.02;
+        const tgt = V0(pc.x, pc.y - 0.03, pc.z);
+        st.lookAt(V0(tgt.x, tgt.y + 0.01, tgt.z + d), tgt);
+      } else st.lookAt(st.home.pos, st.home.target);
+    });
+  };
+  fullBtn.addEventListener('click', () => setFull(!document.body.classList.contains('sog-full')));
+  if (new URLSearchParams(location.search).has('full')) setTimeout(() => setFull(true), 300);
   const led = (n) => ({ m: st.own(N[n]), on: new THREE.Color('#ff3a22'), dim: new THREE.Color('#2a0806') });
   const leds = { power: led('part_led_power'), diag: led('part_led_diag') };
   const flags = { gr: st.own(N.part_flag_dgr), so: st.own(N.part_flag_so) };
   const flagOff = new THREE.Color('#2b2b2b'), flagOn = new THREE.Color('#f08a1c');
   const sw0 = N.part_phase_switch?.position.clone();
   let doorAng = 115;
+
+  // ---- 端子台の線とワニ口クリップ（SIM.terminalView() の状態どおりに作り直す） ----
+  const wireG = new THREE.Group();
+  st.root.add(wireG);
+  st.root.updateMatrixWorld(true);
+  const tpos = {};   // 端子のねじの位置（モデルの座標）
+  for (const t of ['Z1', 'Z2', 'Y1', 'T', 'P1', 'P2', 'Va', 'Vb', 'Vc', 'Bc', 'B1', 'B2', 'B3', 'Kt', 'Lt']) {
+    const o = N['part_terminal_block__' + t];
+    if (o) tpos[t] = st.root.worldToLocal(o.getWorldPosition(new THREE.Vector3()));
+  }
+  const matCache = {};
+  const mat = (col, metal = false) => (matCache[col + metal] ??= new THREE.MeshStandardMaterial({ color: col, roughness: metal ? 0.3 : 0.55, metalness: metal ? 0.9 : 0.0 }));
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  const tube = (pts, r, col) => {
+    const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, r, 10, false), mat(col));
+    wireG.add(m); return m;
+  };
+  const box = (w, h, d, col, metal, pos, rotX = 0, parent = wireG) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(col, metal));
+    m.position.copy(pos); m.rotation.x = rotX; parent.add(m); return m;
+  };
+  const BOTTOM = 0.012;   // 箱の底（線の出口）の高さ
+  let lastKey = '';
+  const buildWires = () => {
+    const tv = SIM.terminalView();
+    const key = JSON.stringify(tv);
+    if (key === lastKey) return;
+    lastKey = key;
+    wireG.children.slice().forEach((c) => { c.geometry?.dispose(); wireG.remove(c); });
+    const WR = 0.0016;
+    for (const [t, col] of Object.entries(tv.wires)) {
+      const p = tpos[t]; if (!p) continue;
+      if (tv.off.includes(t)) {
+        // 外した線：端子から離して横に曲げ、先にテープ（または裸の銅線）
+        const side = ['P1', 'Va'].includes(t) ? -1 : t === 'Vb' ? 0 : 1;
+        const end = V(p.x + side * 0.012, p.y - 0.022, p.z + 0.02);
+        tube([V(p.x, BOTTOM, p.z + 0.004), V(p.x, p.y - 0.05, p.z + 0.008), V(end.x, end.y - 0.012, end.z - 0.004), end], WR, col);
+        if (tv.tape.includes(t)) {
+          const tp = new THREE.Mesh(new THREE.CylinderGeometry(WR * 1.9, WR * 1.9, 0.009, 12), mat('#1a1a1a'));
+          tp.position.copy(end); wireG.add(tp);
+        } else {
+          const cu = new THREE.Mesh(new THREE.CylinderGeometry(WR * 0.7, WR * 0.7, 0.005, 8), mat('#c47a2c', true));
+          cu.position.set(end.x, end.y + 0.003, end.z); wireG.add(cu);
+        }
+        continue;
+      }
+      // つないである線：ねじの下の圧着端子から下へ
+      box(0.005, 0.008, 0.0012, '#c8ccd0', true, V(p.x, p.y - 0.002, p.z + 0.0025));
+      tube([V(p.x, p.y - 0.006, p.z + 0.003), V(p.x, p.y - 0.02, p.z + 0.006), V(p.x, p.y - 0.045, p.z + 0.007), V(p.x, BOTTOM, p.z + 0.004)], WR, col);
+    }
+    // ワニ口クリップ：あごでねじの頭を上下から挟み、絶縁カバーとコードが手前下へ出る
+    tv.clips.forEach((c, n) => {
+      const p = tpos[c.t]; if (!p) return;
+      const g = new THREE.Group();
+      g.position.set(p.x, p.y, p.z + 0.0035);
+      g.rotation.x = 0.75;              // あごは端子に、カバーとコードは手前下へ
+      wireG.add(g);
+      const jawUp = box(0.0055, 0.0011, 0.012, '#b9bec4', true, V(0, 0.0022, 0.006), 0.18, g);
+      const jawDn = box(0.0055, 0.0011, 0.012, '#b9bec4', true, V(0, -0.0022, 0.006), -0.18, g);
+      for (let k = 0; k < 3; k++) {   // あごのぎざぎざ（歯）
+        box(0.0055, 0.0008, 0.0007, '#9aa0a6', true, V(0, 0.0013, 0.0015 + k * 0.0018), 0, g);
+        box(0.0055, 0.0008, 0.0007, '#9aa0a6', true, V(0, -0.0013, 0.0015 + k * 0.0018), 0, g);
+      }
+      void jawUp; void jawDn;
+      box(0.0075, 0.0075, 0.02, c.col, false, V(0, 0, 0.021), 0, g);            // 絶縁カバー（色）
+      box(0.0078, 0.0016, 0.006, c.col, false, V(0, 0.0046, 0.009), 0, g);      // 押さえるところ
+      const end = new THREE.Vector3(0, 0, 0.031).applyEuler(g.rotation).add(g.position);
+      const sway = (n % 2 ? 1 : -1) * 0.01;
+      tube([end, V(end.x, end.y - 0.02, end.z + 0.015), V(end.x + sway, BOTTOM - 0.02, end.z + 0.05), V(end.x + sway * 2, BOTTOM - 0.1, end.z + 0.09)], WR * 1.15, c.col);
+    });
+  };
+  buildWires();
 
   st.update = (dt) => {
     const d = SIM.def(), t = SIM.taps(), R = SIM.S.relay;
@@ -358,6 +458,7 @@ async function setupSog(host) {
     const goal = doorOpen ? 115 : 0;
     doorAng += (goal - doorAng) * Math.min(1, dt * 6);
     if (N.part_door) N.part_door.rotation.set(0, doorAng * DEG, 0);
+    buildWires();
   };
   return st;
 }
