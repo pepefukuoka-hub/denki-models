@@ -380,3 +380,19 @@ body.sog-full .stage-full-btn { bottom: auto; top: 8px; left: 8px; }
 /* パソコンで練習モードを開いているときは、右の練習の欄を残して並べる */
 @media (min-width: 821px) { body.lesson-on.sog-full #col-sog { right: min(500px, 42vw); } }
 @media (max-width: 820px) { body.lesson-on.sog-full #col-sog { bottom: 78vh; bottom: 78dvh; } }
+
+/* ================= 位相の図（phasechart.js） ================= */
+.phase-panel { margin: 8px 0; background: #fff; color: #1d2430; border-radius: 8px; padding: 6px 10px; }
+.phase-panel > summary { cursor: pointer; font-weight: 700; font-size: 15px; padding: 4px 0; }
+.pc-box { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; }
+.pc-svg { width: 320px; max-width: 100%; height: auto; background: #f8fafc; border-radius: 8px; }
+.pc-info { flex: 1; min-width: 220px; font-size: 14px; line-height: 1.6; }
+.pc-row { margin: 2px 0; }
+.pc-k { display: inline-block; min-width: 7em; font-weight: 700; }
+.pc-state { margin-top: 6px; padding: 6px 8px; border-radius: 6px; background: #eef1f6; font-weight: 700; }
+.pc-state.in { background: #d8f3dc; color: #1b6b34; }
+.pc-state.op { background: #ff7a00; color: #fff; }
+.pc-in-lesson { margin-top: 8px; background: #fff; color: #1d2430; border-radius: 8px; padding: 4px 8px; }
+.pc-in-lesson > summary { cursor: pointer; font-weight: 700; font-size: 14px; }
+.pc-small .pc-svg { width: 100%; }
+.pc-small .pc-info { font-size: 13px; }

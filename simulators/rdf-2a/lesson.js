@@ -610,7 +610,9 @@
   }
 
   // ---------- つまみ・選択肢 ----------
+  let pcNow = null;
   function buildWidget() {
+    pcNow?.stop(); pcNow = null;
     elWidget.replaceChildren();
     if (st.choices) {
       elWidget.append(h('div', { class: 'ls-choices' }, st.choices.map((c) => h('button', {
@@ -676,6 +678,12 @@
       bFine,
     ]));
     const pos = () => (isP ? (1 - T().p) / 2 : T()[key]);   // 帯の上の位置（0〜1、右が時計方向）
+    // 位相の図：つまみを回すと矢印が動く
+    if (window.PhaseChart) {
+      const pcBox = h('div', { class: 'pc-box pc-small' });
+      elWidget.append(h('details', { class: 'pc-in-lesson', open: true }, [h('summary', {}, '📐 位相の図（いまのつまみの位置）'), pcBox]));
+      pcNow = window.PhaseChart.create(pcBox);
+    }
     st._read = () => {
       const mv = SIM.meterValues();
       const v = { v: `${fmt(mv.V, 1)} V`, i: `${fmt(mv.I, 3)} A`, p: SIM.phaseText(mv.P) }[key];
