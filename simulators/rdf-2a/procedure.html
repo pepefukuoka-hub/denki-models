@@ -199,6 +199,138 @@
   <tr><td>SOG制御装置</td><td>Io と Vo の大きさと位相から「構内の地絡」と判断したら、開閉器を開く。過電流のときはロックして開かない（SO）。</td><td>この装置が試験の相手。</td></tr>
 </table>
 
+<h3>PAS の中身（一般的な例）</h3>
+<p>開閉器の中には、入切する主接点のほかに、地絡を見つけるための部品と、制御装置の電源を作る部品が入っています。どれが<b>電源側</b>で、どれが<b>負荷側</b>かが大事です。</p>
+
+<figure>
+<svg viewBox="0 0 900 600" role="img" aria-label="PASの内部構造（一般的な例）">
+  <style>
+    .hv{stroke:#1d2430;stroke-width:3}
+    .pt{font:600 14px sans-serif;fill:#1d2430}.ps{font:12px sans-serif;fill:#3d4756}.po{font:600 11px sans-serif;fill:#8a4b00}
+    .opt{fill:none;stroke:#8a4b00;stroke-dasharray:6 4;stroke-width:1.5}
+    .w{fill:none;stroke-width:1.6}
+  </style>
+  <!-- 外箱 -->
+  <rect x="86" y="60" width="728" height="400" rx="14" fill="#f4f6f8" stroke="#8a93a1" stroke-width="3"/>
+  <text x="96" y="480" class="pt">外箱：鋼板・密閉（パッキンで水を防ぐ）</text>
+  <text x="24" y="100" class="pt">電源側</text><text x="830" y="100" class="pt">負荷側</text>
+  <text x="24" y="196" class="ps">（電力会社の線）</text><text x="800" y="196" class="ps">（構内へ）</text>
+  <line x1="30" y1="112" x2="232" y2="112" class="hv"/><line x1="292" y1="112" x2="870" y2="112" class="hv"/><rect x="52" y="105" width="26" height="14" rx="3" fill="#e9e6dc" stroke="#777"/><rect x="822" y="105" width="26" height="14" rx="3" fill="#e9e6dc" stroke="#777"/><circle cx="236" cy="112" r="4" fill="#1d2430"/><circle cx="288" cy="112" r="4" fill="#1d2430"/><line x1="236" y1="112" x2="282" y2="96" stroke="#1d2430" stroke-width="3"/><rect x="262" y="90" width="34" height="26" rx="3" fill="none" stroke="#c0302b" stroke-dasharray="3 2"/><line x1="30" y1="142" x2="232" y2="142" class="hv"/><line x1="292" y1="142" x2="870" y2="142" class="hv"/><rect x="52" y="135" width="26" height="14" rx="3" fill="#e9e6dc" stroke="#777"/><rect x="822" y="135" width="26" height="14" rx="3" fill="#e9e6dc" stroke="#777"/><circle cx="236" cy="142" r="4" fill="#1d2430"/><circle cx="288" cy="142" r="4" fill="#1d2430"/><line x1="236" y1="142" x2="282" y2="126" stroke="#1d2430" stroke-width="3"/><rect x="262" y="120" width="34" height="26" rx="3" fill="none" stroke="#c0302b" stroke-dasharray="3 2"/><line x1="30" y1="172" x2="232" y2="172" class="hv"/><line x1="292" y1="172" x2="870" y2="172" class="hv"/><rect x="52" y="165" width="26" height="14" rx="3" fill="#e9e6dc" stroke="#777"/><rect x="822" y="165" width="26" height="14" rx="3" fill="#e9e6dc" stroke="#777"/><circle cx="236" cy="172" r="4" fill="#1d2430"/><circle cx="288" cy="172" r="4" fill="#1d2430"/><line x1="236" y1="172" x2="282" y2="156" stroke="#1d2430" stroke-width="3"/><rect x="262" y="150" width="34" height="26" rx="3" fill="none" stroke="#c0302b" stroke-dasharray="3 2"/>
+  <text x="44" y="214" class="ps">ブッシング</text>
+
+  <!-- ZCT -->
+  <ellipse cx="160" cy="142" rx="16" ry="48" fill="none" stroke="#7a3fb0" stroke-width="5"/>
+  <text x="128" y="228" class="pt" fill="#7a3fb0">ZCT</text>
+  <text x="112" y="244" class="ps">零相変流器</text>
+  <text x="112" y="258" class="ps">→ Kt・Lt</text>
+  <path d="M160 190 V420" class="w" stroke="#7a3fb0"/>
+
+  <!-- 主接点・消弧室 -->
+  <text x="222" y="96" class="pt" fill="#c0302b">主接点・消弧室</text>
+
+  <!-- 操作機構 -->
+  <rect x="200" y="250" width="130" height="92" rx="8" fill="#fff" stroke="#1d2430" stroke-width="2"/>
+  <text x="265" y="272" class="pt" text-anchor="middle">操作機構</text>
+  <text x="265" y="290" class="ps" text-anchor="middle">ばね・ラッチ</text>
+  <text x="265" y="306" class="ps" text-anchor="middle">（速断式：一気に開く）</text>
+  <path d="M265 250 V184" stroke="#1d2430" stroke-width="2" stroke-dasharray="4 3"/>
+  <text x="270" y="222" class="ps">連結棒</text>
+  <circle cx="230" cy="372" r="12" fill="#ddd" stroke="#555"/>
+  <path d="M230 342 V360" stroke="#555" stroke-width="2"/>
+  <text x="248" y="376" class="ps">操作ハンドル（外）・指針（背面）</text>
+
+  <!-- 引外しコイル -->
+  <circle cx="372" cy="296" r="18" fill="#fff" stroke="#c0302b" stroke-width="3"/>
+  <text x="372" y="301" class="pt" text-anchor="middle" fill="#c0302b">TC</text>
+  <path d="M354 296 H330" stroke="#c0302b" stroke-width="2.5" marker-end="url(#piA)"/>
+  <text x="344" y="332" class="ps">引外しコイル</text>
+  <text x="344" y="346" class="ps">（ラッチを外す）</text>
+  <path d="M390 296 H420 V420" class="w" stroke="#c0302b"/>
+
+  <!-- VT（形式による） -->
+  <rect x="420" y="190" width="92" height="120" rx="8" class="opt"/>
+  <text x="466" y="206" class="po" text-anchor="middle">VT内蔵形のみ</text>
+  <path d="M446 112 V230" class="w" stroke="#2b63d0"/><path d="M486 172 V230" class="w" stroke="#2b63d0"/>
+  <circle cx="456" cy="244" r="12" fill="none" stroke="#2b63d0" stroke-width="2.5"/><circle cx="476" cy="244" r="12" fill="none" stroke="#2b63d0" stroke-width="2.5"/>
+  <text x="466" y="276" class="pt" text-anchor="middle" fill="#2b63d0">VT</text>
+  <text x="466" y="292" class="ps" text-anchor="middle">6,600→100V</text>
+  <path d="M466 256 V420" class="w" stroke="#2b63d0"/>
+
+  <!-- ZPD（方向性のみ） -->
+  <rect x="528" y="190" width="104" height="150" rx="8" class="opt"/>
+  <text x="580" y="206" class="po" text-anchor="middle">方向性のみ</text>
+  <path d="M548 112 V226 M566 142 V226 M584 172 V226" class="w" stroke="#7a3fb0"/>
+  <path d="M540 226 H556 M540 232 H556 M558 226 H574 M558 232 H574 M576 226 H592 M576 232 H592" stroke="#7a3fb0" stroke-width="2"/>
+  <path d="M548 232 V248 H584 V232 M566 232 V248" class="w" stroke="#7a3fb0"/>
+  <rect x="556" y="254" width="20" height="26" fill="none" stroke="#7a3fb0" stroke-width="2"/>
+  <text x="604" y="268" class="pt" fill="#7a3fb0">ZPD</text>
+  <text x="580" y="300" class="ps" text-anchor="middle">コンデンサで</text>
+  <text x="580" y="314" class="ps" text-anchor="middle">零相電圧を取る</text>
+  <path d="M566 280 V420" class="w" stroke="#7a3fb0"/>
+
+  <!-- LA（形式による） -->
+  <rect x="646" y="190" width="70" height="150" rx="8" class="opt"/>
+  <text x="681" y="206" class="po" text-anchor="middle">LA内蔵形</text>
+  <path d="M660 112 V226 M681 142 V226 M702 172 V226" class="w" stroke="#8a4b20"/>
+  <rect x="655" y="226" width="10" height="34" fill="#fff" stroke="#8a4b20"/><rect x="676" y="226" width="10" height="34" fill="#fff" stroke="#8a4b20"/><rect x="697" y="226" width="10" height="34" fill="#fff" stroke="#8a4b20"/>
+  <path d="M660 260 V280 H702 V260 M681 260 V280 M681 280 V400" class="w" stroke="#8a4b20"/>
+  <text x="681" y="300" class="pt" text-anchor="middle" fill="#8a4b20">LA</text>
+  <text x="681" y="316" class="ps" text-anchor="middle">避雷器</text>
+
+  <!-- 過電流 CT と OCR -->
+  <ellipse cx="760" cy="112" rx="7" ry="12" fill="none" stroke="#e65c00" stroke-width="3"/>
+  <ellipse cx="760" cy="172" rx="7" ry="12" fill="none" stroke="#e65c00" stroke-width="3"/>
+  <rect x="728" y="250" width="76" height="60" rx="8" fill="#fff" stroke="#e65c00" stroke-width="2"/>
+  <text x="766" y="274" class="pt" text-anchor="middle" fill="#e65c00">OCR</text>
+  <text x="766" y="292" class="ps" text-anchor="middle">過電流ロック</text>
+  <path d="M760 124 V160 M760 184 V250" class="w" stroke="#e65c00"/>
+  <path d="M728 296 H700 V360 H420" class="w" stroke="#e65c00" stroke-dasharray="5 3"/>
+  <text x="560" y="378" class="ps">過電流のときは TC の回路を切ってロック</text>
+
+  <!-- 接地 -->
+  <path d="M120 400 H790" stroke="#2e9e44" stroke-width="2.5"/>
+  <text x="800" y="404" class="ps">接地（A種）</text>
+  <path d="M790 400 V490 M776 490 H804 M781 496 H799 M786 502 H794" stroke="#2e9e44" stroke-width="2.5" fill="none"/>
+
+  <!-- 制御線 -->
+  <rect x="140" y="420" width="660" height="26" rx="6" fill="#1d2430"/>
+  <text x="470" y="438" text-anchor="middle" style="font:600 13px sans-serif;fill:#fff">制御線（口出線）：Z1・Z2・Y1・T・P1・P2・Va・Vb・Vc・Kt・Lt</text>
+  <path d="M470 446 V540" stroke="#1d2430" stroke-width="8"/>
+  <rect x="380" y="540" width="180" height="40" rx="8" fill="#fff" stroke="#1d2430" stroke-width="2"/>
+  <text x="470" y="566" class="pt" text-anchor="middle">SOG制御装置（柱の下）</text>
+  <text x="96" y="516" class="ps">点線の枠：形式によって入っていないもの</text>
+  <text x="96" y="532" class="ps">（ZPD は方向性だけ、VT・LA は内蔵形だけ）</text>
+  <defs><marker id="piA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#c0302b"/></marker></defs>
+</svg>
+<figcaption>図1-2　PAS（SOG形・気中開閉器）の中身の一般的な例。SOG 取扱説明書 p.14〜17 の結線図をもとに、部品の役割がわかるように描き直した。部品の形や置き場所は実物とは違う。</figcaption>
+</figure>
+
+<table>
+  <tr><th>部品</th><th>どこにある</th><th>役目</th><th>制御装置の端子</th></tr>
+  <tr><td>ZCT（零相変流器）</td><td>主接点の<b>電源側</b></td><td>地絡で大地へ漏れた電流（零相電流 Io）を取る</td><td>Kt・Lt</td></tr>
+  <tr><td>主接点・消弧室</td><td>中央</td><td>電気を入れたり切ったりする。切るときに出るアークを消弧室で冷やして消す</td><td>—</td></tr>
+  <tr><td>操作機構</td><td>主接点の下</td><td>ばねの力で一気に開く（速断式）。ハンドル・ひもで入切、指針で状態を見せる</td><td>—</td></tr>
+  <tr><td>引外しコイル（TC）</td><td>操作機構の横</td><td>制御装置のトリップ出力でラッチを外し、開閉器を開く</td><td>Va・Vb・Vc</td></tr>
+  <tr><td>過電流ロック（OCR）</td><td>負荷側の2相</td><td>短絡などの大電流のときは開かないようにロックする。開閉器は大電流を切れないため（配電線側の遮断器が切って停電してから開く）</td><td>（TC の回路の中）</td></tr>
+  <tr><td>VT（制御電源用変圧器）</td><td>主接点の<b>負荷側</b></td><td>制御装置の電源（AC100V）を作る。開閉器が開くと消える</td><td>P1・P2</td></tr>
+  <tr><td>ZPD（零相基準入力装置）</td><td>主接点の<b>負荷側</b></td><td>地絡で高圧の線の電圧がかたよった分（零相電圧 Vo）を、コンデンサで取る。方向の判定に使う</td><td>Z1・Z2・Y1・T</td></tr>
+  <tr><td>LA（避雷器）</td><td>主接点の負荷側</td><td>雷のサージを大地へ逃がす</td><td>—</td></tr>
+</table>
+<p class="src">出典：エナジーサポート「取扱説明書 過電流ロック形高圧気中開閉器 SOG」p.2（形式・制御線）、p.14〜17（結線図）。ロック電流値は 600±180A（同 p.2）。</p>
+
+<h3>メーカー・形式でどこが違うか</h3>
+<p><b>基本のしくみ（ZCT・主接点・ばねの操作機構・引外しコイル・過電流ロック）は、どのメーカーの SOG 形 PAS でも同じ</b>です（JIS C 4607 の引外し形高圧交流負荷開閉器）。違うのは、主に次の点です。試験の前に、その現場の開閉器の銘板と取扱説明書の結線図で確かめます。</p>
+<table>
+  <tr><th>違うところ</th><th>種類</th><th>試験で気をつけること</th></tr>
+  <tr><td>方向性か、無方向性か</td><td>方向性（DGR）は ZPD がある。無方向性（GR）は ZCT だけ</td><td>無方向性は電圧コードを使わない。位相特性試験もない。制御線も Z1・Z2 だけ（Y1・T がない）</td></tr>
+  <tr><td>VT が入っているか</td><td>VT内蔵形／VT なし（標準形）</td><td>VT なしは、制御装置の電源を構内の低圧などから別に取っている。P1・P2 がどこから来ているかを必ず確かめてから外す</td></tr>
+  <tr><td>避雷器が入っているか</td><td>LA内蔵形／なし</td><td>絶縁抵抗を測るときに影響する（LA を切り離せる機種か、取扱説明書で確かめる）</td></tr>
+  <tr><td>制御線の本数</td><td>形式で 7〜11 心（例：方向性・VT内蔵形は 11 心）</td><td>端子の並びと名前は、メーカーで違う（例：警報接点が Bc・B1 のもの、Ba・Bc のもの、a・c のもの）</td></tr>
+  <tr><td>切る方式</td><td>気中（PAS）がいちばん多い。ガス（PGS・地中線用の UGS）、真空（PVS）もある</td><td>制御装置の試験のやり方は、ほぼ同じ</td></tr>
+  <tr><td>指針・ハンドルの向き</td><td>機種で違う</td><td>どちらのひもが「入」か、指針の「入」「切」の位置を、現物の表示で確かめる</td></tr>
+</table>
+<p class="src">形式の種類と制御線の本数は、エナジーサポートの取扱説明書 p.2（一般タイプ／LA内蔵／VT内蔵／VT・LA内蔵、無方向性／方向性）。警報接点の端子名の違いは、リレーテスタ取扱説明書の結線例（三菱 D101-B は Ba・Bc、オムロン K2GS・三菱 MDG-1V-R は a1・C1）。ガス・真空の開閉器の内部の違いは、このページでは扱っていない【要確認】。</p>
+
 <h3>制御装置の端子台（15個）</h3>
 <table>
   <tr><th>端子</th><th>Z1</th><th>Z2</th><th>Y1</th><th>T</th><th>P1</th><th>P2</th><th>Va</th><th>Vb</th><th>Vc</th><th>Bc</th><th>B1</th><th>B2</th><th>B3</th><th>Kt</th><th>Lt</th></tr>
