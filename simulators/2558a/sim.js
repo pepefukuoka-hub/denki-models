@@ -168,6 +168,9 @@ export function turnRange(d) {
   changed();
 }
 
+export function setFreq(i) { if (i !== S.freq) turnFreq(i - S.freq); }
+export function setRange(i) { if (i !== S.range) turnRange(i - S.range); }
+
 export function turnMain(k, d) {
   if (!needPower()) return;
   const max = Math.round(range().counts * 1.2);

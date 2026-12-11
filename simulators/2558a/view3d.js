@@ -227,7 +227,7 @@ export async function initView(host, { onPick, onWheel } = {}) {
   let first = true;
   const resize = () => {
     const w = canvasHost.clientWidth;
-    const h = Math.max(240, Math.round(w * (w < 700 ? 0.78 : 0.5)));
+    const h = Math.max(200, Math.round(w * (w < 700 ? 0.6 : 0.5)));
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();

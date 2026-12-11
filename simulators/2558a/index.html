@@ -45,6 +45,7 @@
 
 <main class="layout">
   <section class="left">
+   <div class="pin">
     <div class="stage" id="stage">
       <div class="stage-canvas"></div>
       <div class="stage-btns">
@@ -52,7 +53,6 @@
         <button type="button" data-go="panel">2558A</button>
         <button type="button" data-go="meter">計器</button>
       </div>
-      <div class="stage-tip" id="stage-tip" hidden></div>
       <p class="stage-fail" id="stage-fail" hidden>3D を読み込めませんでした（ネットにつながっているか、http:// で開いているかを確かめてください）。下の操作盤だけで練習できます。</p>
     </div>
 
@@ -60,11 +60,12 @@
 
     <div class="loupe-box">
       <div class="loupe-head">
-        <b>拡大鏡</b><span>針（赤）を、合わせる目盛り（青の点線）にぴったり重ねる。実物では、ミラーに映る針と針が重なる位置から見る</span>
+        <b>拡大鏡</b><span class="wide">針（赤）を、合わせる目盛り（青の点線）にぴったり重ねる。実物では、ミラーに映る針と針が重なる位置から見る</span>
       </div>
       <canvas id="loupe" width="900" height="200"></canvas>
       <div class="loupe-foot" id="loupe-foot"></div>
     </div>
+   </div>
   </section>
 
   <section class="right">
@@ -84,15 +85,14 @@
           </div>
         </div>
       </div>
-      <div class="row">
-        <div class="grp" data-part="part_dial_frequency">
-          <span class="lb">FREQUENCY</span>
-          <div class="pm"><button type="button" data-act="freq:-1">◀</button><output id="o-freq"></output><button type="button" data-act="freq:1">▶</button></div>
-        </div>
-        <div class="grp" data-part="part_dial_range">
-          <span class="lb">RANGE</span>
-          <div class="pm"><button type="button" data-act="range:-1">◀</button><output id="o-range"></output><button type="button" data-act="range:1">▶</button></div>
-        </div>
+      <div class="grp" data-part="part_dial_frequency">
+        <span class="lb">FREQUENCY ダイヤル</span>
+        <div class="picks" id="freq-picks"></div>
+      </div>
+      <div class="grp" data-part="part_dial_range">
+        <span class="lb">RANGE ダイヤル</span>
+        <div class="picks-row"><span class="pk-lb">電流</span><div class="picks" id="range-picks-I"></div></div>
+        <div class="picks-row"><span class="pk-lb">電圧</span><div class="picks" id="range-picks-V"></div></div>
       </div>
       <div class="grp" data-part="part_knob_main">
         <span class="lb">主設定ダイヤル（左から 1〜4）<output id="o-main" class="mono"></output></span>

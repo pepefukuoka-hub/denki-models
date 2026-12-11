@@ -109,3 +109,27 @@ button { font: inherit; cursor: pointer; touch-action: manipulation; }
 .tb-btns button { padding: 6px 12px; }
 .howto { margin-top: 10px; font-size: 13px; line-height: 1.6; }
 .howto summary { cursor: pointer; font-weight: bold; }
+
+/* ---- 3D をいつも見えるように固定する（説明は 3D の下のお知らせ欄に出す） ---- */
+.left { align-self: stretch; }
+.pin { position: sticky; top: 0; z-index: 5; }
+.grp { scroll-margin-top: calc(var(--pin-h, 0px) + 8px); }
+.msg { max-height: 7.5em; overflow-y: auto; line-height: 1.5; }
+.msg.tip { background: #fff; border: 1px solid #c7d2dc; font-size: 13px; }
+.msg .tip-insp { color: #9a3412; }
+
+/* ---- FREQUENCY・RANGE のボタン ---- */
+.picks { display: flex; flex-wrap: wrap; gap: 4px; }
+.picks button { min-height: 36px; padding: 4px 8px; font-size: 13px; font-family: ui-monospace, Menlo, Consolas, monospace; }
+.picks-row { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+.pk-lb { font-size: 12px; color: #445; width: 2.4em; flex: none; }
+
+@media (max-width: 1000px) {
+  .left { display: contents; }   /* 固定を親（.left）の中だけにしないため */
+  .pin { background: #2b3036; padding-bottom: 6px; margin: 0 -8px; padding-left: 8px; padding-right: 8px; }
+  .loupe-box { padding: 4px 6px; margin-top: 6px; }
+  .loupe-head .wide { display: none; }
+  #loupe { margin-top: 2px; }
+  .loupe-foot { font-size: 12px; margin-top: 2px; }
+  .msg { margin-top: 6px; padding: 6px 10px; font-size: 13px; max-height: 4.6em; }
+}

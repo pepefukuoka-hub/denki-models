@@ -41,14 +41,31 @@ $('#new-unit').addEventListener('click', () => { SIM.newUnit(); SIM.say('計器�
 $('#b-clear').addEventListener('click', SIM.clearRecords);
 $('#b-answer').addEventListener('click', () => { $('#rec-table').classList.toggle('show-ans'); renderTable(); });
 
+// FREQUENCY・RANGE は、選べる位置を全部ボタンで並べる（押すとダイヤルがそこまで回る）
+const pick = (host, label, i, fn, data) => {
+  const b = document.createElement('button');
+  b.type = 'button'; b.textContent = label; b.dataset[data] = i;
+  b.addEventListener('click', () => fn(i));
+  host.appendChild(b);
+};
+SIM.FREQS.forEach((f, i) => pick($('#freq-picks'), /^\d+$/.test(f) ? `${f}Hz` : f, i, SIM.setFreq, 'freq'));
+SIM.RANGES.forEach((r, i) => pick($(`#range-picks-${r.kind}`), r.id, i, SIM.setRange, 'range'));
+
+// スマホでは 3D を上に固定するので、操作盤へ飛ぶときに隠れないよう、固定部分の高さを覚えておく
+const pin = document.querySelector('.pin');
+new ResizeObserver(() => {
+  const fixed = getComputedStyle(pin).position === 'sticky' && window.innerWidth < 1000;
+  document.documentElement.style.setProperty('--pin-h', fixed ? `${pin.offsetHeight}px` : '0px');
+}).observe(pin);
+
 // ---------------------------------------------------------------
 // 表示
 // ---------------------------------------------------------------
 const PRESET_TXT = { '5%': '5%', '2%': '2%', '0': '0', 'OFF': 'OFF' };
 function renderCtrl() {
   const r = SIM.range(), mt = SIM.meter();
-  $('#o-freq').textContent = SIM.FREQS[S.freq] + (/^\d+$/.test(SIM.FREQS[S.freq]) ? ' Hz' : '');
-  $('#o-range').textContent = r.id;
+  document.querySelectorAll('[data-freq]').forEach((b) => b.classList.toggle('on', Number(b.dataset.freq) === S.freq));
+  document.querySelectorAll('[data-range]').forEach((b) => b.classList.toggle('on', Number(b.dataset.range) === S.range));
   $('#o-main').textContent = `${SIM.fmtRange(SIM.mainValue())} ${r.unit}`;
   $('#o-div').textContent = `${S.n} / ${S.m}（${(S.n / S.m * 100).toFixed(1)}%）`;
   $('#o-dev').textContent = `${S.dev > 0 ? '+' : S.dev < 0 ? '−' : ''}${(Math.abs(S.dev) / 100).toFixed(2)} %`;
@@ -184,19 +201,20 @@ function flash(part) {
   const g = document.querySelector(`.grp[data-part="${part}"]`);
   if (!g) return;
   g.classList.remove('flash'); void g.offsetWidth; g.classList.add('flash');
-  if (window.innerWidth < 900) g.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  if (window.innerWidth < 1000) g.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
+// 部品の説明は、3D に重ねず、3D の下のお知らせ欄に出す
 function tip(html) {
-  const el = $('#stage-tip');
-  el.innerHTML = html; el.hidden = false;
-  clearTimeout(tip.t); tip.t = setTimeout(() => { el.hidden = true; }, 6000);
+  const el = $('#msg');
+  el.innerHTML = html;
+  el.className = 'msg tip';
 }
 function onPick(id, name) {
-  if (id === 'part_button_power') SIM.togglePower();
-  else if (id === 'part_switch_output') SIM.toggleOutput();
-  else if (id === 'part_switch_preset') SIM.cyclePreset();
-  else if (id === 'part_terminal_voltage') SIM.setWiring('V');
-  else if (id === 'part_terminal_current') SIM.setWiring('I');
+  const acts = {
+    part_button_power: SIM.togglePower, part_switch_output: SIM.toggleOutput, part_switch_preset: SIM.cyclePreset,
+    part_terminal_voltage: () => SIM.setWiring('V'), part_terminal_current: () => SIM.setWiring('I'),
+  };
+  if (acts[id]) { acts[id](); flash(id === 'part_terminal_voltage' || id === 'part_terminal_current' ? 'wiring' : id); return; }
   if (id === 'meter') { tip(`<b>${SIM.meter().name}</b><br>被試験計器（架空）。台の前の端子に、赤＝HI、黒＝LO のリードをつなぐ。`); return; }
   if (id === 'lead') { tip('<b>測定リード</b><br>2558A の端子と計器をつなぐ。つなぎ替えは出力 OFF で。'); return; }
   const p = partsInfo[id];
