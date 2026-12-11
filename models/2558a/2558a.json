@@ -1,0 +1,235 @@
+{
+  "id": "2558a",
+  "name": "2558A型 交流標準電圧電流発生器（練習用モデル）",
+  "category": "計測器（校正用の標準器）",
+  "summary": "電圧計・電流計・電力計などの指示計器を校正するための、交流の電圧・電流の発生器。交流電圧 1.00mV〜1200.0V、交流電流 1.00mA〜60.00A（50A レンジは 72A まで）を、40〜1000Hz で出す。確度は電圧 ±0.04%、電流 ±0.05%（50/60Hz、カタログ）。桁ごとのダイヤルで主設定を合わせ、出力分割（n/m）と偏差ダイヤルで校正点に合わせると、計器の誤差（%）をそのまま読める。外形 426(W)×132(H)×400(D)mm・約20kg（取扱説明書 16.6）。メーカー非公式の練習用モデルで、ロゴは入れていない。",
+  "standards": [
+    "【要確認】JIS C 1102（直動式指示電気計器）：校正する計器の許容差（階級）の根拠",
+    "【要確認】JCSS（計量法の校正事業者登録制度）：2558A 自体の校正（トレーサビリティ）",
+    "EN 61010-1・EN IEC 61010-2-030（安全規格。測定カテゴリは O（その他）。主電源の測定には使えない）：取扱説明書 16.6"
+  ],
+  "parts": [
+    {
+      "id": "part_body",
+      "name": "本体",
+      "description": "鋼板の筐体。足の高さ 20mm、背面の角に保護の出っぱり（32mm）。上面と底面・背面に通気孔があり、背面のファンで冷やす。",
+      "inspection": "通気孔をふさがない（取扱説明書 3.2）。水平に置いて使う。電源を入れてから約30分ウォームアップする。"
+    },
+    {
+      "id": "part_handle",
+      "name": "取っ手（左右）",
+      "description": "持ち運び用の取っ手。本体は約20kgあるので、2人で両側を持つと安全。",
+      "inspection": "ぐらつき・取付けねじのゆるみ。"
+    },
+    {
+      "id": "part_panel",
+      "name": "前面パネル",
+      "description": "上段が設定と表示（周波数・主設定・偏差・出力値）、下段がダイヤル・スイッチ・出力端子。配置は取扱説明書「1.1 Panel」の図どおり。",
+      "inspection": ""
+    },
+    {
+      "id": "part_display_freq",
+      "name": "FREQUENCY/PHASE 表示（6桁）",
+      "description": "設定した周波数、位相角、または外部信号の周波数を表示する。単位ランプは ° と Hz。",
+      "inspection": ""
+    },
+    {
+      "id": "part_display_main",
+      "name": "主設定の表示（5桁）",
+      "description": "主設定の電圧・電流を表示する。小数点の位置はレンジで変わる。単位ランプは mV・V・mA・A。レンジの 120% まで設定できる。",
+      "inspection": ""
+    },
+    {
+      "id": "part_display_deviation",
+      "name": "DEVIATION（偏差）表示（4桁）",
+      "description": "主設定に対する出力のずれを % で表示する（±20.00% まで）。校正する計器の針が目盛りにぴったり合うまで偏差ダイヤルを回すと、その値が計器の誤差になる。右にプリセット（5%・2%・0・OFF）のランプ。",
+      "inspection": ""
+    },
+    {
+      "id": "part_display_output",
+      "name": "OUTPUT（出力値）表示",
+      "description": "実際に出ている値（測った値）を表示する。主設定・出力分割・偏差から計算しなくても、出力をそのまま読める。単位ランプは mV・V・mA・A・Hz。",
+      "inspection": "出力を入れた直後は、値が落ち着くまで待ってから読む。"
+    },
+    {
+      "id": "part_display_divider",
+      "name": "出力分割の表示（n・m）",
+      "description": "出力分割 n/m の分子 n と分母 m を表示する。出力＝主設定 × n/m（＋偏差）。",
+      "inspection": ""
+    },
+    {
+      "id": "part_knob_main",
+      "name": "主設定ダイヤル（4つ）",
+      "description": "主設定の各桁を 0〜9 で合わせる。くり上がり・くり下がりは自動。ふつうは校正する計器のフルスケール（最大目盛り）の値にする。",
+      "inspection": ""
+    },
+    {
+      "id": "part_knob_variable",
+      "name": "VARIABLE ダイヤル",
+      "description": "FREQUENCY ダイヤルが VAR・EXT2(PHASE)・MIN/MAX のときに、カーソルで選んだ桁の数字を 0〜9 で変える（任意の周波数・位相角）。",
+      "inspection": ""
+    },
+    {
+      "id": "part_switch_cursor",
+      "name": "カーソルスイッチ（◀▶）",
+      "description": "VARIABLE ダイヤルで変える桁を選ぶ。選んだ桁が点滅する。",
+      "inspection": ""
+    },
+    {
+      "id": "part_knob_deviation",
+      "name": "偏差ダイヤル（1・2）",
+      "description": "出力をすこしずつ上げ下げして、計器の針を目盛りに合わせる。ダイヤル1は 0.1% の桁（2ずつ）、ダイヤル2は 0.01% の桁（1ずつ。軽く回る）。",
+      "inspection": ""
+    },
+    {
+      "id": "part_switch_preset",
+      "name": "PRESET スイッチ",
+      "description": "偏差を 5%・2%・0・OFF にあらかじめ入れておく。n を変えたとき、校正点の手前の値から出るので、上げ読みはいつも下から、下げ読みはいつも上から針を合わせられる（行き過ぎを防ぐ）。",
+      "inspection": ""
+    },
+    {
+      "id": "part_dial_frequency",
+      "name": "FREQUENCY ダイヤル",
+      "description": "SETUP、50・60・400Hz（固定）、VAR（40〜1000Hz の任意）、EXT1（外部発振器に同期）、EXT2(PHASE)（もう1台の 2558A と位相角をつけて同期）、FREQUENCY METER の MIN・MAX（周波数計の校正用）を選ぶ。このモデルは 60Hz。",
+      "inspection": ""
+    },
+    {
+      "id": "part_dial_range",
+      "name": "RANGE ダイヤル",
+      "description": "電圧 100mV・1V・10V・100V・300V・1000V、電流 100mA・1A・10A・50A を選ぶ。出力中にレンジを変えると、出力は自動で切れる。このモデルは 100V レンジ。",
+      "inspection": "300V・1000V レンジでは HIGH VOLTAGE ランプが点く。150V 以上では注意のブザーが鳴る。"
+    },
+    {
+      "id": "part_knob_divider",
+      "name": "出力分割ダイヤル（n・m）",
+      "description": "m（分母、4〜15）と n（分子、0〜m）を合わせる。たとえば m=4 にして n を 0→4 と回すと、0・25・50・75・100% が1動作ずつで出る。直線性（リニアリティ）の試験が早くなる。m を回すと n は m と同じ値に戻る。",
+      "inspection": ""
+    },
+    {
+      "id": "part_switch_sweep",
+      "name": "SWEEP スイッチ",
+      "description": "上に倒すと出力が上がり（UP）、下に倒すと下がる（DOWN）。逆に倒すと止まる（HOLD）。範囲は主設定の 0〜120%。",
+      "inspection": ""
+    },
+    {
+      "id": "part_switch_output",
+      "name": "OUTPUT スイッチ",
+      "description": "上で出力 ON、下で出力 OFF。通信で操作中（REMOTE）に下へ倒すと、手元の操作（LOCAL）に戻る。",
+      "inspection": "結線を変えるときは必ず OFF にして、OFF ランプが点いているのを確かめる。"
+    },
+    {
+      "id": "part_led_output",
+      "name": "ON・OFF ランプ",
+      "description": "ON：電圧・電流を出している。OFF：出していない。",
+      "inspection": ""
+    },
+    {
+      "id": "part_led_sweep",
+      "name": "UP・DOWN ランプ",
+      "description": "スイープの向きを示す。",
+      "inspection": ""
+    },
+    {
+      "id": "part_led_remote",
+      "name": "REMOTE ランプ",
+      "description": "USB・イーサネット・GP-IB の通信で操作されているときに点く。",
+      "inspection": ""
+    },
+    {
+      "id": "part_led_high_voltage",
+      "name": "HIGH VOLTAGE ランプ",
+      "description": "RANGE が 300V・1000V のときに点く（出力が OFF でも点く）。",
+      "inspection": "点いているあいだは、電圧端子とリードに触れない。"
+    },
+    {
+      "id": "part_led_lo_to_earth",
+      "name": "LO TO EARTH ランプ",
+      "description": "LO 端子を接地しているとき（SETUP の EARTH を ON）に点く。接地しないときの LO と大地のあいだの許容電圧は 12Vpk。",
+      "inspection": ""
+    },
+    {
+      "id": "part_terminal_voltage",
+      "name": "電圧端子（LO 黒・HI 赤）",
+      "description": "付属の測定リード（B8506ZK、1m）をつなぐ安全端子。最大 1440V（1000V レンジの 144%）が出る。",
+      "inspection": "⚠ 高電圧。出力 OFF でつなぎ替える。被覆の傷・プラグのゆるみ。"
+    },
+    {
+      "id": "part_terminal_current",
+      "name": "電流端子（バインディングポスト）",
+      "description": "全レンジ共通の電流出力端子。付属の電流用リード（B8506WA、1.5m、80A）をつなぐ。50A レンジでは最大 72A、出せる電圧は約 0.6V まで。",
+      "inspection": "大電流なので、ねじをしっかり締める（ゆるいと発熱・電圧不足で出力が切れる）。"
+    },
+    {
+      "id": "part_button_power",
+      "name": "POWER スイッチ",
+      "description": "電源の入切（左下）。電源は AC100〜120V／200〜240V、最大約 200VA。",
+      "inspection": "入れる前に出力端子に何もつながっていないか確かめる。"
+    },
+    {
+      "id": "part_rear_plate",
+      "name": "背面パネル",
+      "description": "通信端子・同期用端子・電源インレットが並ぶ。",
+      "inspection": ""
+    },
+    {
+      "id": "part_rear_fan",
+      "name": "吸気口（ファン）",
+      "description": "背面から吸って、上面・底面から出す。",
+      "inspection": "壁から離して置く。ほこりがたまっていないか。"
+    },
+    {
+      "id": "part_rear_ethernet",
+      "name": "イーサネット端子",
+      "description": "10BASE-T/100BASE-TX。PC から通信で操作する（取扱説明書 10章）。",
+      "inspection": ""
+    },
+    {
+      "id": "part_rear_usb",
+      "name": "USB 端子",
+      "description": "PC から USB-TMC のコマンドで操作する（取扱説明書 9章）。",
+      "inspection": ""
+    },
+    {
+      "id": "part_rear_gpib",
+      "name": "GP-IB 端子（オプション /C1）",
+      "description": "GP-IB で PC から操作する。オプションで、買ったあとからは付けられない。",
+      "inspection": ""
+    },
+    {
+      "id": "part_rear_bnc_in",
+      "name": "EXT OSC INPUT（外部信号入力）",
+      "description": "外部発振器（40〜1000Hz）や、もう1台の 2558A の信号を入れて同期させる（EXT1・EXT2）。電力計の校正で、電圧用と電流用の2台をつなぐときに使う。",
+      "inspection": ""
+    },
+    {
+      "id": "part_rear_bnc_out",
+      "name": "OSC OUTPUT（信号出力）",
+      "description": "もう1台の 2558A を同期させるための信号を出す。",
+      "inspection": ""
+    },
+    {
+      "id": "part_rear_inlet",
+      "name": "電源インレット",
+      "description": "付属の電源コード（3極）をつなぐ。保護接地のため、接地付きのコンセントで使う。",
+      "inspection": ""
+    }
+  ],
+  "ports": [
+    { "id": "port_voltage_lo", "type": "test_lead", "signal": "voltage_out_lo" },
+    { "id": "port_voltage_hi", "type": "test_lead", "signal": "voltage_out_hi" },
+    { "id": "port_current_lo", "type": "test_lead", "signal": "current_out_lo" },
+    { "id": "port_current_hi", "type": "test_lead", "signal": "current_out_hi" },
+    { "id": "port_ac_input", "type": "power", "signal": "ac100v_in" },
+    { "id": "port_sync_in", "type": "signal", "signal": "ext_osc_in" },
+    { "id": "port_sync_out", "type": "signal", "signal": "osc_out" },
+    { "id": "port_mount", "type": "mount" }
+  ],
+  "inspection": {
+    "monthly": [],
+    "annual": [
+      "使う前：約30分のウォームアップ、出力 OFF の確認、リードの傷",
+      "校正：2558A 自体を定期的に校正に出す（JCSS 校正など）。確度は 180 日確度（カタログ）"
+    ]
+  },
+  "notes": "出典：横河計測「2558A AC Voltage Current Standard User's Manual（IM 2558A-01EN）」1.1 Panel・1.2 Dial and Switches・16.1 Output・16.6 General Specifications・16.7 External Dimensions、カタログ Bulletin 2558A-01JA（表紙の写真・仕様）。前面の配置は 1.1 の図を、外形は 16.7 の外形図を実測して起こした練習用モデル。表示の数字（60.000Hz・100.00V など）は印刷で、動かない。"
+}

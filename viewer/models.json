@@ -23,6 +23,12 @@
       "name": "方向性SOG制御装置 DGCL-R3-J（練習用）",
       "json": "../models/dgcl-r3-j/dgcl-r3-j.json",
       "glb": "../models/dgcl-r3-j/dgcl-r3-j.glb"
+    },
+    {
+      "id": "2558a",
+      "name": "2558A型 交流標準電圧電流発生器（練習用）",
+      "json": "../models/2558a/2558a.json",
+      "glb": "../models/2558a/2558a.glb"
     }
   ]
 }

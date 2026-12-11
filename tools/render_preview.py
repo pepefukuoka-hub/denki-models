@@ -3,7 +3,7 @@
 
     blender models/rdf-2a/rdf-2a.blend --background --python tools/render_preview.py -- 出力.png [視点] [幅]
 
-視点: persp（右斜め前上から・既定） / persp_l（左斜め前から） / top（真上） / front（正面）
+視点: persp（右斜め前上から・既定） / persp_l（左斜め前から） / rear（右斜め後ろから） / top（真上） / front（正面）
 """
 import math
 import sys
@@ -46,7 +46,8 @@ else:
     cam_data.lens = 50
     side = -1 if view == "persp_l" else 1
     d = size * 1.55
-    cam.location = ctr + Vector((side * 0.35 * d, -0.75 * d, (0.85 if view != "persp_l" else 0.45) * d))
+    back = 1 if view == "rear" else -1
+    cam.location = ctr + Vector((side * 0.35 * d, back * 0.75 * d, (0.85 if view not in ("persp_l", "rear") else 0.45) * d))
     direction = ctr - cam.location
     cam.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
 
