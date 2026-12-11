@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>作業員さん 3Dおさんぽ</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; font-family: system-ui, "Hiragino Sans", "Noto Sans JP", sans-serif; background: #bfe3ff; }
+  #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  .hud { position: fixed; z-index: 2; }
+  #top { top: 8px; left: 8px; right: 8px; display: flex; gap: 8px; align-items: flex-start; flex-wrap: wrap; pointer-events: none; }
+  #top > * { pointer-events: auto; }
+  .card { background: rgba(255,255,255,.88); border-radius: 12px; padding: 6px 10px; box-shadow: 0 2px 8px rgba(0,0,0,.12); }
+  #title { font-weight: 700; font-size: 15px; }
+  #title small { display: block; font-weight: 400; font-size: 12px; color: #456; }
+  #chars { display: flex; gap: 4px; flex-wrap: wrap; }
+  #chars button { position: relative; width: 44px; height: 44px; padding: 0; border: 2px solid transparent; border-radius: 50%; background: #fcc89c; cursor: pointer; overflow: hidden; }
+  #chars button img { width: 100%; height: 100%; object-fit: cover; }
+  #chars button span { position: absolute; right: 1px; bottom: 0; font-size: 10px; background: #fff; border-radius: 6px; padding: 0 3px; }
+  #chars button.on { border-color: #ff7a00; box-shadow: 0 0 0 2px #ffd2a6; }
+  #helpBtn { border: 0; background: #5e96d1; color: #fff; border-radius: 10px; padding: 8px 12px; font-size: 14px; cursor: pointer; }
+  #help { top: 64px; right: 8px; max-width: 300px; font-size: 13px; line-height: 1.6; }
+  #help.hide { display: none; }
+  #help kbd { background: #eef; border: 1px solid #bbc; border-radius: 4px; padding: 0 4px; font-size: 12px; }
+  #status { left: 8px; bottom: 8px; font-size: 13px; }
+  #credit { right: 8px; bottom: 8px; font-size: 11px; color: #345; background: rgba(255,255,255,.7); padding: 2px 6px; border-radius: 6px; }
+  #credit a { color: inherit; }
+  /* スマホ操作 */
+  #touch { display: none; }
+  #stick { left: 24px; bottom: 44px; width: 130px; height: 130px; border-radius: 50%; background: rgba(255,255,255,.35); border: 2px solid rgba(255,255,255,.8); touch-action: none; }
+  #knob { position: absolute; left: 40px; top: 40px; width: 50px; height: 50px; border-radius: 50%; background: rgba(94,150,209,.9); box-shadow: 0 2px 6px rgba(0,0,0,.25); pointer-events: none; }
+  #btns { right: 16px; bottom: 44px; display: grid; grid-template-columns: repeat(2, 70px); gap: 10px; }
+  #btns button { width: 70px; height: 70px; border-radius: 50%; border: 0; font-size: 14px; font-weight: 700; color: #fff; background: rgba(94,150,209,.9); box-shadow: 0 2px 6px rgba(0,0,0,.25); touch-action: none; user-select: none; -webkit-user-select: none; }
+  #btns #btnBanzai { background: rgba(255,122,0,.92); }
+  #btns #btnAll { background: rgba(230,70,90,.9); font-size: 12px; }
+  #btns #btnRun.on { background: rgba(40,170,90,.95); }
+  @media (max-width: 640px) {
+    #top { gap: 4px; }
+    #title { font-size: 13px; padding: 4px 8px; }
+    #chars { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; padding: 4px; }
+    #chars button { width: 34px; height: 34px; flex: none; }
+    #helpBtn { padding: 6px 10px; font-size: 12px; }
+  }
+  @media (pointer: coarse) {
+    #touch { display: block; }
+    #status { bottom: auto; top: auto; left: 50%; transform: translateX(-50%); bottom: 8px; }
+  }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="top" class="hud">
+  <div id="title" class="card">作業員さん 3Dおさんぽ<small>操作中：<b id="who"></b></small></div>
+  <div id="chars" class="card"></div>
+  <button id="helpBtn">操作方法</button>
+</div>
+
+<div id="help" class="hud card">
+  <b>パソコン</b><br>
+  <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> か 矢印キー：移動<br>
+  <kbd>Shift</kbd> を押しながら：走る（<kbd>R</kbd> で走りっぱなし）<br>
+  <kbd>Space</kbd>：ジャンプ（木の台に乗れます）<br>
+  <kbd>B</kbd>：バンザイ　<kbd>M</kbd>：みんなでバンザイ<br>
+  <kbd>1</kbd>〜<kbd>8</kbd>：操作するキャラを切り替え<br>
+  マウスでドラッグ：カメラを回す／ホイール：寄る・引く<br>
+  <b>スマホ</b><br>
+  左下のスティックで移動、大きく倒すと走ります。画面をドラッグでカメラ、ピンチで拡大。
+</div>
+
+<div id="status" class="hud card"><span id="speed"></span></div>
+<div id="credit" class="hud">イラスト：<a href="https://www.irasutoya.com/" target="_blank" rel="noopener">いらすとや</a></div>
+
+<div id="touch">
+  <div id="stick" class="hud"><div id="knob"></div></div>
+  <div id="btns" class="hud">
+    <button id="btnRun">走る</button>
+    <button id="btnJump">ジャンプ</button>
+    <button id="btnBanzai">バンザイ</button>
+    <button id="btnAll">みんなで<br>バンザイ</button>
+  </div>
+</div>
+
+<script type="module" src="./main.js"></script>
+</body>
+</html>
