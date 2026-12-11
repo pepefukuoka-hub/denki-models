@@ -42,6 +42,7 @@ denki-models/
 ## 練習用シミュレータ
 
 - [DGR試験 練習用シミュレータ](simulators/rdf-2a/)：RDF-2A型リレーテスタの操作で、エナジーサポート・戸上電機の方向性SOG制御装置を試験する練習ができる。`simulators/rdf-2a/index.html` を直接開いても動く。詳しくは [simulators/rdf-2a/README.md](simulators/rdf-2a/README.md)。
+- [計器の誤差試験 練習用シミュレータ](simulators/2558a/)：2558A型 交流標準電圧電流発生器で、盤用の電流計・電圧計の誤差試験（上昇・下降、2.5級の判定）を練習できる。http:// で開く。詳しくは [simulators/2558a/README.md](simulators/2558a/README.md)。
 
 ---
 
