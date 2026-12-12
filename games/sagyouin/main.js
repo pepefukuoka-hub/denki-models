@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createWorker, CHARACTERS } from './character.js';
+import { createQuest } from './quest.js';
 
 const WALK = 1.6;    // 歩く速さ [m/s]
 const RUN = 4.8;     // 走る速さ [m/s]
@@ -118,23 +119,101 @@ addBox(2.2, 0.03, 18, 0, 3, 0xd9d6cc, { solid: false });
     }
   }
 }
-// 電柱（PASのモデルがあれば取り付ける）
+// ---------- 作業する場所（機器の3Dモデルとシミュレータ） ----------
+// models/ の .glb は実寸（1単位＝1m、正面が +Z）。底面を台の上に、正面を作業員側に向けて置く。
+const gltfLoader = new GLTFLoader();
+function placeModel(url, { x, y, z, ry = 0, fallback }) {
+  gltfLoader.load(url, (gltf) => {
+    const m = gltf.scene;
+    m.rotation.y = ry;
+    m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    // 底面の中心を (x, y, z) に合わせる
+    const box = new THREE.Box3().setFromObject(m);
+    const c = box.getCenter(new THREE.Vector3());
+    m.position.set(x - c.x, y - box.min.y, z - c.z);
+    scene.add(m);
+  }, undefined, () => { if (fallback) scene.add(fallback()); });
+}
+const fallbackBox = (w, h, d, x, y, z, color) => () => {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color }));
+  m.position.set(x, y + h / 2, z);
+  return m;
+};
+// 作業台（折りたたみ机）
+function table(x, z, w = 1.2, d = 0.6, h = 0.72, color = 0xe9e4d8) {
+  const top = new THREE.Mesh(new THREE.BoxGeometry(w, 0.04, d), new THREE.MeshLambertMaterial({ color }));
+  top.position.set(x, h - 0.02, z);
+  top.castShadow = top.receiveShadow = true;
+  scene.add(top);
+  const legMat = new THREE.MeshLambertMaterial({ color: 0x8a8f96 });
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, h - 0.04, 8), legMat);
+    leg.position.set(x + sx * (w / 2 - 0.06), (h - 0.04) / 2, z + sz * (d / 2 - 0.06));
+    leg.castShadow = true;
+    scene.add(leg);
+  }
+  obstacles.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2 });
+  return h;
+}
+
+// 電柱：上に方向性PAS（VT内蔵）、下にSOG制御装置。横の作業台にRDF-2A
+const POLE = { x: 4, z: -7 };
 {
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.2, 11, 16), new THREE.MeshLambertMaterial({ color: 0xb8b4aa }));
-  pole.position.set(4, 5.5, -7);
+  pole.position.set(POLE.x, 5.5, POLE.z);
   pole.castShadow = true;
   scene.add(pole);
-  obstacles.push({ minX: 3.8, maxX: 4.2, minZ: -7.2, maxZ: -6.8 });
+  obstacles.push({ minX: POLE.x - 0.25, maxX: POLE.x + 0.25, minZ: POLE.z - 0.25, maxZ: POLE.z + 0.25 });
   const arm = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.1, 0.1), new THREE.MeshLambertMaterial({ color: 0x777777 }));
-  arm.position.set(4, 10.3, -7);
+  arm.position.set(POLE.x, 10.3, POLE.z);
   scene.add(arm);
-  new GLTFLoader().load('../../models/pas/pas.glb', (gltf) => {
-    const pas = gltf.scene;
-    pas.position.set(4, 7.6, -6.75);
-    pas.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-    scene.add(pas);
-  }, undefined, () => { /* 無くても動く */ });
+  placeModel('../../models/pas-cld/pas-cld.glb', { x: POLE.x, y: 7.4, z: POLE.z + 0.45,
+    fallback: fallbackBox(0.56, 0.36, 0.34, POLE.x, 7.4, POLE.z + 0.45, 0x8d9499) });
+  // 制御装置の取付板と本体（胸の高さ）
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.6, 0.03), new THREE.MeshLambertMaterial({ color: 0x9aa0a6 }));
+  plate.position.set(POLE.x, 1.45, POLE.z + 0.22);
+  scene.add(plate);
+  placeModel('../../models/dgcl-r3-j/dgcl-r3-j.glb', { x: POLE.x, y: 1.15, z: POLE.z + 0.36,
+    fallback: fallbackBox(0.3, 0.4, 0.2, POLE.x, 1.15, POLE.z + 0.36, 0xd8d8d0) });
+  // 制御線（電柱に沿って下りてくる）
+  const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 5.6, 6), new THREE.MeshLambertMaterial({ color: 0x222222 }));
+  cable.position.set(POLE.x + 0.12, 4.4, POLE.z + 0.2);
+  scene.add(cable);
+  // 作業台とRDF-2A
+  const h = table(POLE.x + 1.1, POLE.z + 0.9, 1.0, 0.6);
+  placeModel('../../models/rdf-2a/rdf-2a.glb', { x: POLE.x + 1.1, y: h, z: POLE.z + 0.9,
+    fallback: fallbackBox(0.45, 0.2, 0.32, POLE.x + 1.1, h, POLE.z + 0.9, 0x6a737d) });
 }
+// 事務所の前の机：2558A
+const DESK = { x: 11.5, z: -8.4 };
+{
+  const h = table(DESK.x, DESK.z, 1.4, 0.7, 0.72, 0xd9c7a3);
+  placeModel('../../models/2558a/2558a.glb', { x: DESK.x, y: h, z: DESK.z,
+    fallback: fallbackBox(0.43, 0.15, 0.4, DESK.x, h, DESK.z, 0x9aa3ad) });
+}
+
+// 作業場所の一覧：ここに近づくと「作業する」が出る
+const SPOTS = [
+  {
+    id: 'dgr', name: 'DGR（地絡方向継電器）試験', sub: 'RDF-2A × DGCL-R3-J',
+    stand: new THREE.Vector3(POLE.x + 0.75, 0, POLE.z + 1.55), lookAt: new THREE.Vector3(POLE.x + 0.6, 0, POLE.z + 0.4),
+    url: '../../simulators/rdf-2a/index.html', helmet: true,
+  },
+  {
+    id: 'meter', name: '計器の誤差試験', sub: '2558A 交流標準電圧電流発生器',
+    stand: new THREE.Vector3(DESK.x, 0, DESK.z + 0.85), lookAt: new THREE.Vector3(DESK.x, 0, DESK.z),
+    url: '../../simulators/2558a/index.html', helmet: false,
+  },
+];
+// 地面に作業場所の印（黄色い丸）
+for (const sp of SPOTS) {
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.32, 0.4, 32), new THREE.MeshBasicMaterial({ color: 0xffc400, transparent: true, opacity: 0.85 }));
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.set(sp.stand.x, 0.02, sp.stand.z);
+  scene.add(ring);
+  sp.ring = ring;
+}
+
 // カラーコーン
 function cone(x, z) {
   const g = new THREE.Group();
@@ -213,14 +292,19 @@ player.root.position.set(0, 0, 3);
 player.root.rotation.y = Math.PI;
 
 // ---------- 入力 ----------
+let working = null;      // 作業中の場所（SPOTS の1件）
+let nearSpot = null;     // 近くにある作業場所
 const keys = new Set();
-let runLock = false;
+let runLock = true;  // はじめから走る（Shift を押している間は歩く）
 addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT') return;
   keys.add(e.code);
-  if (e.code === 'Space') { e.preventDefault(); jump(); }
+  if (e.code === 'KeyE') { if (quest.active && !working) quest.press(); else toggleWork(); }
+  if (e.code === 'Escape' && !(working && working.quest)) stopWork();
+  if (working) return;
   if (e.code === 'KeyB') player.banzai();
   if (e.code === 'KeyM') allBanzai();
+  if (e.code === 'Space') { e.preventDefault(); jump(); }
   if (e.code === 'KeyR') { runLock = !runLock; updateRunBtn(); }
   if (/^Digit[1-8]$/.test(e.code)) selectWorker(Number(e.code.slice(5)) - 1);
   if (e.code.startsWith('Arrow')) e.preventDefault();
@@ -265,7 +349,12 @@ tapBtn('btnJump', jump);
 tapBtn('btnBanzai', () => player.banzai());
 tapBtn('btnAll', allBanzai);
 tapBtn('btnRun', () => { runLock = !runLock; updateRunBtn(); });
-function updateRunBtn() { document.getElementById('btnRun').classList.toggle('on', runLock); }
+function updateRunBtn() {
+  const b = document.getElementById('btnRun');
+  b.classList.toggle('on', runLock);
+  b.textContent = runLock ? '走る' : '歩く';
+}
+updateRunBtn();
 
 // キャラ選択
 const charBar = document.getElementById('chars');
@@ -278,6 +367,8 @@ CHARACTERS.forEach((def, i) => {
 });
 function selectWorker(i) {
   if (!workers[i]) return;
+  if (working && working.quest) { toast('作業中は交代できません'); return; }
+  if (working) stopWork();
   player = workers[i];
   player.ai.target = null;
   [...charBar.children].forEach((b, j) => b.classList.toggle('on', j === i));
@@ -362,10 +453,22 @@ function physics(w, dt, wantDir, wantSpeed) {
   } else if (pos.y - gh > 0.05) {
     w.grounded = false;
   }
-  w.update(dt, { speed: sp, grounded: w.grounded, vy: w.vy });
+  w.update(dt, { speed: sp, grounded: w.grounded, vy: w.vy, work: !!w.working });
 }
 
 function controlPlayer(dt) {
+  if (working) {
+    // 作業中：立ち位置にとどまり、機器のほうを向く
+    const p = player.root.position;
+    p.x += (working.stand.x - p.x) * Math.min(1, dt * 6);
+    p.z += (working.stand.z - p.z) * Math.min(1, dt * 6);
+    const yaw = Math.atan2(working.lookAt.x - p.x, working.lookAt.z - p.z);
+    let d = Math.atan2(Math.sin(yaw - player.root.rotation.y), Math.cos(yaw - player.root.rotation.y));
+    player.root.rotation.y += d * Math.min(1, dt * 8);
+    player.vel.set(0, 0, 0);
+    physics(player, dt, new THREE.Vector3(), 0);
+    return;
+  }
   let ix = 0, iz = 0;
   if (keys.has('KeyW') || keys.has('ArrowUp')) iz += 1;
   if (keys.has('KeyS') || keys.has('ArrowDown')) iz -= 1;
@@ -378,7 +481,8 @@ function controlPlayer(dt) {
   tmpR.crossVectors(tmpF, camera.up).normalize();
   const dir = new THREE.Vector3().addScaledVector(tmpF, iz).addScaledVector(tmpR, ix);
   if (dir.lengthSq() > 1e-6) dir.normalize();
-  const running = runLock || keys.has('ShiftLeft') || keys.has('ShiftRight') || (stick.active && mag > 0.92);
+  const shift = keys.has('ShiftLeft') || keys.has('ShiftRight');
+  const running = (runLock !== shift) || (stick.active && mag > 0.92);
   const speed = mag < 0.05 ? 0 : (running ? RUN : WALK * Math.max(0.5, stick.active ? mag / 0.92 : 1));
   physics(player, dt, dir, speed);
 }
@@ -414,6 +518,102 @@ function controlNpc(w, dt) {
   physics(w, dt, dir, speed);
 }
 
+// ---------- 作業（シミュレータを開く） ----------
+const hintBtn = document.getElementById('workHint');
+const panel = document.getElementById('workPanel');
+const frames = {};       // 場所ごとの iframe（閉じても状態を残す）
+let toastTimer = 0;
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 3500);
+}
+function findNearSpot() {
+  const p = player.root.position;
+  let best = null, bd = 1.6;
+  for (const sp of SPOTS) {
+    const d = Math.hypot(sp.stand.x - p.x, sp.stand.z - p.z);
+    if (d < bd) { bd = d; best = sp; }
+  }
+  return best;
+}
+function toggleWork() { if (working && working.quest) return; if (working) stopWork(); else if (nearSpot) startWork(nearSpot); }
+function startWork(sp) {
+  if (sp.helmet && player.def.hat !== 'helmet') {
+    toast('高圧の機器のそばの作業です。保安帽（ヘルメット）の人に交代してください（1〜4）');
+    return;
+  }
+  working = sp;
+  player.working = true;
+  player.ai.target = null;
+  document.getElementById('workTitle').textContent = `${sp.name}（${sp.sub}）`;
+  document.getElementById('workWho').src = `./faces/${player.def.id}.png`;
+  for (const [id, f] of Object.entries(frames)) f.hidden = id !== sp.id;
+  if (!frames[sp.id]) {
+    const f = document.createElement('iframe');
+    f.src = sp.url;
+    f.title = sp.name;
+    f.allow = 'fullscreen; autoplay';
+    // シミュレータの中で Esc を押しても作業をやめられるようにする（同じサイトなので中に手を入れられる）
+    f.addEventListener('load', () => {
+      try { f.contentWindow.addEventListener('keydown', (e) => { if (e.key === 'Escape') stopWork(); }); } catch { /* 別サイトなら何もしない */ }
+    });
+    document.getElementById('workBody').appendChild(f);
+    frames[sp.id] = f;
+  }
+  // 作業員さんが作業するのを少し見せてから開く
+  setTimeout(() => {
+    if (working !== sp) return;
+    panel.classList.add('show');
+    frames[sp.id].focus();
+  }, 700);
+  keys.clear();
+}
+function stopWork() {
+  if (!working || working.quest) return;
+  working = null;
+  player.working = false;
+  panel.classList.remove('show');
+  canvas.focus();
+}
+hintBtn.addEventListener('click', () => {
+  if (quest.active && !working) quest.press();
+  else if (working && !working.quest) panel.classList.add('show');
+  else toggleWork();
+});
+
+// ---------- かんたん試験 ----------
+// 作業する場所（立つ位置と、向く先）
+const PLACES = {
+  CUB: { stand: new THREE.Vector3(-6, 0, -4.95), lookAt: new THREE.Vector3(-6, 0, -6.3) },          // キュービクルの前
+  POLE: { stand: new THREE.Vector3(POLE.x - 0.75, 0, POLE.z + 0.55), lookAt: new THREE.Vector3(POLE.x, 0, POLE.z) }, // 電柱（PASの操作ひも）
+  CTRL: { stand: new THREE.Vector3(POLE.x, 0, POLE.z + 0.95), lookAt: new THREE.Vector3(POLE.x, 0, POLE.z) },        // 制御装置の前
+  TABLE: SPOTS[0],                                                                                    // 試験器の作業台
+};
+const quest = createQuest({
+  scene, places: PLACES, toast, allBanzai, selectWorker,
+  getPlayer: () => player,
+  hold(place) {
+    if (working && !working.quest) stopWork();
+    working = { stand: place.stand, lookAt: place.lookAt, quest: true };
+    player.working = true;
+    player.ai.target = null;
+    keys.clear();
+  },
+  release() {
+    if (working && working.quest) { working = null; player.working = false; }
+  },
+});
+document.getElementById('questBtn').addEventListener('click', () => {
+  if (quest.active) { quest.stop(); return; }
+  document.getElementById('help').classList.add('hide');
+  quest.start();
+});
+document.getElementById('workClose').addEventListener('click', stopWork);
+document.getElementById('workMin').addEventListener('click', () => panel.classList.toggle('show'));
+
 // ---------- 画面サイズ ----------
 function resize() {
   const w = innerWidth, h = innerHeight;
@@ -447,8 +647,20 @@ function tick() {
   sun.position.set(p.x + 8, 14, p.z + 6);
   sun.target.position.set(p.x, 0, p.z);
 
+  quest.animate(performance.now() / 1000);
+  const qh = quest.active && !working ? quest.hint(p) : null;
+  if (quest.active) {
+    hintBtn.hidden = !qh;
+    if (qh) hintBtn.textContent = qh;
+  } else {
+    nearSpot = working ? working : findNearSpot();
+    hintBtn.hidden = !nearSpot || panel.classList.contains('show');
+    if (nearSpot) hintBtn.textContent = working ? `📋 ${working.name}の画面を開く` : `🔧 ${nearSpot.name}をする（E）`;
+  }
+  for (const s2 of SPOTS) s2.ring.material.opacity = 0.55 + 0.35 * Math.sin(performance.now() / 300);
+
   const sp = Math.hypot(player.vel.x, player.vel.z);
-  speedEl.textContent = `${(sp * 3.6).toFixed(1)} km/h ${sp > 2.2 ? '🏃 走る' : sp > 0.1 ? '🚶 歩く' : '🧍 止まる'}`;
+  speedEl.textContent = working ? '🔧 作業中' : `${(sp * 3.6).toFixed(1)} km/h ${sp > 2.2 ? '🏃 走る' : sp > 0.1 ? '🚶 歩く' : '🧍 止まる'}`;
 
   renderer.render(scene, camera);
   requestAnimationFrame(tick);
@@ -456,4 +668,4 @@ function tick() {
 tick();
 
 // デバッグ・テスト用
-window.GAME = { workers, get player() { return player; }, selectWorker, keys, stick, scene, camera };
+window.GAME = { quest, PLACES, SPOTS, startWork, stopWork, get working() { return working; }, workers, get player() { return player; }, selectWorker, keys, stick, scene, camera };

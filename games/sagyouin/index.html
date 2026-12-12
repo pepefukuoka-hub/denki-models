@@ -26,6 +26,51 @@
   #status { left: 8px; bottom: 8px; font-size: 13px; }
   #credit { right: 8px; bottom: 8px; font-size: 11px; color: #345; background: rgba(255,255,255,.7); padding: 2px 6px; border-radius: 6px; }
   #credit a { color: inherit; }
+  /* かんたん試験 */
+  #questBtn { border: 0; background: #ff8a00; color: #fff; border-radius: 10px; padding: 8px 12px; font-size: 14px; font-weight: 700; cursor: pointer; }
+  #quest { position: fixed; z-index: 4; top: 72px; right: 10px; width: min(440px, 94vw); max-height: 60vh; overflow: auto; background: rgba(255,255,255,.96); border-radius: 14px; box-shadow: 0 4px 20px rgba(0,0,0,.25); font-size: 14px; line-height: 1.6; }
+  #quest[hidden] { display: none; }
+  #quest .qh { position: sticky; top: 0; display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: #ff8a00; color: #fff; }
+  #quest .qh span { font-size: 12px; opacity: .9; }
+  #quest .qh b { flex: 1; }
+  #quest .qh button { border: 0; background: rgba(255,255,255,.3); color: #fff; border-radius: 6px; padding: 2px 8px; cursor: pointer; }
+  #quest p { margin: 8px 12px; }
+  #quest .qgo { color: #b35c00; font-weight: 700; }
+  #quest .qok { color: #1b7a3a; font-weight: 700; }
+  #quest .qlaw { font-size: 12px; color: #567; }
+  #quest .qa, #quest .qt { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 12px 12px; }
+  #quest .qt { flex-direction: column; }
+  #quest .qa button, #quest .qt button { border: 0; border-radius: 10px; padding: 10px 14px; font-size: 14px; font-weight: 700; background: #5e96d1; color: #fff; cursor: pointer; touch-action: manipulation; }
+  #quest .qt button { text-align: left; }
+  #quest button:disabled { background: #c9d3dd; color: #fff; cursor: default; }
+  #quest .qt button.ok { background: #7cc293; }
+  #quest [data-act="next"], #quest [data-act="start"] { background: #ff8a00 !important; }
+  #quest .hold { user-select: none; -webkit-user-select: none; }
+  #quest .qmeter { display: flex; gap: 10px; align-items: center; margin: 8px 12px; padding: 8px 12px; background: #1f2a33; color: #9ef0b0; border-radius: 10px; font-family: ui-monospace, monospace; }
+  #quest .qmeter b { font-size: 22px; }
+  #quest .lamp { margin-left: auto; padding: 4px 10px; border-radius: 8px; background: #3a3a3a; color: #888; font-family: system-ui, sans-serif; font-weight: 700; }
+  #quest .lamp.on { background: #ff3b30; color: #fff; box-shadow: 0 0 12px #ff3b30; }
+  #quest .qtab { margin: 8px 12px; border-collapse: collapse; font-size: 13px; }
+  #quest .qtab th, #quest .qtab td { border: 1px solid #ccd; padding: 4px 8px; }
+  #quest .qtab th { background: #eef3f8; }
+  #quest .ng { color: #d0021b; }
+  @media (max-width: 640px) { #quest { top: 142px; left: 3vw; right: 3vw; width: auto; font-size: 13px; max-height: 38vh; } #questBtn { padding: 6px 10px; font-size: 12px; } }
+  /* 作業 */
+  #workHint { left: 50%; bottom: 56px; transform: translateX(-50%); border: 0; border-radius: 999px; padding: 12px 22px; font-size: 16px; font-weight: 700; color: #fff; background: #ff8a00; box-shadow: 0 3px 10px rgba(0,0,0,.25); cursor: pointer; animation: pop 1.2s ease-in-out infinite; }
+  @keyframes pop { 50% { transform: translateX(-50%) scale(1.06); } }
+  #workPanel { position: fixed; z-index: 5; inset: 3vh 2vw; display: none; flex-direction: column; background: #fff; border-radius: 14px; box-shadow: 0 8px 40px rgba(0,0,0,.4); overflow: hidden; }
+  #workPanel.show { display: flex; }
+  #workHead { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: #5e96d1; color: #fff; font-weight: 700; font-size: 14px; }
+  #workHead img { width: 30px; height: 30px; border-radius: 50%; background: #fcc89c; }
+  #workHead span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #workHead button { border: 0; border-radius: 8px; padding: 6px 10px; font-size: 13px; font-weight: 700; cursor: pointer; }
+  #workClose { background: #fff; color: #c0392b; }
+  #workMin { background: rgba(255,255,255,.25); color: #fff; }
+  #workBody { flex: 1; position: relative; }
+  #workBody iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  #toast { left: 50%; top: 40%; transform: translate(-50%, -50%); max-width: 90vw; padding: 14px 18px; border-radius: 12px; background: rgba(40,40,40,.9); color: #fff; font-size: 15px; text-align: center; opacity: 0; pointer-events: none; transition: opacity .3s; }
+  #toast.show { opacity: 1; }
+  @media (max-width: 640px) { #workPanel { inset: 0; border-radius: 0; } }
   /* スマホ操作 */
   #touch { display: none; }
   #stick { left: 24px; bottom: 44px; width: 130px; height: 130px; border-radius: 50%; background: rgba(255,255,255,.35); border: 2px solid rgba(255,255,255,.8); touch-action: none; }
@@ -44,6 +89,7 @@
   }
   @media (pointer: coarse) {
     #touch { display: block; }
+    #workHint { bottom: 196px; font-size: 15px; max-width: 90vw; }
     #status { bottom: auto; top: auto; left: 50%; transform: translateX(-50%); bottom: 8px; }
   }
 </style>
@@ -60,23 +106,38 @@
 <div id="top" class="hud">
   <div id="title" class="card">作業員さん 3Dおさんぽ<small>操作中：<b id="who"></b></small></div>
   <div id="chars" class="card"></div>
+  <button id="questBtn">📋 かんたん試験</button>
   <button id="helpBtn">操作方法</button>
 </div>
 
 <div id="help" class="hud card">
   <b>パソコン</b><br>
   <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> か 矢印キー：移動<br>
-  <kbd>Shift</kbd> を押しながら：走る（<kbd>R</kbd> で走りっぱなし）<br>
+  はじめから走ります。<kbd>Shift</kbd> を押している間は歩く（<kbd>R</kbd> で切り替え）<br>
   <kbd>Space</kbd>：ジャンプ（木の台に乗れます）<br>
   <kbd>B</kbd>：バンザイ　<kbd>M</kbd>：みんなでバンザイ<br>
   <kbd>1</kbd>〜<kbd>8</kbd>：操作するキャラを切り替え<br>
+  <kbd>E</kbd>：黄色い丸の上で作業する（<kbd>Esc</kbd> でやめる）<br>
   マウスでドラッグ：カメラを回す／ホイール：寄る・引く<br>
   <b>スマホ</b><br>
-  左下のスティックで移動、大きく倒すと走ります。画面をドラッグでカメラ、ピンチで拡大。
+  左下のスティックで移動。「走る／歩く」ボタンで切り替え。黄色い丸に立つと「作業する」ボタンが出ます。画面をドラッグでカメラ、ピンチで拡大。
 </div>
 
 <div id="status" class="hud card"><span id="speed"></span></div>
 <div id="credit" class="hud">イラスト：<a href="https://www.irasutoya.com/" target="_blank" rel="noopener">いらすとや</a></div>
+
+<button id="workHint" class="hud" hidden></button>
+<div id="quest" hidden></div>
+<div id="toast" class="hud"></div>
+<div id="workPanel">
+  <div id="workHead">
+    <img id="workWho" alt="">
+    <span>🔧 作業中：<b id="workTitle"></b></span>
+    <button id="workMin" title="画面を閉じて、作業員さんを見る">外を見る</button>
+    <button id="workClose" title="作業をやめて歩けるようにする">作業をやめる</button>
+  </div>
+  <div id="workBody"></div>
+</div>
 
 <div id="touch">
   <div id="stick" class="hud"><div id="knob"></div></div>

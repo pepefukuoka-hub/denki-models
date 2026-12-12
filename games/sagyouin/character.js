@@ -325,13 +325,14 @@ export function createWorker(def) {
     banzaiT: -1,      // バンザイ中の経過秒（-1 は停止）
     idleT: Math.random() * 10,
     lookYaw: 0,
+    work: 0,         // 作業ポーズの重み 0〜1
   };
 
   const lerp = (a, b, t) => a + (b - a) * t;
   const clamp01 = (v) => Math.min(1, Math.max(0, v));
 
   /**
-   * st = { speed: 水平速度[m/s], grounded: bool, vy: 縦速度 }
+   * st = { speed: 水平速度[m/s], grounded: bool, vy: 縦速度, work: 作業中なら true }
    */
   function update(dt, st) {
     const speed = st.speed;
@@ -354,6 +355,8 @@ export function createWorker(def) {
     const pump = banzaiOn ? (0.5 - 0.5 * Math.cos((anim.banzaiT / 0.8) * Math.PI * 2)) : 1;
 
     const air = st.grounded ? 0 : 1;
+    anim.work = lerp(anim.work, st.work ? 1 : 0, 1 - Math.exp(-dt * 6));
+    const wk = anim.work;
 
     // 腰の上下と前傾
     const bob = walk * lerp(0.025, 0.07, run) * Math.abs(Math.sin(ph));
@@ -367,6 +370,12 @@ export function createWorker(def) {
     anim.lookYaw = lerp(anim.lookYaw, lookTarget, 1 - Math.exp(-dt * 3));
     neck.rotation.y = anim.lookYaw - torso.rotation.y * 0.7;
     neck.rotation.x = -torso.rotation.x * 0.6 + (banzaiOn ? -0.15 : 0);
+    if (wk > 0.001) {
+      // 作業中：少し前かがみで、手元をのぞきこむ
+      torso.rotation.x = lerp(torso.rotation.x, 0.18, wk);
+      neck.rotation.x = lerp(neck.rotation.x, 0.32, wk);
+      neck.rotation.y = lerp(neck.rotation.y, Math.sin(anim.idleT * 0.7) * 0.25, wk);
+    }
 
     // 脚
     for (const L of legs) {
@@ -399,6 +408,14 @@ export function createWorker(def) {
       A.shoulder.rotation.x = lerp(sx, upX, w);
       A.shoulder.rotation.z = lerp(sz, upZ, w);
       A.elbow.rotation.x = lerp(el, upE, w);
+      if (wk > 0.001) {
+        // 作業中：両手を前に出して、つまみやスイッチをいじる
+        const t = anim.idleT * (A.sx < 0 ? 5.3 : 4.1);
+        const jig = Math.sin(t) * 0.12 + Math.sin(t * 2.7) * 0.05;
+        A.shoulder.rotation.x = lerp(A.shoulder.rotation.x, -1.05 + jig, wk);
+        A.shoulder.rotation.z = lerp(A.shoulder.rotation.z, -A.sx * 0.28, wk);
+        A.elbow.rotation.x = lerp(A.elbow.rotation.x, -0.55 - jig * 0.8, wk);
+      }
     }
   }
 
