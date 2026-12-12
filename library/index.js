@@ -7,11 +7,12 @@ let group = new URLSearchParams(location.search).get('g') || 'all';
 
 function link(it) {
   if (it.model) return `./view.html?model=${encodeURIComponent(it.id)}`;
+  if (it.device) return `./device/device.html?d=${encodeURIComponent(it.device)}`;
   return it.href || '';
 }
 function card(it) {
   const test = it.group === 'test' ? ' test' : '';
-  const go = it.model ? '3D で見る' : it.group === 'meter' ? '学習ラボで見る' : '開く';
+  const go = it.model ? '3D で見る' : it.device ? '各部の名前を見る' : it.group === 'meter' ? '学習ラボで見る' : it.group === 'test' ? '練習する' : '開く';
   const inner = `<span class="cat-k">${esc(it.tag)}</span><b>${esc(it.name)}${it.new ? '<i class="new">NEW</i>' : ''}</b>`
     + `<span>${esc(it.desc)}</span><small>使う場面：${esc(it.scene)}</small>`;
   if (it.soon) return `<div class="cat soon${test}" aria-disabled="true">${inner}<span class="cat-go">準備中</span></div>`;

@@ -155,20 +155,20 @@
     {
       "id": "ir",
       "group": "meter",
-      "href": "https://pepefukuoka-hub.github.io/work/power-quality-lab/#ir",
-      "tag": "メガー",
+      "tag": "メガー · 各部の名前",
       "name": "絶縁抵抗計",
-      "desc": "電線と大地の間の絶縁抵抗を測る。",
-      "scene": "停電作業のときに低圧回路やケーブルの絶縁を確かめる。"
+      "desc": "ロータリースイッチ・MEASURE キー・表示・端子など、どのボタンが何をするかを番号で見る。",
+      "scene": "使う前に、ボタンと表示の意味を覚える。",
+      "device": "ir"
     },
     {
       "id": "er",
       "group": "meter",
-      "href": "https://pepefukuoka-hub.github.io/work/power-quality-lab/#er",
-      "tag": "アーステスタ",
+      "tag": "アーステスタ · 各部の名前",
       "name": "接地抵抗計",
-      "desc": "接地極と大地の間の抵抗を測る。",
-      "scene": "年次点検で A種・B種・D種の接地を確かめるとき。"
+      "desc": "端子 E・P・C、切換スイッチ、押しボタン、目盛ダイヤルが何をするかを番号で見る。",
+      "scene": "使う前に、ボタンと目盛の読み方を覚える。",
+      "device": "er"
     },
     {
       "id": "pa",
@@ -232,6 +232,24 @@
       "name": "計器の誤差試験",
       "desc": "標準の電圧・電流を出して、計器の誤差を確かめる操作を練習する。",
       "scene": "計器の確認・校正の練習。"
+    },
+    {
+      "id": "ir-test",
+      "group": "test",
+      "href": "https://pepefukuoka-hub.github.io/work/power-quality-lab/#ir",
+      "tag": "測定 · 約5分",
+      "name": "絶縁抵抗の測定",
+      "desc": "分電盤の回路を、ブレーカーを切る→負荷を外す→EARTH→LINE→無電圧の確認→測定→記録→放電→復旧の順に測る。",
+      "scene": "停電作業のときの低圧回路の絶縁の確認。"
+    },
+    {
+      "id": "er-test",
+      "group": "test",
+      "href": "https://pepefukuoka-hub.github.io/work/power-quality-lab/#er",
+      "tag": "測定 · 約8分",
+      "name": "接地抵抗の測定",
+      "desc": "キュービクルの A種・B種・D種の接地を切り離し、補助の接地棒を打って 3 極法で測る。",
+      "scene": "年次点検の接地抵抗の測定。"
     },
     {
       "id": "murray",
