@@ -29,6 +29,24 @@
       "name": "2558A型 交流標準電圧電流発生器（練習用）",
       "json": "../models/2558a/2558a.json",
       "glb": "../models/2558a/2558a.glb"
+    },
+    {
+      "id": "cubicle",
+      "name": "屋外キュービクル（受電盤・変圧器盤、練習用）",
+      "json": "../models/cubicle/cubicle.json",
+      "glb": "../models/cubicle/cubicle.glb"
+    },
+    {
+      "id": "vcb",
+      "name": "高圧真空遮断器 VCB（固定形、練習用）",
+      "json": "../models/vcb/vcb.json",
+      "glb": "../models/vcb/vcb.glb"
+    },
+    {
+      "id": "earth-tool",
+      "name": "短絡接地器具・絶縁操作棒・検電器（練習用）",
+      "json": "../models/earth-tool/earth-tool.json",
+      "glb": "../models/earth-tool/earth-tool.glb"
     }
   ]
 }

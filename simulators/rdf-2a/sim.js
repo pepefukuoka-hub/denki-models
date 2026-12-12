@@ -67,6 +67,9 @@ const S = {
 let NOW = 0;                 // シミュレーション時刻（秒）
 // 2台で使うとき：?role=relay の端末（スマホ）は継電器の表示と操作だけ。計算は試験器側（iPad）でする
 const ROLE = new URLSearchParams(location.search).get('role') === 'relay' ? 'relay' : 'main';
+// ゲーム（games/sagyouin）の中で開くとき：?embed=game。試験器だけを画面いっぱいに、上から見る
+const EMBED = new URLSearchParams(location.search).get('embed') === 'game' && ROLE !== 'relay';
+if (EMBED) document.body.classList.add('embed-game');
 let REMOTE = null;           // 継電器側：試験器から届いた最新の状態
 let SEND = null;             // 継電器側：操作を試験器へ送る関数（link.js が入れる）
 /** 継電器側なら、操作を試験器へ送って true を返す（自分では実行しない） */
@@ -1779,6 +1782,6 @@ function setWiring(patch) { Object.assign(S.wiring, patch); onWiringChange(); }
 // 3D 表示・テスト用
 window.SIM = { terminalView, testTargets, setWiring, vRange, iRange, phaseText, setV, setI, setP, S, press, toggle, presetWiring, unitValues, operateTime, step, def, taps, render, renderSog, say,
   meterValues, setKnob, nudge, sogTest, sogCycle, sogResetFlags, sogSetTap, pasOp, pasRope, sfx, sogLamps, sogPowered, testerOn, KNOB_ANGLE,
-  ROLE, sogSnapshot, applyRemote, applySnapshot, setSend: (f) => { SEND = f; } };
+  ROLE, EMBED, sogSnapshot, applyRemote, applySnapshot, setSend: (f) => { SEND = f; } };
 
 init();

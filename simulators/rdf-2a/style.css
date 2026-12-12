@@ -396,3 +396,14 @@ body.sog-full .stage-full-btn { bottom: auto; top: 8px; left: 8px; }
 .pc-in-lesson > summary { cursor: pointer; font-weight: 700; font-size: 14px; }
 .pc-small .pc-svg { width: 100%; }
 .pc-small .pc-info { font-size: 13px; }
+
+/* ================= ゲーム（games/sagyouin）の中で開いたとき：?embed=game ================= */
+body.embed-game { overflow: hidden; background: #3a4048; }
+body.embed-game .top, body.embed-game .disclaimer, body.embed-game .side, body.embed-game .foot,
+body.embed-game .view-note, body.embed-game .lesson-open, body.embed-game .stage-help { display: none !important; }
+body.embed-game .layout { display: block; padding: 0; margin: 0; }
+body.embed-game .tester { position: fixed; inset: 0; margin: 0; padding: 0; border-radius: 0; background: #3a4048; }
+body.embed-game #t3d { border-radius: 0; box-shadow: none; }
+body.embed-game #message { position: fixed; left: 8px; right: 8px; top: 8px; z-index: 5; margin: 0; padding: 6px 10px; border-radius: 8px; background: rgba(0,0,0,.72); font-size: 14px; pointer-events: none; }
+body.embed-game #message:empty { display: none; }
+body.embed-game .link-status { position: fixed; left: 8px; bottom: 8px; z-index: 6; border-radius: 6px; }

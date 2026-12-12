@@ -54,6 +54,25 @@
   #quest .qtab th, #quest .qtab td { border: 1px solid #ccd; padding: 4px 8px; }
   #quest .qtab th { background: #eef3f8; }
   #quest .ng { color: #d0021b; }
+  #quest .qt button.doing { background: #ff8a00; color: #fff; }
+  #quest .qa button.sub { background: #37474f; }
+  #quest .qcheck { margin: 6px 12px; padding-left: 0; list-style: none; font-size: 13px; }
+  #quest .qcheck li { padding: 3px 6px; border-radius: 6px; color: #667; }
+  #quest .qcheck li.ok { color: #1b7a3a; }
+  #quest .qcheck li.now { background: #fff3d6; color: #6b3d00; font-weight: 700; }
+  /* スマホ：作業中はカードを下に寄せ、操作ボタンを隠す。3D の動きの間はカードを小さくする */
+  @media (max-width: 640px) {
+    body.qwork #quest { top: auto; bottom: 6px; max-height: 36vh; }
+    body.qwork #stick, body.qwork #btns, body.qwork #workHint { display: none !important; }
+    body.qbusy #quest > p, body.qbusy #quest .qt button:not(.doing) { display: none; }
+  }
+  /* 試験の手順：左に試験器の画面、右（スマホは下）にかんたん試験のカード */
+  body.qsim #workPanel { inset: 0 380px 0 0; border-radius: 0; }
+  body.qsim #quest { top: 0; right: 0; bottom: 0; width: 380px; max-height: none; border-radius: 0; z-index: 6; }
+  @media (max-width: 640px) {
+    body.qsim #workPanel { inset: 0 0 42vh 0; }
+    body.qsim #quest { top: auto; left: 0; right: 0; bottom: 0; width: auto; height: 42vh; max-height: 42vh; }
+  }
   @media (max-width: 640px) { #quest { top: 142px; left: 3vw; right: 3vw; width: auto; font-size: 13px; max-height: 38vh; } #questBtn { padding: 6px 10px; font-size: 12px; } }
   /* 作業 */
   #workHint { left: 50%; bottom: 56px; transform: translateX(-50%); border: 0; border-radius: 999px; padding: 12px 22px; font-size: 16px; font-weight: 700; color: #fff; background: #ff8a00; box-shadow: 0 3px 10px rgba(0,0,0,.25); cursor: pointer; animation: pop 1.2s ease-in-out infinite; }

@@ -105,6 +105,7 @@
   function showQr(code) {
     const url = new URL(location.href);
     url.search = '?role=relay&room=' + code;
+    if (SIM.EMBED) url.search += '&full';   // ゲームから開いたとき：スマホは継電器（端子台の配線つき）を大きく出す
     url.hash = '';
     const qr = window.qrcode(0, 'M');
     qr.addData(url.toString());

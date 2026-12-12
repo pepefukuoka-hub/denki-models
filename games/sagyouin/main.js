@@ -7,6 +7,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createWorker, CHARACTERS } from './character.js';
 import { createQuest } from './quest.js';
+import { createRig } from './rig.js';
 
 const WALK = 1.6;    // 歩く速さ [m/s]
 const RUN = 4.8;     // 走る速さ [m/s]
@@ -82,27 +83,8 @@ function addBox(w, h, d, x, z, color, { y = 0, solid = true, ry = 0 } = {}) {
 addBox(7, 0.05, 5, -6, -6, 0xcfcfc8, { solid: false });
 addBox(2.2, 0.03, 18, 0, 3, 0xd9d6cc, { solid: false });
 
-// キュービクル（高圧受電設備）
-{
-  const cub = addBox(3.2, 2.2, 1.4, -6, -6.3, 0xe7e2d3, { y: 0.05 });
-  // 扉の線
-  for (const dx of [-0.8, 0.8]) {
-    const line = new THREE.Mesh(new THREE.BoxGeometry(0.02, 1.9, 0.01), new THREE.MeshBasicMaterial({ color: 0x9b968a }));
-    line.position.set(dx, 0, 0.705);
-    cub.add(line);
-  }
-  // 「高圧危険」の黄色い表示
-  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128;
-  const g = cv.getContext('2d');
-  g.fillStyle = '#ffd200'; g.fillRect(0, 0, 256, 128);
-  g.fillStyle = '#111'; g.font = 'bold 54px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText('高圧危険', 128, 66);
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.3), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv) }));
-  sign.position.set(0, 0.5, 0.71);
-  cub.add(sign);
-  // 屋根
-  addBox(3.4, 0.08, 1.6, -6, -6.3, 0xbdb8aa, { y: 2.25, solid: false });
-}
+// キュービクル（高圧受電設備）は rig.js で models/cubicle と models/vcb を置く
+const CUB_AT = { x: -6, y: 0.05, z: -6.3 };
 // フェンス
 {
   const mat = new THREE.MeshLambertMaterial({ color: 0x7a8a7a });
@@ -123,7 +105,7 @@ addBox(2.2, 0.03, 18, 0, 3, 0xd9d6cc, { solid: false });
 // models/ の .glb は実寸（1単位＝1m、正面が +Z）。底面を台の上に、正面を作業員側に向けて置く。
 const gltfLoader = new GLTFLoader();
 function placeModel(url, { x, y, z, ry = 0, fallback }) {
-  gltfLoader.load(url, (gltf) => {
+  return new Promise((resolve) => gltfLoader.load(url, (gltf) => {
     const m = gltf.scene;
     m.rotation.y = ry;
     m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
@@ -132,7 +114,8 @@ function placeModel(url, { x, y, z, ry = 0, fallback }) {
     const c = box.getCenter(new THREE.Vector3());
     m.position.set(x - c.x, y - box.min.y, z - c.z);
     scene.add(m);
-  }, undefined, () => { if (fallback) scene.add(fallback()); });
+    resolve(m);
+  }, undefined, () => { if (fallback) scene.add(fallback()); resolve(null); }));
 }
 const fallbackBox = (w, h, d, x, y, z, color) => () => {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color }));
@@ -168,13 +151,17 @@ const POLE = { x: 4, z: -7 };
   arm.position.set(POLE.x, 10.3, POLE.z);
   scene.add(arm);
   placeModel('../../models/pas-cld/pas-cld.glb', { x: POLE.x, y: 7.4, z: POLE.z + 0.45,
-    fallback: fallbackBox(0.56, 0.36, 0.34, POLE.x, 7.4, POLE.z + 0.45, 0x8d9499) });
+    fallback: fallbackBox(0.56, 0.36, 0.34, POLE.x, 7.4, POLE.z + 0.45, 0x8d9499) }).then((m) => m && rig.attachPas(m));
   // 制御装置の取付板と本体（胸の高さ）
   const plate = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.6, 0.03), new THREE.MeshLambertMaterial({ color: 0x9aa0a6 }));
   plate.position.set(POLE.x, 1.45, POLE.z + 0.22);
   scene.add(plate);
   placeModel('../../models/dgcl-r3-j/dgcl-r3-j.glb', { x: POLE.x, y: 1.15, z: POLE.z + 0.36,
-    fallback: fallbackBox(0.3, 0.4, 0.2, POLE.x, 1.15, POLE.z + 0.36, 0xd8d8d0) });
+    fallback: fallbackBox(0.3, 0.4, 0.2, POLE.x, 1.15, POLE.z + 0.36, 0xd8d8d0) }).then((m) => {
+    if (!m) return;
+    rig.attachDgcl(m);
+    rig.setTerminal(DEFAULT_TERMINAL);   // ふだん（受電中）の端子台：既設の線がつながっている
+  });
   // 制御線（電柱に沿って下りてくる）
   const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 5.6, 6), new THREE.MeshLambertMaterial({ color: 0x222222 }));
   cable.position.set(POLE.x + 0.12, 4.4, POLE.z + 0.2);
@@ -182,8 +169,17 @@ const POLE = { x: 4, z: -7 };
   // 作業台とRDF-2A
   const h = table(POLE.x + 1.1, POLE.z + 0.9, 1.0, 0.6);
   placeModel('../../models/rdf-2a/rdf-2a.glb', { x: POLE.x + 1.1, y: h, z: POLE.z + 0.9,
-    fallback: fallbackBox(0.45, 0.2, 0.32, POLE.x + 1.1, h, POLE.z + 0.9, 0x6a737d) });
+    fallback: fallbackBox(0.45, 0.2, 0.32, POLE.x + 1.1, h, POLE.z + 0.9, 0x6a737d) }).then((m) => m && rig.attachTester(m));
 }
+const TABLE = { x: POLE.x + 1.1, z: POLE.z + 0.9 };
+// 既設の線の色（simulators/rdf-2a/sim.js の TERM_WIRE と同じ）
+const DEFAULT_TERMINAL = {
+  wires: { Z1: '#d32f2f', Z2: '#222222', Y1: '#ef7d1a', T: '#9a9a9a', P1: '#222222', P2: '#f4f4f4', Va: '#f2d000', Vb: '#2b63d0', Vc: '#2e9e44', Kt: '#8a4b20', Lt: '#f4f4f4' },
+  off: [], tape: [], clips: [],
+};
+// 機器の3Dと作業の動き（キュービクル・VCB・短絡接地器具・PASのひも・試験コード）
+const rig = createRig({ scene, loader: gltfLoader, obstacles, getPlayer: () => player, CUB_AT, POLE, TABLE });
+rig.buildTableProps();
 // 事務所の前の机：2558A
 const DESK = { x: 11.5, z: -8.4 };
 {
@@ -551,6 +547,8 @@ function startWork(sp) {
   document.getElementById('workTitle').textContent = `${sp.name}（${sp.sub}）`;
   document.getElementById('workWho').src = `./faces/${player.def.id}.png`;
   for (const [id, f] of Object.entries(frames)) f.hidden = id !== sp.id;
+  if (qsim.frame) qsim.frame.hidden = true;
+  document.body.classList.remove('qsim');
   if (!frames[sp.id]) {
     const f = document.createElement('iframe');
     f.src = sp.url;
@@ -587,13 +585,58 @@ hintBtn.addEventListener('click', () => {
 // ---------- かんたん試験 ----------
 // 作業する場所（立つ位置と、向く先）
 const PLACES = {
-  CUB: { stand: new THREE.Vector3(-6, 0, -4.95), lookAt: new THREE.Vector3(-6, 0, -6.3) },          // キュービクルの前
+  CUB: { stand: new THREE.Vector3(CUB_AT.x - 0.2, 0, CUB_AT.z + 1.2), lookAt: new THREE.Vector3(CUB_AT.x - 0.7, 0, CUB_AT.z) }, // キュービクル（VCBの区画）の前
   POLE: { stand: new THREE.Vector3(POLE.x - 0.75, 0, POLE.z + 0.55), lookAt: new THREE.Vector3(POLE.x, 0, POLE.z) }, // 電柱（PASの操作ひも）
-  CTRL: { stand: new THREE.Vector3(POLE.x, 0, POLE.z + 0.95), lookAt: new THREE.Vector3(POLE.x, 0, POLE.z) },        // 制御装置の前
+  CTRL: { stand: new THREE.Vector3(POLE.x - 0.4, 0, POLE.z + 0.9), lookAt: new THREE.Vector3(POLE.x, 0, POLE.z + 0.3) },        // 制御装置の前
   TABLE: SPOTS[0],                                                                                    // 試験器の作業台
 };
+// 試験器シミュレータ（かんたん試験の試験の手順で、試験器だけを上から見る画面にして開く）
+const SIM_URL = '../../simulators/rdf-2a/index.html?embed=game&nolesson';
+const qsim = {
+  frame: null,
+  get SIM() { try { return this.frame?.contentWindow?.SIM ?? null; } catch { return null; } },
+  get isOpen() { return panel.classList.contains('show') && !!this.frame && !this.frame.hidden; },
+  reload() {
+    if (!this.frame) {
+      const f = document.createElement('iframe');
+      f.title = '試験器 RDF-2A';
+      f.allow = 'fullscreen; autoplay';
+      f.hidden = true;
+      document.getElementById('workBody').appendChild(f);
+      this.frame = f;
+    }
+    const f = this.frame;
+    return new Promise((resolve) => {
+      f.addEventListener('load', () => {
+        try { f.contentWindow.addEventListener('keydown', (e) => { if (e.key === 'Escape') panel.classList.remove('show'); }); } catch { /* 何もしない */ }
+        resolve();
+      }, { once: true });
+      f.src = SIM_URL + '&t=' + Date.now();
+    });
+  },
+  open(title) {
+    if (!this.frame) return;
+    for (const f of Object.values(frames)) f.hidden = true;
+    this.frame.hidden = false;
+    if (title) document.getElementById('workTitle').textContent = title;
+    document.getElementById('workWho').src = `./faces/${player.def.id}.png`;
+    document.body.classList.add('qsim');
+    panel.classList.add('show');
+    this.frame.focus();
+  },
+  close() {
+    document.body.classList.remove('qsim');
+    if (this.frame) this.frame.hidden = true;
+    if (!working || working.quest) panel.classList.remove('show');
+  },
+  /** スマホで継電器側を開く QR（シミュレータの「2台以上で使う」） */
+  phone() {
+    this.open();
+    try { this.frame.contentWindow.document.getElementById('link-open').click(); } catch { toast('試験器の画面が開けません'); }
+  },
+};
 const quest = createQuest({
-  scene, places: PLACES, toast, allBanzai, selectWorker,
+  scene, rig, sim: qsim, places: PLACES, toast, allBanzai, selectWorker,
   getPlayer: () => player,
   hold(place) {
     if (working && !working.quest) stopWork();
@@ -611,7 +654,7 @@ document.getElementById('questBtn').addEventListener('click', () => {
   document.getElementById('help').classList.add('hide');
   quest.start();
 });
-document.getElementById('workClose').addEventListener('click', stopWork);
+document.getElementById('workClose').addEventListener('click', () => { if (document.body.classList.contains('qsim')) panel.classList.remove('show'); else stopWork(); });
 document.getElementById('workMin').addEventListener('click', () => panel.classList.toggle('show'));
 
 // ---------- 画面サイズ ----------
@@ -628,19 +671,41 @@ resize();
 const clock = new THREE.Clock();
 const lastTarget = new THREE.Vector3().copy(controls.target);
 const speedEl = document.getElementById('speed');
+let camSaved = null, camBack = 0;
 function tick() {
   const dt = Math.min(clock.getDelta(), 1 / 20);
   controlPlayer(dt);
   for (const w of workers) if (w !== player) controlNpc(w, dt);
   separateWorkers();
 
+  rig.update(dt);
+  if (quest.active) quest.syncTerm();
+
   // カメラは操作キャラを追いかける（ドラッグで回転、ホイール・ピンチで拡大）
+  // 作業の動きの間は、手元に寄る（rig.cam）。終わったら元の距離に戻る
   const p = player.root.position;
   const goal = new THREE.Vector3(p.x, p.y + 1.0, p.z);
-  const next = lastTarget.clone().lerp(goal, 1 - Math.exp(-dt * 8));
-  camera.position.add(next.clone().sub(lastTarget));
-  controls.target.copy(next);
-  lastTarget.copy(next);
+  const k = 1 - Math.exp(-dt * 3.5);
+  if (rig.cam) {
+    if (!camSaved) camSaved = camera.position.clone().sub(controls.target);
+    camera.position.lerp(rig.cam.pos, k);
+    controls.target.lerp(rig.cam.target, k);
+    camBack = 0;
+    controls.enabled = false;
+  } else if (camSaved) {
+    // 元の位置へ戻る
+    controls.target.lerp(goal, k);
+    camera.position.lerp(goal.clone().add(camSaved), k);
+    camBack += dt;
+    if (camBack > 1.2) { camSaved = null; lastTarget.copy(controls.target); }
+    controls.enabled = true;
+  } else {
+    const next = lastTarget.clone().lerp(goal, 1 - Math.exp(-dt * 8));
+    camera.position.add(next.clone().sub(lastTarget));
+    controls.target.copy(next);
+    lastTarget.copy(next);
+    controls.enabled = true;
+  }
   controls.update();
 
   // 影の範囲も追いかける
@@ -668,4 +733,4 @@ function tick() {
 tick();
 
 // デバッグ・テスト用
-window.GAME = { quest, PLACES, SPOTS, startWork, stopWork, get working() { return working; }, workers, get player() { return player; }, selectWorker, keys, stick, scene, camera };
+window.GAME = { quest, rig, qsim, PLACES, SPOTS, startWork, stopWork, get working() { return working; }, workers, get player() { return player; }, selectWorker, keys, stick, scene, camera };

@@ -1,0 +1,169 @@
+{
+  "id": "vcb",
+  "name": "高圧真空遮断器 VCB（固定形・練習用モデル）",
+  "category": "遮断器",
+  "summary": "受電設備の主遮断装置として使う、固定形の真空遮断器（ばね操作）。前面の操作機構に入・切の押しボタン、開閉表示、ばねの蓄勢表示、動作回数計。上に3相の真空バルブ（エポキシの絶縁筒）、背面に一次（電源側）・二次（負荷側）の端子。外形は一般的な 7.2kV 600A 12.5kA クラスの例（幅440×奥行420×高さ540mm）で、特定の製品の外形図ではない。",
+  "standards": [
+    "【要確認】JIS C 4603（高圧交流遮断器）",
+    "JIS C 4620（キュービクル式高圧受電設備）"
+  ],
+  "parts": [
+    {
+      "id": "part_base",
+      "name": "取付ベース",
+      "description": "台に固定するチャンネル。",
+      "inspection": "取付ボルトのゆるみ。"
+    },
+    {
+      "id": "part_mechanism",
+      "name": "操作機構の箱",
+      "description": "投入ばね・引外し機構が入っている。",
+      "inspection": "異音、注油の状態（年次点検は取扱説明書の周期で）。"
+    },
+    {
+      "id": "part_panel",
+      "name": "前面の操作板",
+      "description": "押しボタン・表示窓が並ぶ板。",
+      "inspection": ""
+    },
+    {
+      "id": "part_button_close",
+      "name": "入（投入）ボタン",
+      "description": "押すと蓄勢したばねの力で投入する。ばねが放勢のときは入らない。",
+      "inspection": "押したときの動き、カバーの破損。"
+    },
+    {
+      "id": "part_button_open",
+      "name": "切（引外し）ボタン",
+      "description": "押すと機械的に引き外す。",
+      "inspection": "押したときの動き。"
+    },
+    {
+      "id": "part_indicator_frame",
+      "name": "開閉表示の窓",
+      "description": "",
+      "inspection": ""
+    },
+    {
+      "id": "part_indicator_on",
+      "name": "開閉表示「入」（赤）",
+      "description": "遮断器が入っているときに見える。",
+      "inspection": "操作と表示が一致しているか。"
+    },
+    {
+      "id": "part_indicator_off",
+      "name": "開閉表示「切」（緑）",
+      "description": "遮断器が切れているときに見える。",
+      "inspection": "操作と表示が一致しているか。"
+    },
+    {
+      "id": "part_spring_frame",
+      "name": "蓄勢表示の窓",
+      "description": "",
+      "inspection": ""
+    },
+    {
+      "id": "part_spring_charged",
+      "name": "蓄勢表示「蓄勢」",
+      "description": "投入ばねが巻かれている（入れられる）状態。",
+      "inspection": "投入後に自動で再蓄勢されるか（電動ばね操作の場合）。"
+    },
+    {
+      "id": "part_spring_discharged",
+      "name": "蓄勢表示「放勢」",
+      "description": "投入ばねが伸びている状態。手動の場合はハンドルで蓄勢する。",
+      "inspection": ""
+    },
+    {
+      "id": "part_counter_frame",
+      "name": "動作回数計の窓",
+      "description": "",
+      "inspection": ""
+    },
+    {
+      "id": "part_counter",
+      "name": "動作回数計",
+      "description": "開閉の回数。真空バルブの寿命の目安にする。",
+      "inspection": "前回の値と比べて記録する。"
+    },
+    {
+      "id": "part_charge_socket",
+      "name": "手動蓄勢ハンドルの差し込み口",
+      "description": "ハンドルを差して回し、投入ばねを蓄勢する。",
+      "inspection": ""
+    },
+    {
+      "id": "part_nameplate",
+      "name": "銘板",
+      "description": "定格（練習用の例）。",
+      "inspection": "定格が設備に合っているか。"
+    },
+    {
+      "id": "part_pole",
+      "name": "真空バルブ（絶縁筒）",
+      "description": "各相の接点が真空の容器の中にある。エポキシの絶縁筒で支える。",
+      "inspection": "汚れ・ひび、絶縁抵抗、（年次）真空度。"
+    },
+    {
+      "id": "part_terminal_primary",
+      "name": "一次端子（電源側）",
+      "description": "母線からの銅帯をつなぐ。",
+      "inspection": "締め付け、過熱の跡（変色）。"
+    },
+    {
+      "id": "part_terminal_secondary",
+      "name": "二次端子（負荷側）",
+      "description": "変圧器などへのケーブルをつなぐ。",
+      "inspection": "締め付け、過熱の跡（変色）。"
+    }
+  ],
+  "ports": [
+    {
+      "id": "port_primary_R",
+      "type": "hv_bus",
+      "phase": "R"
+    },
+    {
+      "id": "port_primary_S",
+      "type": "hv_bus",
+      "phase": "S"
+    },
+    {
+      "id": "port_primary_T",
+      "type": "hv_bus",
+      "phase": "T"
+    },
+    {
+      "id": "port_secondary_R",
+      "type": "hv_cable",
+      "phase": "R"
+    },
+    {
+      "id": "port_secondary_S",
+      "type": "hv_cable",
+      "phase": "S"
+    },
+    {
+      "id": "port_secondary_T",
+      "type": "hv_cable",
+      "phase": "T"
+    },
+    {
+      "id": "port_mount",
+      "type": "mount"
+    }
+  ],
+  "inspection": {
+    "monthly": [
+      "開閉表示と運転状態が一致しているか",
+      "異音・異臭・過熱の跡がないか"
+    ],
+    "annual": [
+      "開閉操作の確認（入・切、表示、回数計の記録）",
+      "絶縁抵抗測定",
+      "OCR との連動試験（遮断時間）",
+      "取扱説明書による点検・注油"
+    ]
+  },
+  "notes": "練習用の一般的な形。寸法・ボタンの配置は製品によって違う。ゲーム（games/sagyouin）では、押しボタンを +Y へ押し込み、表示の板の見せ方を切り替えて入・切を表している。"
+}

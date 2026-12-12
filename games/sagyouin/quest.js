@@ -1,26 +1,27 @@
 // かんたん試験：DGR（SOG制御装置）の年次点検を、作業員さんを動かしながら流れで練習する
 //
-// 停電 → 安全措置 → 試験（動作電流値・動作時間）→ 復旧 の順に、黄色い矢印の場所へ行って作業する。
-// 数値は simulators/rdf-2a/relays.js の エナジーサポート DGCL-R3-J（整定 Io 0.2A・Vo 5％・0.2秒）に合わせた。
+// 停電 → 安全措置 → 試験器の結線 → 試験（本物のシミュレータの試験器を上から操作）→ 復旧 の順に、
+// 黄色い矢印の場所へ行って作業する。ボタンを押すと、3D の作業員さんが実際に機器を操作する（rig.js）。
+// 試験の値と判定は simulators/rdf-2a（被試験器：エナジーサポート DGCL-R3-J）の記録から取る。
 // 練習用の簡略版。実際の作業は、各社の手順書・取扱説明書に従うこと。
 
 import * as THREE from 'three';
 
-const SET = { io: 0.2, vo: 190, time: 0.2 };          // 整定（Io[A]、Vo[V]、時間[s]）
-const IO_TOL = 0.10;                                  // 動作電流値 ±10％
-const TIME_LIM = { 130: [0.1, 0.3], 400: [0.1, 0.2] }; // 動作時間の管理値（整定0.2秒のとき）
-
 /**
  * @param {object} api main.js から渡す操作
- *   scene, getPlayer(), hold(place), release(), toast(msg), allBanzai(), selectWorker(i), places{CUB,POLE,TABLE,CTRL}
+ *   scene, rig, getPlayer(), hold(place), release(), toast(msg), allBanzai(), selectWorker(i), places{CUB,POLE,TABLE,CTRL}
+ *   sim：{ reload(), get SIM, open(title), close(), isOpen, phone() }  試験器シミュレータ（iframe）
  */
 export function createQuest(api) {
   const card = document.getElementById('quest');
+  const rig = api.rig;
   let active = false;
   let step = 0;
   let atWork = false;       // その場所で作業中（カードに操作ボタンが出ている）
-  let unit = null;          // 今回の継電器の個体差
-  let rec = {};             // 記録
+  let busy = false;         // 3D の作業の途中
+  let poll = 0;             // 試験中の画面の更新
+  const SIM = () => api.sim.SIM;
+  const say = (m) => api.toast(m);
 
   // ---- 行き先の目印（黄色い矢印） ----
   const marker = new THREE.Group();
@@ -45,204 +46,268 @@ export function createQuest(api) {
     } catch { /* 音が出なくても続ける */ }
   }
 
+  // ---- シミュレータの結線を変えて、3D の端子台も描きなおす ----
+  const syncTerm = () => { const S = SIM(); if (S) rig.setTerminal(S.terminalView()); };
+  const wire = async (patch, look = 'dgcl') => {
+    const S = SIM();
+    if (look === 'dgcl') await rig.lookDgcl(0.5);
+    else if (look === 'table') await rig.lookTable(0.5);
+    else await rig.lookCords(0.5);
+    if (S) S.setWiring(patch);
+    rig.sfx.click();
+    syncTerm();
+    await new Promise((r) => setTimeout(r, 1100));
+  };
+
   // ---- 手順 ----
-  // at：作業する場所（null は場所なし）、go：移動中に出す説明、todo：着いてから押すボタンの並び（順番どおり）
+  // at：作業する場所（null は場所なし）、go：移動中に出す説明、todo：着いてから押すボタン（順番どおり）
+  // todo の act は 3D の作業（Promise）。ui:'sim' は試験器シミュレータを開いて操作する
   const STEPS = [
     {
       at: null, title: 'はじめに',
-      html: () => `これから、DGR（方向性SOG制御装置）の年次点検を<b>かんたんな流れ</b>で練習します。<br>
-        被試験器：エナジーサポート DGCL-R3-J（整定 Io ${SET.io}A・Vo 5％＝${SET.vo}V・時間 ${SET.time}秒）<br>
-        黄色い矢印の場所へ行って、作業ボタン（パソコンは <kbd>E</kbd>）を押してください。`,
+      html: () => `DGR（方向性SOG制御装置）の年次点検を、<b>流れで</b>練習します。<br>
+        被試験器：エナジーサポート DGCL-R3-J（電柱の制御装置）／試験器：RDF-2A（作業台）<br>
+        黄色い矢印の場所へ行って、作業ボタン（パソコンは <kbd>E</kbd>）を押してください。試験のところでは、試験器を上から見た画面で、本物と同じように操作します。`,
     },
     {
-      at: 'CUB', title: '主遮断器を切る',
-      go: 'キュービクルへ行きます。まず負荷側の主遮断器（VCB）を切ってから、PASを開きます。',
-      todo: ['VCBを「切」にする'],
-      done: 'VCB 切。負荷電流を切ってから PAS を開く順番です。',
+      at: 'CUB', title: '主遮断器（VCB）を切る',
+      go: 'キュービクルへ行きます。まず負荷側の VCB を切ってから、PAS を開きます。',
+      todo: [
+        { t: 'キュービクルの扉を開ける', act: () => rig.cubDoor(true) },
+        { t: 'VCB の「切」ボタンを押す', act: () => rig.vcb(false) },
+        { t: '表示が「切」（緑）になったのを確認', act: () => rig.lookVcb() },
+      ],
+      done: 'VCB 切。負荷電流を切ってから、責任分界点の PAS を開く順番です。',
     },
     {
-      at: 'POLE', title: 'PASを開いて、札を下げる',
-      go: '電柱のPASへ。操作ひもで開きます。',
-      todo: ['操作ひもを引いて PAS を「切」', '「操作禁止」の札を下げる'],
+      at: 'POLE', title: 'PAS を開いて、札を下げる',
+      go: '電柱の PAS へ。操作ひもで開きます。',
+      todo: [
+        { t: '操作ひも（緑）を引いて PAS を「切」', act: async () => { await rig.pas(false); SIM()?.pasRope('open'); } },
+        { t: '「操作禁止」の札を下げる', act: () => rig.tag(true) },
+      ],
       done: 'PAS 切、表示器は「切（緑）」。開いた開閉器には、通電禁止の表示をします。',
       law: '労働安全衛生規則 第339条第1項第1号（開路した開閉器への施錠・通電禁止の表示）',
     },
     {
       at: 'CUB', title: '停電の確認と短絡接地',
       go: 'キュービクルへ戻って、停電作業の安全措置をします。',
-      todo: ['検電器で無電圧を確認', '残留電荷を放電', '短絡接地器具を取り付け'],
+      todo: [
+        { t: '検電器で無電圧を確認（R・S・T）', act: () => rig.detect(say) },
+        { t: '放電棒で残留電荷を放電', act: () => rig.discharge(say) },
+        { t: '短絡接地：接地側を接地端子へ', act: () => rig.earthSide(true, say) },
+        { t: '短絡接地：電路側を R・S・T へ', act: () => rig.lineSide(true, say) },
+      ],
       shuffle: true,
-      done: '検電 → 放電 → 短絡接地。これで高圧側に触れても安全な状態です。',
+      done: '検電 → 放電 → 短絡接地（接地側が先、電路側が後）。これで高圧側に触れても安全な状態です。',
       law: '労働安全衛生規則 第339条第1項第2号・第3号（残留電荷の放電、検電、短絡接地）',
     },
     {
-      at: 'CTRL', title: '試験器をつなぐ',
-      go: '電柱の下の制御装置（DGCL-R3-J）へ。試験器のコードをつなぎます。',
-      todo: ['制御装置の試験端子に、試験器のコードをつなぐ'],
-      done: '結線OK。試験器の電源は、つないでから入れます。',
+      at: 'CTRL', title: '試験器のコードをつなぐ',
+      go: '電柱の下の制御装置（DGCL-R3-J）へ。扉を開けて端子台に試験コードをつなぎます。',
+      todo: [
+        { t: '制御装置の扉を開ける', act: () => rig.ctrlDoor(true) },
+        { t: '既設の P1・P2 を外してテープで絶縁', act: () => wire({ existingP: 'removed' }) },
+        { t: '制御線 Va・Vb・Vc を外してテープ（単体試験）', act: () => wire({ pasCtl: 'removed' }) },
+        { t: '補助電源：P1 に赤、P2 に黒', act: () => wire({ aux: 'ok' }, 'cords') },
+        { t: '電流：Kt に青、Lt に黒', act: () => wire({ cur: 'ok' }, 'cords') },
+        { t: '電圧：T に赤、Z2 に黒', act: () => wire({ volt: 'ok' }, 'cords') },
+        { t: 'トリップ：Bc・B1 に黄', act: () => wire({ trip: 'B' }, 'cords') },
+      ],
+      done: '結線OK。既設の P1・P2 を外さずに補助電源をつなぐと、開閉器の内蔵VTが逆に昇圧され、高圧側に約6,600V が出ます（逆昇圧）。だから必ず先に外して絶縁します。',
+      law: 'RDF-2A・SOG制御装置の取扱説明書（試験の結線：補助電源 → 電流 → 電圧 → トリップの順）',
     },
     {
-      at: 'TABLE', title: '試験器の電源を入れる',
-      go: '作業台の試験器（RDF-2A）へ。',
-      todo: ['試験器の電源を入れる'],
-      done: '電源 ON。電圧・電流の調整つまみが 0 になっていることも確認しておきます。',
+      at: 'TABLE', title: '試験器の接地と電源',
+      go: '作業台の試験器（RDF-2A）へ。停電中なので、電源は発電機からとります。',
+      todo: [
+        { t: '試験器の接地端子を接地棒へ', act: async () => { rig.setExtra({ earth: true }); await wire({ earth: 'yes' }, 'table'); } },
+        { t: '発電機を始動して、試験器の電源入力へ', act: async () => { await rig.lookTable(0.3); await rig.startGen(); rig.setExtra({ gen: true }); await wire({ supply: 'generator' }, 'table'); } },
+      ],
+      done: '準備OK。ここから試験器の画面（上から見たところ）で、電源切換を「発電機」にして電源を入れます。',
     },
-    { at: 'TABLE', title: '動作電流値試験', ui: 'io' },
-    { at: 'TABLE', title: '動作時間試験', ui: 'time' },
+    { at: 'TABLE', title: '動作電流値試験', ui: 'sim', kind: 'io' },
+    { at: 'TABLE', title: '動作時間試験（130％・400％）', ui: 'sim', kind: 'time' },
+    { at: 'TABLE', title: '試験器を止める', ui: 'sim', kind: 'off' },
     {
-      at: 'TABLE', title: '試験器の電源を切る',
-      go: '',
-      todo: ['試験器の電源を切る'],
-      done: '電源 OFF。外すのは電源を切ってから。',
-    },
-    {
-      at: 'CTRL', title: 'コードを外して、表示を戻す',
-      go: '制御装置へ。',
-      todo: ['試験器のコードを外す', '制御装置の動作表示を復帰'],
-      done: '表示を戻し忘れると、次に本当に動いたときに分からなくなります。',
+      at: 'CTRL', title: 'コードを外して、元どおりに',
+      go: '制御装置へ。つないだときと逆の順に戻します。',
+      todo: [
+        { t: '試験コードを外す（トリップ・電圧・電流・補助電源）', act: async () => { rig.setExtra({ earth: false, gen: false }); rig.stopGen(); await wire({ trip: 'none', volt: 'none', cur: 'none', aux: 'none' }, 'cords'); } },
+        { t: '制御線 Va・Vb・Vc を元どおりにつなぐ', act: () => wire({ pasCtl: 'connected' }) },
+        { t: '既設の P1・P2 を元どおりにつなぐ', act: () => wire({ existingP: 'connected' }) },
+        { t: '動作表示を復帰する', act: async () => { await rig.lookDgcl(0.4); const S = SIM(); if (S) { S.sogResetFlags('gr'); S.sogResetFlags('so'); } rig.sfx.click(); await rig.lookDgcl(0.9); } },
+        { t: '扉を閉める', act: () => rig.ctrlDoor(false) },
+      ],
+      done: '表示を戻し忘れると、次に本当に動いたときに分からなくなります。ねじの締め忘れもないか確認。',
     },
     {
       at: 'CUB', title: '短絡接地を外す',
       go: 'キュービクルへ。送電の前に、必ず接地を外します。',
-      todo: ['短絡接地器具を外す', '中に人・工具が残っていないか確認'],
-      done: '接地の外し忘れは、送電したとたんに短絡事故です。人と工具の確認も忘れずに。',
+      todo: [
+        { t: '電路側（T・S・R）のクランプを外す', act: () => rig.lineSide(false, say) },
+        { t: '接地側のクランプを外す', act: () => rig.earthSide(false, say) },
+        { t: '中に人・工具が残っていないか確認', act: () => rig.lookInside() },
+      ],
+      done: '外すときは電路側が先、接地側が最後。接地の外し忘れは、送電したとたんに短絡事故です。',
       law: '労働安全衛生規則 第339条第2項（通電する前に、感電の危険がないことと、短絡接地器具を外したことを確認）',
     },
     {
-      at: 'POLE', title: 'PASを入れる',
-      go: '電柱のPASへ。',
-      todo: ['「操作禁止」の札を外す', '操作ひもを引いて PAS を「入」'],
+      at: 'POLE', title: 'PAS を入れる',
+      go: '電柱の PAS へ。',
+      todo: [
+        { t: '「操作禁止」の札を外す', act: () => rig.tag(false) },
+        { t: '操作ひも（赤）を引いて PAS を「入」', act: async () => { await rig.pas(true); SIM()?.pasRope('close'); } },
+      ],
       done: 'PAS 入、表示器は「入（赤）」。',
     },
     {
-      at: 'CUB', title: '主遮断器を入れる（送電）',
+      at: 'CUB', title: '主遮断器（VCB）を入れる',
       go: 'キュービクルへ。最後に VCB を入れて送電します。',
-      todo: ['VCBを「入」にする'],
+      todo: [
+        { t: 'VCB の「入」ボタンを押す', act: () => rig.vcb(true) },
+        { t: '表示が「入」（赤）になったのを確認', act: () => rig.lookVcb() },
+        { t: '扉を閉める', act: () => rig.cubDoor(false) },
+      ],
       done: '送電完了！',
     },
     { at: null, title: '記録と判定', ui: 'result' },
   ];
 
-  // ---- 個体（毎回少し違う） ----
-  function newUnit() {
-    const r = (a, b) => a + Math.random() * (b - a);
-    const bad = Math.random() < 0.12;   // たまに管理値を外れる個体
-    unit = {
-      pick: +(SET.io * r(0.95, 1.06)).toFixed(3),
-      t130: bad ? +r(0.32, 0.38).toFixed(3) : +r(0.15, 0.26).toFixed(3),
-      t400: +r(0.11, 0.17).toFixed(3),
-    };
-  }
+  // ---- シミュレータの記録 ----
+  const ITEMS = { io: '動作電流値', t130: '動作時間（130％）', t400: '動作時間（400％）' };
+  const lastRec = (item) => {
+    const S = SIM(); if (!S) return null;
+    const r = S.S.records;
+    for (let i = r.length - 1; i >= 0; i--) if (r[i].item === item) return r[i];
+    return null;
+  };
 
   // ---- 画面 ----
   function render() {
     const s = STEPS[step];
     const n = `${step}/${STEPS.length - 1}`;
     let body = '';
-    if (s.ui === 'io' && atWork) body = ioUi();
-    else if (s.ui === 'time' && atWork) body = timeUi();
+    if (s.ui === 'sim' && atWork) body = simUi(s);
     else if (s.ui === 'result') body = resultUi();
     else if (s.html) body = `<p>${s.html()}</p><div class="qa"><button data-act="start">はじめる</button></div>`;
-    else if (!atWork) body = `<p>${s.go || ''}</p><p class="qgo">➡ 黄色い矢印の場所へ行って、作業ボタンを押してください</p>`;
+    else if (!atWork) body = `<p>${s.go || (s.ui === 'sim' ? '作業台の試験器へ。' : '')}</p><p class="qgo">➡ 黄色い矢印の場所へ行って、作業ボタンを押してください</p>`;
     else body = todoUi(s);
+    document.body.classList.toggle('qwork', active && atWork);
+    document.body.classList.toggle('qbusy', active && busy);
     card.innerHTML = `<div class="qh"><span>📋 かんたん試験 ${step ? n : ''}</span><b>${s.title}</b><button data-act="quit" title="やめる">✕</button></div>${body}`;
     card.hidden = false;
-    if (s.ui === 'io' && atWork) bindIo();
-    if (s.ui === 'time' && atWork) bindTime();
   }
 
   function todoUi(s) {
     if (!s._order) {
-      s._order = s.todo.map((t, i) => ({ t, i }));
+      s._order = s.todo.map((x, i) => ({ t: x.t, i }));
       if (s.shuffle) s._order.sort(() => Math.random() - 0.5);
       s._next = 0;
     }
-    const btns = s._order.map(({ t, i }) => `<button data-todo="${i}" ${i < s._next ? 'disabled class="ok"' : ''}>${i < s._next ? '✔ ' : ''}${t}</button>`).join('');
-    const doneMsg = s._next >= s.todo.length
+    const btns = s._order.map(({ t, i }) => {
+      const doneIt = i < s._next, doing = busy && i === s._next;
+      return `<button data-todo="${i}" ${doneIt || busy ? 'disabled' : ''} class="${doneIt ? 'ok' : doing ? 'doing' : ''}">${doneIt ? '✔ ' : doing ? '⏳ ' : ''}${t}</button>`;
+    }).join('');
+    const doneMsg = s._next >= s.todo.length && !busy
       ? `<p class="qok">✅ ${s.done}</p>${s.law ? `<p class="qlaw">根拠：${s.law}</p>` : ''}<div class="qa"><button data-act="next">つぎへ ▶</button></div>` : '';
     return `<p>${s.shuffle && s._next === 0 ? '正しい順番で押してください。' : '順番に押してください。'}</p><div class="qt">${btns}</div>${doneMsg}`;
   }
 
-  // 動作電流値試験：Vo を 150％ にして、Io をゆっくり上げ、動作した値を読む
-  let io = { i: 0, op: false, timer: 0 };
-  function ioUi() {
-    const lim = [SET.io * (1 - IO_TOL), SET.io * (1 + IO_TOL)];
-    return `<p>Vo を整定の150％（${Math.round(SET.vo * 1.5)}V）にして、Io を <b>ゆっくり</b> 上げます。継電器が動作（ランプ点灯）したときの電流を記録します。管理値 ${lim[0].toFixed(2)}〜${lim[1].toFixed(2)}A（整定 ±10％）</p>
-      <div class="qmeter"><div>Vo <b>${Math.round(SET.vo * 1.5)}</b> V</div><div>Io <b id="qIo">${io.i.toFixed(3)}</b> A</div><div class="lamp ${io.op ? 'on' : ''}" id="qLamp">動作</div></div>
-      <div class="qa"><button data-io="-0.01">▼ 0.01</button><button data-io="0.002" class="hold">▲ ゆっくり上げる（押し続け）</button><button data-io="0.01">▲ 0.01</button></div>
-      <div class="qa"><button data-act="reset">0 に戻す</button><button data-act="recIo" ${io.op ? '' : 'disabled'}>この値を記録</button></div>
-      ${rec.io != null ? `<p class="qok">記録：${rec.io.toFixed(3)} A → <b>${judgeIo(rec.io) ? '良' : '否'}</b></p><div class="qa"><button data-act="next">つぎへ ▶</button></div>` : ''}`;
-  }
-  const judgeIo = (v) => v >= SET.io * (1 - IO_TOL) - 1e-9 && v <= SET.io * (1 + IO_TOL) + 1e-9;
-  function setIo(v) {
-    io.i = Math.max(0, Math.min(0.5, +v.toFixed(3)));
-    const was = io.op;
-    io.op = io.i >= unit.pick;
-    if (io.op && !was) { beep(1200, 0.25); io.at = io.i; }
-    const e = document.getElementById('qIo'); if (e) e.textContent = io.i.toFixed(3);
-    const l = document.getElementById('qLamp'); if (l) l.classList.toggle('on', io.op);
-    const b = card.querySelector('[data-act="recIo"]'); if (b) b.disabled = !io.op;
-  }
-  function bindIo() {
-    card.querySelectorAll('[data-io]').forEach((b) => {
-      const d = +b.dataset.io;
-      if (b.classList.contains('hold')) {
-        const stop = () => clearInterval(io.timer);
-        b.addEventListener('pointerdown', (e) => { e.preventDefault(); stop(); io.timer = setInterval(() => setIo(io.i + d), 120); });
-        ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => b.addEventListener(ev, stop));
-      } else b.addEventListener('click', () => setIo(io.i + d));
-    });
-  }
-
-  // 動作時間試験：Io 130％・400％ を入れて START、動作までの時間を読む
-  let tm = { running: false, show: null, pct: 130 };
-  function timeUi() {
-    const row = (p) => {
-      const v = rec['t' + p];
-      const [a, b] = TIME_LIM[p];
-      return `<tr><td>${p}％（${(SET.io * p / 100).toFixed(2)}A）</td><td>${a}〜${b} 秒</td><td>${v != null ? v.toFixed(3) + ' 秒' : '—'}</td><td>${v != null ? `<b>${judgeT(p, v) ? '良' : '否'}</b>` : ''}</td></tr>`;
-    };
-    const both = rec.t130 != null && rec.t400 != null;
-    return `<p>Vo 150％（${Math.round(SET.vo * 1.5)}V）のまま、Io を整定の130％と400％にして START。継電器が動作するまでの時間をカウンタで読みます。</p>
-      <div class="qmeter"><div>カウンタ <b id="qT">${tm.show == null ? '0.000' : tm.show.toFixed(3)}</b> 秒</div><div class="lamp ${tm.show != null && !tm.running ? 'on' : ''}" id="qLamp2">動作</div></div>
-      <div class="qa"><button data-t="130" ${tm.running ? 'disabled' : ''}>130％ で START</button><button data-t="400" ${tm.running ? 'disabled' : ''}>400％ で START</button></div>
-      <table class="qtab"><tr><th>電流</th><th>管理値</th><th>測定</th><th>判定</th></tr>${row(130)}${row(400)}</table>
-      ${both ? '<div class="qa"><button data-act="next">つぎへ ▶</button></div>' : ''}`;
-  }
-  const judgeT = (p, v) => v >= TIME_LIM[p][0] && v <= TIME_LIM[p][1];
-  function bindTime() {
-    card.querySelectorAll('[data-t]').forEach((b) => b.addEventListener('click', () => {
-      const p = +b.dataset.t;
-      const target = p === 130 ? unit.t130 : unit.t400;
-      tm.running = true; tm.show = 0; render();
-      beep(660, 0.05);
-      const t0 = performance.now();
-      const slow = 4; // 見やすいように、表示はゆっくり進める（実際の時間の4倍かけて数える）
-      const tick = () => {
-        const t = (performance.now() - t0) / 1000 / slow;
-        if (t >= target) {
-          tm.running = false; tm.show = target; rec['t' + p] = target;
-          beep(1200, 0.3); render();
-          return;
-        }
-        tm.show = t;
-        const e = document.getElementById('qT'); if (e) e.textContent = t.toFixed(3);
-        requestAnimationFrame(tick);
+  // ---- 試験器シミュレータで試験する ----
+  function checks(kind) {
+    const S = SIM();
+    if (!S) return { list: [], done: false, recs: [] };
+    const T = S.S.tester, tg = S.testTargets();
+    const io = tg.io;
+    const near = (a, b, r) => Math.abs(a - b) <= Math.abs(b) * r;
+    const I = S.setI();
+    const R = (b, t) => ({ ok: !!b, t });
+    if (kind === 'io') {
+      const rec = lastRec(ITEMS.io);
+      return {
+        list: [
+          R(T.src === 'b' || rec, '電源切換スイッチを「発電機」'),
+          R(T.power || rec, '電源スイッチ ON（極性確認ランプが点く）'),
+          R(T.aux || rec, '補助電源出力 ON（制御装置の電源表示灯が点く）'),
+          R(T.check === 'b' || rec, '動作確認スイッチを「接点確認」'),
+          R(T.contact === 'a' || rec, '接点／電圧切換を「接点」'),
+          R(S.vRange() === tg.vRange || rec, `電圧レンジ ${tg.vRange}V`),
+          R(S.iRange() === tg.iRange || rec, `電流レンジ ${tg.iRange}A`),
+          R(near(S.setV(), tg.vt, 0.05) || rec, `設定キーを点灯 → 電圧つまみで ${tg.vt.toFixed(0)}V（整定の150％）`),
+          R(Math.abs(S.setP() - tg.ph) <= 5 || rec, `位相つまみを ${tg.phText}（${tg.angleText}）`),
+          R(T.running || rec, '設定キーを消灯 → START'),
+          R(rec, `電流つまみをゆっくり上げる → ブザーが鳴った電流が動作電流値（管理値 ${tg.ioLo.toFixed(3)}〜${tg.ioHi.toFixed(3)}A）`),
+        ],
+        done: !!rec, recs: rec ? [rec] : [],
+        tip: `いまの出力：電流 ${I.toFixed(3)}A`,
       };
-      requestAnimationFrame(tick);
-    }));
+    }
+    if (kind === 'time') {
+      const r1 = lastRec(ITEMS.t130), r4 = lastRec(ITEMS.t400);
+      return {
+        list: [
+          R(!S.S.relay.flags.gr || r1, '制御装置の動作表示を復帰しておく（スマホの継電器画面か、記録のあとで）'),
+          R(T.check === 'a' || (r1 && r4), '動作確認スイッチを「トリップ」'),
+          R(r1, `設定キーで電流 ${(io * 1.3).toFixed(2)}A（130％）に合わせて消灯 → START → カウンタを読む`),
+          R(r4, `電流レンジを確かめて ${(io * 4).toFixed(2)}A（400％）にし、同じように START`),
+        ],
+        done: !!(r1 && r4), recs: [r1, r4].filter(Boolean),
+        tip: `いまの設定：電流 ${I.toFixed(3)}A（整定の ${(I / io * 100).toFixed(0)}％）`,
+      };
+    }
+    // off：出力 → つまみ → 補助電源 → 電源 の順に止める
+    return {
+      list: [
+        R(!T.running, 'START／STOP で出力を止める（ランプ消灯）'),
+        R(T.v === 0 && T.i === 0, '電圧・電流つまみを 0 に戻す'),
+        R(!T.aux, '補助電源出力 OFF'),
+        R(!T.power, '電源スイッチ OFF'),
+      ],
+      done: !T.running && !T.aux && !T.power, recs: [],
+    };
+  }
+  const recRow = (r) => `<tr><td>${r.item}</td><td>${r.meas}</td><td>${r.limit}</td><td><b class="${r.judge === 'ng' ? 'ng' : ''}">${{ ok: '良', ng: '否' }[r.judge] ?? '—'}</b></td></tr>`;
+  let lastSimHtml = '';
+  function simInner(s) {
+    const c = checks(s.kind);
+    const first = c.list.findIndex((x) => !x.ok);
+    const items = c.list.map((x, i) => `<li class="${x.ok ? 'ok' : i === first ? 'now' : ''}">${x.ok ? '✔' : i === first ? '▶' : '・'} ${x.t}</li>`).join('');
+    const recs = c.recs.length ? `<table class="qtab"><tr><th>項目</th><th>測定</th><th>管理値</th><th>判定</th></tr>${c.recs.map(recRow).join('')}</table>` : '';
+    const doneMsg = c.done ? `<p class="qok">✅ ${s.kind === 'off' ? '試験器を止めました。コードを外すのは、電源を切ってから。' : '記録しました。'}</p><div class="qa"><button data-act="next">つぎへ ▶</button></div>` : '';
+    return `<ol class="qcheck">${items}</ol>${c.tip ? `<p class="qlaw">${c.tip}</p>` : ''}${recs}${doneMsg}`;
+  }
+  function simUi(s) {
+    lastSimHtml = simInner(s);
+    const head = s.kind === 'off' ? '試験器の画面で、出力 → 補助電源 → 電源の順に切ります。'
+      : s.kind === 'io' ? '試験器を上から見た画面です。スイッチ・キーはクリック（タップ）、つまみはドラッグで回します。チェックは試験器の状態を見て自動でつきます。'
+        : 'Vo は150％のまま。動作確認を「トリップ」にすると、継電器が動作したところで出力と時間計測が止まり、カウンタに動作時間が出ます。';
+    return `<p>${head}</p>
+      <div class="qa"><button data-act="simopen" class="sub">🖥 試験器の画面${api.sim.isOpen ? 'を前に' : 'を開く'}</button>${s.kind !== 'off' ? '<button data-act="phone" class="sub">📱 継電器をスマホで見る（QR）</button>' : ''}</div>
+      <div id="qsimInner">${lastSimHtml}</div>
+      ${SIM() ? '' : '<p class="ng">試験器の画面を読み込めませんでした。</p>'}
+      <p class="qlaw"><a href="#" data-act="skip">（この手順をとばす）</a></p>`;
+  }
+  function startPoll(s) {
+    clearInterval(poll);
+    poll = setInterval(() => {
+      if (!active || STEPS[step] !== s || !atWork) { clearInterval(poll); return; }
+      const h = simInner(s);
+      if (h === lastSimHtml) return;
+      const wasDone = lastSimHtml.includes('data-act="next"');
+      lastSimHtml = h;
+      const box = document.getElementById('qsimInner');
+      if (box) box.innerHTML = h;
+      if (!wasDone && h.includes('data-act="next"')) beep(1320, 0.15, 'sine');
+    }, 300);
   }
 
   function resultUi() {
-    const items = [
-      ['動作電流値', `${rec.io.toFixed(3)} A`, `${(SET.io * 0.9).toFixed(2)}〜${(SET.io * 1.1).toFixed(2)} A`, judgeIo(rec.io)],
-      ['動作時間 130％', `${rec.t130.toFixed(3)} 秒`, `${TIME_LIM[130].join('〜')} 秒`, judgeT(130, rec.t130)],
-      ['動作時間 400％', `${rec.t400.toFixed(3)} 秒`, `${TIME_LIM[400].join('〜')} 秒`, judgeT(400, rec.t400)],
-    ];
-    const allOk = items.every((x) => x[3]);
-    return `<table class="qtab"><tr><th>項目</th><th>測定</th><th>管理値</th><th>判定</th></tr>${items.map((x) => `<tr><td>${x[0]}</td><td>${x[1]}</td><td>${x[2]}</td><td><b class="${x[3] ? '' : 'ng'}">${x[3] ? '良' : '否'}</b></td></tr>`).join('')}</table>
-      <p>${allOk ? '🎉 すべて良。おつかれさまでした！' : '⚠ 否があります。設置者に報告して、制御装置の交換などを相談します（もう一度試験して再現するかも確認）。'}</p>
-      <p class="qlaw">位相特性や連動試験もやるときは、DGR試験シミュレータ（作業台の黄色い丸）で練習できます。</p>
+    const rows = Object.values(ITEMS).map((it) => lastRec(it)).filter(Boolean);
+    const allOk = rows.length === 3 && rows.every((r) => r.judge === 'ok');
+    return `${rows.length ? `<table class="qtab"><tr><th>項目</th><th>測定</th><th>管理値</th><th>判定</th></tr>${rows.map(recRow).join('')}</table>` : '<p>（記録なし）</p>'}
+      <p>${allOk ? '🎉 すべて良。おつかれさまでした！' : rows.length < 3 ? '取っていない項目があります。' : '⚠ 否があります。設置者に報告して、制御装置の交換などを相談します（もう一度試験して再現するかも確認）。'}</p>
+      <p class="qlaw">動作電圧値・位相特性・慣性特性・連動試験もやるときは、DGR試験シミュレータ（作業台の黄色い丸）で練習できます。</p>
       <div class="qa"><button data-act="again">もう一回</button><button data-act="quit">おわる</button></div>`;
   }
 
@@ -257,9 +322,15 @@ export function createQuest(api) {
     }
   }
   function goStep(i) {
-    step = i; atWork = false;
+    const prev = STEPS[step];
+    step = i; atWork = false; busy = false;
     const s = STEPS[step];
     if (s.todo) { s._order = null; }
+    rig.unfocus();
+    // 試験器の画面は、試験の手順の間だけ
+    if (s.ui !== 'sim' && prev?.ui === 'sim') api.sim.close();
+    // 作業台の手順が続くときは、その場にとどまる
+    if (s.ui === 'sim' && prev?.at === 'TABLE' && prev !== s) { arrive(); return; }
     api.release();
     updateMarker();
     render();
@@ -270,15 +341,35 @@ export function createQuest(api) {
     atWork = true;
     api.hold(placeOf(s));
     updateMarker();
-    if (s.ui === 'io') { io = { i: 0, op: false, timer: 0 }; }
-    if (s.ui === 'time') { tm = { running: false, show: null }; }
+    if (s.ui === 'sim') {
+      api.sim.open(`${s.title}（RDF-2A × DGCL-R3-J）`);
+      startPoll(s);
+    }
+    render();
+  }
+
+  async function doTodo(i) {
+    const s = STEPS[step];
+    if (busy || i < s._next) return;
+    if (i !== s._next) {
+      beep(200, 0.2, 'sawtooth');
+      api.toast(`順番がちがいます。先に「${s.todo[s._next].t}」`);
+      return;
+    }
+    busy = true; render();
+    beep(990, 0.07, 'sine');
+    try { await s.todo[i].act(); } catch (e) { console.warn(e); }
+    if (!active || STEPS[step] !== s) return;
+    s._next++;
+    busy = false;
     render();
   }
 
   card.addEventListener('click', (e) => {
-    const b = e.target.closest('button');
+    const b = e.target.closest('button, a[data-act]');
     if (!b) return;
     const act = b.dataset.act;
+    if (b.tagName === 'A') e.preventDefault();
     if (act === 'start') {
       if (api.getPlayer().def.hat !== 'helmet') {
         api.selectWorker(0);
@@ -286,43 +377,39 @@ export function createQuest(api) {
       }
       goStep(1);
     }
-    if (act === 'next') goStep(step + 1);
+    if (act === 'next' || act === 'skip') goStep(step + 1);
     if (act === 'quit') stop();
     if (act === 'again') start();
-    if (act === 'reset') setIo(0);
-    if (act === 'recIo') { rec.io = io.i; beep(990, 0.08); render(); }
-    if (b.dataset.todo != null) {
-      const s = STEPS[step];
-      const i = +b.dataset.todo;
-      if (i === s._next) {
-        s._next++;
-        beep(990, 0.07, 'sine');
-        render();
-      } else {
-        beep(200, 0.2, 'sawtooth');
-        api.toast(`順番がちがいます。先に「${s.todo[s._next]}」`);
-      }
-    }
+    if (act === 'simopen') { api.sim.open(); render(); }
+    if (act === 'phone') api.sim.phone();
+    if (b.dataset.todo != null) doTodo(+b.dataset.todo);
   });
 
   function start() {
     active = true;
-    rec = {};
-    newUnit();
     STEPS.forEach((s) => { s._order = null; });
+    rig.reset();
+    // 試験器シミュレータを、まっさらな状態で読み込みなおす（試験器の接地はまだつないでいない）
+    api.sim.reload().then(() => { const S = SIM(); if (S) { S.setWiring({ earth: 'no' }); syncTerm(); } });
+    step = 0;
     goStep(0);
   }
   function stop() {
     active = false;
-    atWork = false;
+    atWork = false; busy = false;
+    clearInterval(poll);
     api.release();
+    api.sim.close();
+    rig.unfocus();
     card.hidden = true;
+    document.body.classList.remove('qwork', 'qbusy');
     marker.visible = ring.visible = false;
   }
 
   return {
     start, stop,
     get active() { return active; },
+    get busy() { return busy; },
     /** 作業ボタンに出す文字（近くにいないときは null） */
     hint(pos) {
       if (!active || atWork) return null;
@@ -333,5 +420,6 @@ export function createQuest(api) {
     },
     press() { if (this.hint(api.getPlayer().root.position)) arrive(); },
     animate(t) { marker.position.y = 2.2 + Math.sin(t * 4) * 0.15; marker.rotation.y = t * 2; },
+    syncTerm,
   };
 }

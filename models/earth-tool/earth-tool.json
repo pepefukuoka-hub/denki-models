@@ -1,0 +1,92 @@
+{
+  "id": "earth-tool",
+  "name": "短絡接地器具・絶縁操作棒・検電器（練習用モデル）",
+  "category": "安全用具",
+  "summary": "停電作業で使う安全用具のセット。電路側クランプ（3相分を複製して使う）、接地側クランプ、リードの集合金具、絶縁操作棒、高圧検電器を横に並べて置いてある。リード線はゲームで描く。取り付けは接地側を先に、外すときは電路側を先に。",
+  "standards": [
+    "労働安全衛生規則 第339条第1項第3号（検電器具で停電を確認し、短絡接地器具で確実に短絡接地）",
+    "労働安全衛生規則 第339条第2項（通電前に短絡接地器具を外したことを確認）"
+  ],
+  "parts": [
+    {
+      "id": "part_clamp_line",
+      "name": "電路側クランプ",
+      "description": "母線を挟んでねじで締める。下の環に絶縁操作棒を掛けて、離れたところから付け外しする。",
+      "inspection": "あごの摩耗、ねじの動き、リードの素線切れ。"
+    },
+    {
+      "id": "part_clamp_earth",
+      "name": "接地側クランプ",
+      "description": "接地母線（または接地端子）に付ける。取り付けはこちらを先に。",
+      "inspection": "あごの摩耗、リードの素線切れ。"
+    },
+    {
+      "id": "part_junction",
+      "name": "リードの集合金具",
+      "description": "3相のリードと接地リードをまとめる。短絡接地中の札をつける。",
+      "inspection": "ボルトのゆるみ。"
+    },
+    {
+      "id": "part_stick",
+      "name": "絶縁操作棒",
+      "description": "つば（赤）より先は握らない。",
+      "inspection": "ひび・汚れ、定期の耐電圧試験の有効期限。"
+    },
+    {
+      "id": "part_detector",
+      "name": "高圧検電器",
+      "description": "使う前に自己チェック（または検電器チェッカ）で、鳴る・光ることを確かめてから使う。",
+      "inspection": "電池、自己チェック、耐電圧試験の有効期限。"
+    }
+  ],
+  "ports": [
+    {
+      "id": "port_clamp_line_lead",
+      "type": "lead"
+    },
+    {
+      "id": "port_clamp_earth_lead",
+      "type": "lead"
+    },
+    {
+      "id": "port_junction_R",
+      "type": "lead",
+      "phase": "R"
+    },
+    {
+      "id": "port_junction_S",
+      "type": "lead",
+      "phase": "S"
+    },
+    {
+      "id": "port_junction_T",
+      "type": "lead",
+      "phase": "T"
+    },
+    {
+      "id": "port_junction_E",
+      "type": "lead",
+      "phase": "E"
+    },
+    {
+      "id": "port_stick_tip",
+      "type": "tool"
+    },
+    {
+      "id": "port_detector_tip",
+      "type": "tool"
+    },
+    {
+      "id": "port_mount",
+      "type": "mount"
+    }
+  ],
+  "inspection": {
+    "monthly": [],
+    "annual": [
+      "使用前点検（外観・自己チェック）",
+      "定期の耐電圧試験（社内の基準による）"
+    ]
+  },
+  "notes": "道具のセットなので、原点は底面中央ではなく、各道具の取り付け位置（クランプはあご、操作棒は握りの下端）にしている。export_glb.py の「底面・中心」の注意は意図どおり。"
+}

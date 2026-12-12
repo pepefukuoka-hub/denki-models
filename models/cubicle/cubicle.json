@@ -1,0 +1,142 @@
+{
+  "id": "cubicle",
+  "name": "屋外キュービクル（受電盤・変圧器盤、練習用モデル）",
+  "category": "受電設備",
+  "summary": "屋外用のキュービクル式高圧受電設備の簡略モデル。外形 幅2400×奥行1400×高さ2300mm（ベース含む）。左が受電盤（引込ケーブル、高圧母線 R・S・T、VCB の台、接地母線）、右が変圧器盤。扉は原点がちょうつがいで、Z 軸まわりに回すと開く。寸法・中の配置は一般的な例。",
+  "standards": [
+    "JIS C 4620（キュービクル式高圧受電設備）",
+    "労働安全衛生規則 第339条（停電作業を行う場合の措置：検電・短絡接地）"
+  ],
+  "parts": [
+    {
+      "id": "part_base",
+      "name": "ベース（チャンネル）",
+      "description": "基礎に固定する台。",
+      "inspection": "さび、基礎ボルトのゆるみ。"
+    },
+    {
+      "id": "part_enclosure",
+      "name": "外箱",
+      "description": "背面・側面・床・天井・仕切り板。",
+      "inspection": "さび、すき間（小動物の侵入）、雨水の跡。"
+    },
+    {
+      "id": "part_roof",
+      "name": "屋根",
+      "description": "",
+      "inspection": "さび、穴。"
+    },
+    {
+      "id": "part_louver",
+      "name": "換気口（ガラリ）",
+      "description": "",
+      "inspection": "ふさがれていないか、防虫網の破れ。"
+    },
+    {
+      "id": "part_door_left",
+      "name": "受電盤の扉",
+      "description": "高圧危険の表示と銘板。鍵付き。",
+      "inspection": "施錠、表示の汚れ・はがれ。"
+    },
+    {
+      "id": "part_door_right",
+      "name": "変圧器盤の扉",
+      "description": "",
+      "inspection": "施錠。"
+    },
+    {
+      "id": "part_vcb_stand",
+      "name": "VCB の台",
+      "description": "VCB（models/vcb）を port_vcb に置く。",
+      "inspection": ""
+    },
+    {
+      "id": "part_bus",
+      "name": "高圧母線（R・S・T）",
+      "description": "引込ケーブルから VCB の一次端子へつなぐ銅帯。前端の相色（R 赤・S 白・T 青）の近くに、短絡接地のクランプを付ける。",
+      "inspection": "締め付け、変色、支持がいしのひび・汚れ。"
+    },
+    {
+      "id": "part_incoming_cable",
+      "name": "引込ケーブル（ケーブルヘッド）",
+      "description": "PAS からの高圧ケーブル。",
+      "inspection": "端末処理部の変色・トラッキング。"
+    },
+    {
+      "id": "part_load_cable",
+      "name": "負荷側ケーブル",
+      "description": "VCB の二次端子から変圧器盤へ。",
+      "inspection": ""
+    },
+    {
+      "id": "part_earth_bar",
+      "name": "接地母線",
+      "description": "短絡接地器具の接地側クランプを付ける。",
+      "inspection": "接地線の外れ・腐食。"
+    },
+    {
+      "id": "part_transformer",
+      "name": "変圧器",
+      "description": "6.6kV／210-105V など（練習用の外形）。",
+      "inspection": "油漏れ、温度、異音。"
+    }
+  ],
+  "ports": [
+    {
+      "id": "port_vcb",
+      "type": "mount",
+      "to": "vcb"
+    },
+    {
+      "id": "port_bus_R",
+      "type": "earth_clamp",
+      "phase": "R"
+    },
+    {
+      "id": "port_bus_S",
+      "type": "earth_clamp",
+      "phase": "S"
+    },
+    {
+      "id": "port_bus_T",
+      "type": "earth_clamp",
+      "phase": "T"
+    },
+    {
+      "id": "port_detect_R",
+      "type": "detect",
+      "phase": "R"
+    },
+    {
+      "id": "port_detect_S",
+      "type": "detect",
+      "phase": "S"
+    },
+    {
+      "id": "port_detect_T",
+      "type": "detect",
+      "phase": "T"
+    },
+    {
+      "id": "port_earth",
+      "type": "earth_clamp"
+    },
+    {
+      "id": "port_mount",
+      "type": "mount"
+    }
+  ],
+  "inspection": {
+    "monthly": [
+      "外観（さび・破損・施錠）",
+      "異音・異臭",
+      "受電電圧・電流・力率の記録"
+    ],
+    "annual": [
+      "停電して清掃・締め付け確認",
+      "絶縁抵抗測定・接地抵抗測定",
+      "保護継電器の試験と連動試験"
+    ]
+  },
+  "notes": "練習用の簡略モデル。LBS・VT・CT・SC などは省略している。"
+}
