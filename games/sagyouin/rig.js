@@ -126,6 +126,7 @@ export function createRig({ scene, loader, obstacles, getPlayer, CUB_AT, POLE, T
   const lbsSt = { a: 0 };          // ブレードの角度（0＝入、55＝切）
   const LBS_OPEN = 55;
   const mccbSt = { a: 1 };         // 1＝入（レバー上）、0＝切（レバー下）
+  const LEVER_ON = -0.5, LEVER_OFF = 0.5;   // レバーは前へ突き出している。X 軸まわりにマイナス＝先が上
   async function loadCubicle() {
     cub = await load('../../models/cubicle/cubicle.glb');
     cub.position.set(CUB_AT.x, CUB_AT.y, CUB_AT.z);
@@ -161,12 +162,13 @@ export function createRig({ scene, loader, obstacles, getPlayer, CUB_AT, POLE, T
     if (!cub) return;
     lvFocus();
     await wait(0.9);
-    const order = on ? [0, 1, 2, 3, 4, 5, 6] : [6, 5, 4, 3, 2, 1, 0];   // 切は分岐→主幹、入は主幹→分岐
+    // 0＝動力主幹 1・2＝動力分岐 3＝電灯主幹 4〜6＝電灯分岐・予備。切は分岐→主幹、入は主幹→分岐
+    const order = on ? [0, 3, 1, 2, 4, 5, 6] : [6, 5, 4, 2, 1, 3, 0];
     for (const k of order) {
       const lv = C['part_mccb_lever__' + k];
       if (!lv) continue;
-      const a0 = on ? -1 : 1, a1 = on ? 1 : -1;
-      await tween(0.16, (t) => { lv.rotation.x = 0.9 * (a0 + (a1 - a0) * ease(t)); });
+      const a0 = on ? LEVER_OFF : LEVER_ON, a1 = on ? LEVER_ON : LEVER_OFF;
+      await tween(0.16, (t) => { lv.rotation.x = a0 + (a1 - a0) * ease(t); });
       sfx.click();
       await wait(0.12);
     }
@@ -175,7 +177,7 @@ export function createRig({ scene, loader, obstacles, getPlayer, CUB_AT, POLE, T
     await wait(0.6);
   };
   function setMccb() {
-    for (let k = 0; k < 7; k++) { const lv = C['part_mccb_lever__' + k]; if (lv) lv.rotation.x = mccbSt.a ? 0.9 : -0.9; }
+    for (let k = 0; k < 7; k++) { const lv = C['part_mccb_lever__' + k]; if (lv) lv.rotation.x = mccbSt.a ? LEVER_ON : LEVER_OFF; }
   }
 
   // PF付LBS：操作棒（フック棒）の先をフック環に掛けて、手前に引くと切・押し上げると入

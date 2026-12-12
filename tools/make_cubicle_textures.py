@@ -47,6 +47,55 @@ def label(path, w, h, lines, bg, fg="#ffffff", border=None, sizes=None):
     print("  ", os.path.relpath(path, REPO))
 
 
+def mccb_tags(path):
+    """MCCB の下に貼る回路名の札（7 枚を縦に並べた 1 枚の画像）"""
+    names = ["動力 主幹", "動力 1", "動力 2", "電灯 主幹", "電灯 1", "電灯 2", "予備"]
+    w, h = 256, 64 * len(names)
+    im = Image.new("RGB", (w, h), "#f6f5ef")
+    d = ImageDraw.Draw(im)
+    for i, n in enumerate(names):
+        y0 = i * 64
+        d.rectangle([2, y0 + 3, w - 3, y0 + 60], outline="#333333", width=3)
+        f = font(36)
+        tw = d.textlength(n, font=f)
+        d.text(((w - tw) / 2, y0 + 10), n, font=f, fill="#111111")
+    im.save(path)
+    print("  ", os.path.relpath(path, REPO))
+
+
+def mccb_rate(path):
+    """MCCB の定格表示（上半分＝主幹、下半分＝分岐）"""
+    im = Image.new("RGB", (256, 154), "#e9e9e4")
+    d = ImageDraw.Draw(im)
+    for i, (a, b) in enumerate((("3P 225AF", "200AT  ON▲"), ("3P 50AF", "50AT  ON▲"))):
+        y0 = i * 77
+        d.text((10, y0 + 4), a, font=font(30), fill="#111111")
+        d.text((10, y0 + 40), b, font=font(26), fill="#333333")
+    im.save(path)
+    print("  ", os.path.relpath(path, REPO))
+
+
+def dial(path):
+    """変圧器のダイヤル温度計の文字盤（白地、目盛り、黒い針と赤い置き針）"""
+    import math
+    s = 256
+    im = Image.new("RGB", (s, s), "#202326")
+    d = ImageDraw.Draw(im)
+    d.ellipse([10, 10, s - 10, s - 10], fill="#f7f7f2")
+    c = s / 2
+    for k in range(11):
+        a = math.radians(225 - k * 27)
+        r0, r1 = (88, 110) if k % 5 == 0 else (98, 110)
+        d.line([c + r0 * math.cos(a), c - r0 * math.sin(a), c + r1 * math.cos(a), c - r1 * math.sin(a)], fill="#111111", width=4)
+    d.text((c - 30, c + 40), "°C", font=font(30), fill="#111111")
+    for ang, col, wd in ((225 - 3.5 * 27, "#111111", 6), (225 - 8 * 27, "#d7261e", 4)):
+        a = math.radians(ang)
+        d.line([c, c, c + 96 * math.cos(a), c - 96 * math.sin(a)], fill=col, width=wd)
+    d.ellipse([c - 10, c - 10, c + 10, c + 10], fill="#111111")
+    im.save(path)
+    print("  ", os.path.relpath(path, REPO))
+
+
 def main():
     vcb = os.path.join(REPO, "models", "vcb", "textures")
     label(os.path.join(vcb, "ind_on.png"), 256, 128, ["入"], "#d7261e", sizes=[92])
@@ -75,6 +124,9 @@ def main():
     label(os.path.join(cub, "plate_tr1.png"), 512, 220, ["単相変圧器（練習用）", "6600V / 210-105V", "50kVA　50Hz"], "#d9dcdf",
           fg="#1a1a1a", border="#7b8086", sizes=[44, 36, 36])
     label(os.path.join(cub, "plate_lv.png"), 512, 96, ["低圧配電盤　動力　電灯"], "#f4f2ea", fg="#111111", border="#555555", sizes=[48])
+    mccb_tags(os.path.join(cub, "mccb_tags.png"))
+    mccb_rate(os.path.join(cub, "mccb_rate.png"))
+    dial(os.path.join(cub, "dial_thermo.png"))
     label(os.path.join(cub, "plate_earth.png"), 512, 96, ["接地端子　EA　EB　ED"], "#2f9d4f", sizes=[48])
 
     lbs = os.path.join(REPO, "models", "lbs-pf", "textures")

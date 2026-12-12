@@ -37,9 +37,9 @@ def tex(model, name):
     return os.path.join(M, model, "textures", name)
 
 
-def front_label(name, w, h, at, image_mat, parent=None):
-    """正面（-Y）を向いた、画像を貼った板。at は板の中心（ミリ）"""
-    ob = K.plane_uv(name, w, h, (0, 0, 0), image_mat, parent=parent)
+def front_label(name, w, h, at, image_mat, parent=None, uv=(0, 0, 1, 1)):
+    """正面（-Y）を向いた、画像を貼った板。at は板の中心（ミリ）。uv で画像の一部だけ貼れる"""
+    ob = K.plane_uv(name, w, h, (0, 0, 0), image_mat, parent=parent, uv=uv)
     ob.rotation_euler = (math.radians(90), 0, 0)
     ob.location = tuple(v * K.MM for v in at)
     return ob
@@ -62,6 +62,90 @@ def export(blend_path):
     except SystemExit as e:   # export_glb は最後に sys.exit する
         if e.code not in (0, None):
             raise
+
+
+# =================================================================
+# 変圧器・ブッシング・MCCB の部品（キュービクルの中で使う）
+# =================================================================
+def bushing(name, at, h, r, sheds, mats, stud_r=8, stud_h=36, flange_r=None):
+    """磁器ブッシング：鋼の取付フランジ → かさ（ひだ）付きの磁器 → 端子の棒とナット。高さの合計 h（ミリ）"""
+    x, y, z = at
+    por, steel, brass = mats
+    fr = flange_r or r + 14
+    K.cyl(name + "_flange", fr, 12, at=(x, y, z), material=steel, segs=24, bevel=2)
+    body_h = h - 12 - stud_h
+    K.cyl(name + "_body", r, body_h, at=(x, y, z + 12), r2=r * 0.82, material=por, segs=28)
+    for k in range(sheds):
+        sz = z + 12 + body_h * (k + 0.6) / (sheds + 0.4)
+        K.cyl(name + "_shed%d" % k, r + 16, 6, at=(x, y, sz), r2=r + 4, material=por, segs=28)
+        K.cyl(name + "_shedb%d" % k, r + 4, 5, at=(x, y, sz - 5), r2=r + 16, material=por, segs=28)
+    K.cyl(name + "_cap", r * 0.7, 8, at=(x, y, z + h - stud_h), material=steel, segs=20)
+    K.cyl(name + "_stud", stud_r, stud_h - 8, at=(x, y, z + h - stud_h + 8), material=brass, segs=16)
+    K.cyl(name + "_nut", stud_r + 5, 9, at=(x, y, z + h - stud_h + 14), material=brass, segs=6)
+
+
+def oil_transformer(name, cx, cy, w, d, h, z_base, base_h, mats, plate_mat, dial_mat, plate_size=(220, 95)):
+    """油入変圧器：架台（チャンネル）・波形の放熱ひだ付きのタンク・ボルト締めの上ぶた・つり金具・
+    ダイヤル温度計・油面計・排油弁・接地端子。タンクの上面の高さを返す"""
+    tank_m, steel, base_m, black, green, glass = mats
+    zt = z_base + base_h
+    # 架台：チャンネル 2 本と、そのあいだの台
+    for sx in (-1, 1):
+        K.box(name + "__skid%d" % (0 if sx < 0 else 1), 60, d + 40, base_h, at=(cx + sx * (w / 2 - 70), cy, z_base), bevel=3, material=base_m)
+    K.box(name + "__stand", w - 40, d - 60, 18, at=(cx, cy, zt - 18), material=base_m)
+    # タンク（芯の部分）
+    K.box(name, w - 120, d - 120, h, at=(cx, cy, zt), bevel=6, material=tank_m)
+    # 波形の放熱ひだ（前後と左右）。前面のまん中は銘板のために平らに残す
+    fins = []
+    pitch, fin_h, fin_d = 34.0, h - 150, 52.0
+    n = int((w - 140) // pitch)
+    for k in range(n + 1):
+        x = cx - (w - 140) / 2 + k * pitch
+        for side in (-1, 1):
+            if side < 0 and abs(x - cx) < plate_size[0] / 2 + 20:
+                continue
+            fins.append(K.box("finfb%d%d" % (k, side), 7, fin_d, fin_h, at=(x, cy + side * ((d - 120) / 2 + fin_d / 2 - 2), zt + 70), bevel=2, material=tank_m))
+    m = int((d - 140) // pitch)
+    for k in range(m + 1):
+        y = cy - (d - 140) / 2 + k * pitch
+        for side in (-1, 1):
+            fins.append(K.box("finlr%d%d" % (k, side), fin_d, 7, fin_h, at=(cx + side * ((w - 120) / 2 + fin_d / 2 - 2), y, zt + 70), bevel=2, material=tank_m))
+    # ひだの上下のふち（帯）
+    for zz in (zt + 60, zt + 70 + fin_h):
+        fins.append(K.frame("finband%d" % int(zz), w - 10, d - 10, 12, 60, at=(cx, cy, zz), bevel=6, material=tank_m))
+    K.join(name + "__fins", fins)
+    # 上ぶた（フランジ）とボルト
+    K.box(name + "__cover", w - 90, d - 90, 22, at=(cx, cy, zt + h - 4), bevel=5, material=tank_m)
+    bolts = []
+    bw, bd = w - 110, d - 110
+    for k in range(int(bw // 90) + 1):
+        x = cx - bw / 2 + k * bw / int(bw // 90)
+        for y in (cy - bd / 2, cy + bd / 2):
+            bolts.append(K.cyl("bt%d%d" % (k, int(y)), 7, 10, at=(x, y, zt + h + 18), material=steel, segs=6))
+    for k in range(1, int(bd // 90)):
+        y = cy - bd / 2 + k * bd / int(bd // 90)
+        for x in (cx - bw / 2, cx + bw / 2):
+            bolts.append(K.cyl("bl%d%d" % (k, int(x)), 7, 10, at=(x, y, zt + h + 18), material=steel, segs=6))
+    K.join(name + "__bolts", bolts)
+    # つり金具（4 すみ）
+    for i, (sx, sy) in enumerate(((-1, -1), (1, -1), (-1, 1), (1, 1))):
+        K.box(name + "__lug%d" % i, 50, 12, 60, at=(cx + sx * (w / 2 - 80), cy + sy * (d / 2 - 60), zt + h + 10), bevel=4, material=tank_m)
+    # 銘板（前面のまん中の平らな所）
+    top = zt + h + 18
+    pw, ph = plate_size
+    K.box(name + "__platebase", pw + 16, 4, ph + 16, at=(cx, cy - (d - 120) / 2 - 2, zt + h - 150 - ph / 2 - 8), material=steel)
+    front_label(name + "__plate", pw, ph, (cx, cy - (d - 120) / 2 - 5, zt + h - 150), plate_mat)
+    # ダイヤル温度計（前面左上）
+    dx = cx - pw / 2 - 10
+    K.cyl(name + "__thermo", 34, 24, at=(cx, cy - (d - 120) / 2 - 22, zt + h - 70), axis="Y", material=black, segs=28, origin="center")
+    front_label(name + "__thermo_face", 54, 54, (cx, cy - (d - 120) / 2 - 35, zt + h - 70), dial_mat)
+    # 油面計（右上の小窓）と排油弁（左下）
+    K.box(name + "__oilgauge", 26, 14, 70, at=(cx + pw / 2 - 20, cy - (d - 120) / 2 - 8, zt + h - 120), bevel=3, material=glass)
+    K.cyl(name + "__drain", 14, 40, at=(cx - pw / 2 + 30, cy - (d - 120) / 2 - 20, zt + 50), axis="Y", material=steel, segs=16, origin="center")
+    K.cyl(name + "__drain_cap", 18, 10, at=(cx - pw / 2 + 30, cy - (d - 120) / 2 - 44, zt + 50), axis="Y", material=steel, segs=6, origin="center")
+    # 接地端子（右下。緑の線）
+    K.box(name + "__earth", 40, 14, 30, at=(cx + pw / 2 - 10, cy - (d - 120) / 2 - 7, zt + 40), material=green)
+    return top
 
 
 # =================================================================
@@ -392,29 +476,37 @@ def build_cubicle():
     K.empty("port_earth", (lx - 200, EARTH_Y - 10, EARTH_Z + 25), rot_deg=(90, 0, 0))
 
     # ---- 変圧器盤の中：三相変圧器・単相変圧器（高圧カットアウト経由）・低圧配電盤 ----
-    K.box("part_transformer", 640, 480, 820, at=(tx, ty, z0 + 120), bevel=10, material=tr_m)
-    K.box("part_transformer__stand", 600, 420, 120, at=(tx, ty, z0), material=base_m)
-    fins = [K.box("fin%d" % k, 8, 120, 620, at=(tx - 270 + k * 60, ty - 300, z0 + 220), material=tr_m) for k in range(10)]
-    K.join("part_transformer__fins", fins)
-    front_label("part_transformer__plate", 220, 95, (tx + 150, ty - 362, z0 + 720), K.mat("cub_plate_tr3", image=tex("cubicle", "plate_tr3.png")))
+    brass = K.mat("brass", "#b8913a", metal=0.85, rough=0.35)
+    glass = K.mat("oil_glass", "#3d4a3a", metal=0.2, rough=0.15)
+    dial_m = K.mat("cub_dial", image=tex("cubicle", "dial_thermo.png"))
+    tr_mats = (tr_m, steel, base_m, K.mat("dial_black", "#202326", rough=0.4), earth_m, glass)
+    bmats = (porcelain, steel, brass)
+    top3 = oil_transformer("part_transformer", tx, ty, 660, 520, 700, z0, 120, tr_mats,
+                           K.mat("cub_plate_tr3", image=tex("cubicle", "plate_tr3.png")), dial_m)
+    # 高圧ブッシング 3 本（上の端子＝母線の下端の高さ tr_top + 160）
     for ph in "RST":
-        K.cyl("part_transformer__hv_%s" % ph, 30, 160, at=(hv_x[ph], by, tr_top), material=porcelain, segs=24)
+        bushing("part_transformer__hv_%s" % ph, (hv_x[ph], by, top3), tr_top + 160 - top3, 26, 3, bmats)
+    # 低圧ブッシング u・v・w・o と銅帯の端子
     lv_x = [tx - 240 + k * 160 for k in range(4)]
     for k, x in enumerate(lv_x):
-        K.cyl("part_transformer__lv%d" % k, 24, 110, at=(x, ty - 140, tr_top), material=porcelain, segs=24)
+        bushing("part_transformer__lv%d" % k, (x, ty - 140, top3), tr_top + 110 - top3, 30, 1, bmats, stud_r=12, stud_h=30)
+        K.box("part_transformer__lv%d_pad" % k, 50, 60, 10, at=(x, ty - 140, tr_top + 96), material=copper)
         if k < 3:   # 低圧ケーブル（上の配電盤へ）
-            K.cyl("part_lv_cable__3_%d" % k, 16, 1700 - (tr_top + 110), at=(x, ty - 140, tr_top + 110), material=black, segs=14)
-            K.cyl("part_lv_cable__3_%d_run" % k, 16, 640 - (ty - 140), at=(x, ty - 140, 1700), axis="Y", material=black, segs=14)
+            # 上へ立ち上げ → 高圧の母線の下をくぐって奥へ → 低圧配電盤の下の配線ダクトへ入る
+            K.cyl("part_lv_cable__3_%d" % k, 16, 1250 - (tr_top + 106), at=(x, ty - 140, tr_top + 106), material=black, segs=14)
+            K.cyl("part_lv_cable__3_%d_run" % k, 16, 600 - (ty - 140), at=(x, ty - 140, 1250), axis="Y", material=black, segs=14)
+            K.cyl("part_lv_cable__3_%d_up" % k, 16, 1665 - 1250, at=(x, 600, 1250), material=black, segs=14)
+        else:       # 中性点（o）は B 種接地へ
+            K.cyl("part_lv_cable__3_e", 10, tr_top + 100 - z0, at=(x + 30, ty - 140, z0), material=earth_m, segs=12)
 
     t1x, t1y = 950.0, 350.0
     t1_top = z0 + 100 + 600
-    K.box("part_transformer1", 380, 300, 600, at=(t1x, t1y, z0 + 100), bevel=8, material=tr_m)
-    K.box("part_transformer1__stand", 340, 260, 100, at=(t1x, t1y, z0), material=base_m)
-    front_label("part_transformer1__plate", 180, 78, (t1x, t1y - 152, z0 + 520), K.mat("cub_plate_tr1", image=tex("cubicle", "plate_tr1.png")))
+    top1 = oil_transformer("part_transformer1", t1x, t1y, 420, 360, 520, z0, 100, tr_mats,
+                           K.mat("cub_plate_tr1", image=tex("cubicle", "plate_tr1.png")), dial_m, plate_size=(170, 74))
     pcz = 1150.0
     for k, x in enumerate((t1x - 90, t1x + 90)):
-        K.cyl("part_transformer1__hv%d" % k, 24, 110, at=(x, t1y, t1_top), material=porcelain, segs=20)
-        K.cyl("part_transformer1__lv%d" % k, 20, 90, at=(x, t1y + 100, t1_top), material=porcelain, segs=20)
+        bushing("part_transformer1__hv%d" % k, (x, t1y, top1), t1_top + 110 - top1, 22, 2, bmats)
+        bushing("part_transformer1__lv%d" % k, (x, t1y + 100, top1), t1_top + 90 - top1, 24, 1, bmats, stud_r=10, stud_h=28)
         # 高圧カットアウト（PC）：白い磁器の箱。中に筒形のヒューズ
         K.box("part_pc%d" % k, 90, 120, 230, at=(x, t1y, pcz), bevel=10, material=porcelain)
         K.box("part_pc%d__lid" % k, 70, 14, 150, at=(x, t1y - 66, pcz + 40), bevel=4, material=K.mat("pc_lid", "#f6f3ea", rough=0.3))
@@ -430,25 +522,57 @@ def build_cubicle():
     K.cyl("part_pc_tap__T_run", 9, t1x + 90 - hv_x["T"], at=(hv_x["T"], t1y, 1520), axis="X", material=K.mat("kip_white"), segs=12)
     K.cyl("part_pc_tap__T_dn", 9, 1520 - (pcz + 230), at=(t1x + 90, t1y, pcz + 230), material=K.mat("kip_white"), segs=12)
     for k, x in enumerate((t1x - 90, t1x + 90)):
-        K.cyl("part_lv_cable__1_%d" % k, 14, 1720 - (t1_top + 90), at=(x, t1y + 100, t1_top + 90), material=black, segs=14)
-        K.cyl("part_lv_cable__1_%d_run" % k, 14, 640 - (t1y + 100), at=(x, t1y + 100, 1720), axis="Y", material=black, segs=14)
+        K.cyl("part_lv_cable__1_%d" % k, 14, 1600 - (t1_top + 90), at=(x, t1y + 100, t1_top + 90), material=black, segs=14)
+        K.cyl("part_lv_cable__1_%d_run" % k, 14, 600 - (t1y + 100), at=(x, t1y + 100, 1600), axis="Y", material=black, segs=14)
+        K.cyl("part_lv_cable__1_%d_up" % k, 14, 1665 - 1600, at=(x, 600, 1600), material=black, segs=14)
 
     # 低圧配電盤（奥の壁の上。配線用遮断器 MCCB が並ぶ）
+    #   左から 動力主幹・動力1・動力2 ｜ 電灯主幹・電灯1・電灯2・予備。上に母線、下に配線ダクト
     panel_y = CY_BACK - WALL - 20
-    K.box("part_lv_panel", 1100, 20, 500, at=(500, panel_y, 1650), material=K.mat("lv_panel", "#b9bcb4", rough=0.6))
-    front_label("part_lv_panel__plate", 300, 56, (500, panel_y - 12, 2105), K.mat("cub_plate_lv", image=tex("cubicle", "plate_lv.png")))
-    mccb_m = K.mat("mccb", "#2b2e31", rough=0.5)
-    tog_m = K.mat("mccb_toggle", "#f2f2ee", rough=0.4)
-    for k in range(7):
-        big = k == 0
-        w, h = (110, 190) if big else (80, 140)
-        x = 70 + k * 135
-        K.box("part_mccb__%d" % k, w, 70, h, at=(x, panel_y - 45, 1780), bevel=4, material=mccb_m)
-        # レバー（入＝上、切＝下。ゲームでは X 軸まわりに倒す）
-        lg = K.group("part_mccb_lever__%d" % k, at=(x, panel_y - 80, 1780 + h / 2))
-        K.box("part_mccb_lever__%d_bar" % k, 18 if big else 14, 14, 34, at=(0, -7, 0), material=tog_m, parent=lg)
-    # 低圧の母線（配電盤の裏へ入るところ）
-    K.box("part_lv_bus", 1000, 30, 40, at=(500, panel_y - 20, 1690), material=copper)
+    K.box("part_lv_panel", 1100, 20, 520, at=(500, panel_y, 1640), bevel=4, material=K.mat("lv_panel", "#c4c7c0", rough=0.6))
+    front_label("part_lv_panel__plate", 300, 56, (500, panel_y - 12, 2125), K.mat("cub_plate_lv", image=tex("cubicle", "plate_lv.png")))
+    duct_m = K.mat("duct_gray", "#8e9296", rough=0.7)
+    K.box("part_lv_panel__duct", 1140, 60, 60, at=(520, panel_y - 40, 1660), bevel=3, material=duct_m)
+    slots = [K.box("sl%d" % k, 8, 4, 30, at=(-30 + k * 30, panel_y - 71, 1665), material=K.mat("duct_dark", "#5b5f63")) for k in range(38)]
+    K.join("part_lv_panel__duct_slots", slots)
+    body_m = K.mat("mccb_body", "#3a3e43", rough=0.45)
+    face_m = K.mat("mccb_face", "#53585e", rough=0.4)
+    slot_m = K.mat("mccb_slot", "#15171a", rough=0.6)
+    lever_m = K.mat("mccb_lever", "#f1efe8", rough=0.35)
+    trip_m = K.mat("mccb_trip", "#d4302a", rough=0.4)
+    screw_m = K.mat("mccb_screw", "#cfd3d6", metal=0.9, rough=0.3)
+    tag_m = K.mat("cub_mccb_tags", image=tex("cubicle", "mccb_tags.png"))
+    rate_m = K.mat("cub_mccb_rate", image=tex("cubicle", "mccb_rate.png"))
+    wire_cols = {"R": red, "S": white, "T": blue}
+    layout = [(70, True), (195, False), (310, False), (470, True), (595, False), (710, False), (825, False)]
+    zc = 1950.0                       # MCCB の上端の高さ
+    by_ = panel_y - 10                # 取付面
+    for k, (x, big) in enumerate(layout):
+        w, h = (120, 200) if big else (90, 150)
+        zm = zc - h / 2               # MCCB の中心の高さ
+        fy = by_ - 75                 # 本体の前面
+        K.box("part_mccb__%d" % k, w, 75, h, at=(x, by_ - 37.5, zc - h), bevel=5, material=body_m)
+        K.box("part_mccb__%d_face" % k, w * 0.78, 16, h * 0.56, at=(x, fy - 7, zm - h * 0.28), bevel=4, material=face_m)
+        K.box("part_mccb__%d_slot" % k, w * 0.26, 4, h * 0.3, at=(x, fy - 16, zm - h * 0.15), bevel=2, material=slot_m)
+        K.cyl("part_mccb__%d_trip" % k, 5, 5, at=(x + w * 0.27, fy - 16, zm - h * 0.2), axis="Y", material=trip_m, segs=12, origin="center")
+        front_label("part_mccb__%d_rate" % k, w * 0.66, w * 0.66 * 0.3, (x, fy - 16, zm + h * 0.21), rate_m,
+                    uv=(0, 0.5, 1, 1) if big else (0, 0, 1, 0.5))
+        for j in range(3):
+            px_ = x + (j - 1) * w * 0.28
+            for zz in (zc - 16, zc - h + 16):
+                K.cyl("part_mccb__%d_sc%d_%d" % (k, j, int(zz)), 7, 4, at=(px_, fy - 1, zz), axis="Y", material=screw_m, segs=10, origin="center")
+            # 負荷側の電線（下の配線ダクトへ）
+            K.cyl("part_mccb__%d_w%d" % (k, j), 5, (zc - h) - 1715, at=(px_, by_ - 35, 1715), material=wire_cols["RST"[j]], segs=10)
+        # 回路名の札（配線ダクトの前面）
+        front_label("part_mccb__%d_tag" % k, max(w, 100), 28, (x, panel_y - 72, 1690), tag_m, uv=(0, 1 - (k + 1) / 7, 1, 1 - k / 7))
+        # レバー：原点＝溝の中の軸。前（-Y）へ突き出す。X 軸まわりに上へ倒すと入・下へ倒すと切
+        lg = K.group("part_mccb_lever__%d" % k, at=(x, fy - 12, zm))
+        K.box("part_mccb_lever__%d_stem" % k, w * 0.2, 34, 14, at=(0, -17, -7), bevel=2, material=lever_m, parent=lg)
+        K.box("part_mccb_lever__%d_grip" % k, w * 0.26, 10, 18, at=(0, -36, -9), bevel=3, material=lever_m, parent=lg)
+    # 電源側の銅帯（変圧器からの低圧ケーブルを受けて、各 MCCB の上へ）
+    K.box("part_lv_bus", 1000, 30, 40, at=(450, panel_y - 25, 2030), material=copper)
+    for k, (x, big) in enumerate(layout):
+        K.box("part_lv_bus__drop%d" % k, 36, 10, 2030 - zc, at=(x, panel_y - 30, zc), material=copper)
     K.empty("port_mount", (0, 0, 0), rot_deg=(180, 0, 0))
 
     for ob in bpy.context.scene.objects:
