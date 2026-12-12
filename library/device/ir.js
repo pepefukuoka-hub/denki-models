@@ -8,7 +8,7 @@ const IDLE = (r) => ({ ...OFF, range: r, text: r === 'V' ? '0' : r === 'Ω' ? '-
 export const DEVICE = {
   id: 'ir',
   name: '絶縁抵抗計（デジタル）',
-  lead: '電線と大地の間に直流の電圧をかけて、絶縁抵抗を MΩ で測る測定器です。番号を押すと、その部分が何をするところかが出ます。',
+  lead: '電線と大地の間に直流の電圧をかけて、絶縁抵抗を MΩ で測る測定器です。3D の部品か右の一覧を押すと、その部分が光って、何をするところかが出ます。',
   make: async () => makeInsulationTester(),
   initial: { ...IDLE(250) },
   camera: { pos: [0.08, 0.12, 0.42], target: [0, 0.06, 0], dir: [0.15, 0.25, 1], near: 0.2, min: 0.12, max: 0.8 },

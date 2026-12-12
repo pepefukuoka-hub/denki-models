@@ -5,9 +5,9 @@ let M = null;
 export const DEVICE = {
   id: 'er',
   name: '接地抵抗計（アナログ）',
-  lead: '接地極と大地の間の抵抗を、補助の接地棒 2 本を使って測る測定器です（3 極法）。番号を押すと、その部分が何をするところかが出ます。',
+  lead: '接地極と大地の間の抵抗を、補助の接地棒 2 本を使って測る測定器です（3 極法）。3D の部品か右の一覧を押すと、その部分が光って、何をするところかが出ます。',
   make: async () => { M = createEarthTester(); const pos = (v, dy = 0.012) => [v.x, v.y + dy, v.z];
-    // 番号の位置は模型から取る
+    // 部品の位置は模型から取る
     DEVICE.parts.forEach((p) => { if (p.from) p.at = p.from(M, pos); });
     return { root: M.root, ready: Promise.resolve(), set: (o) => M.set(o) };
   },

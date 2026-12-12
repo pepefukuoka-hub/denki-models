@@ -12,57 +12,62 @@
     }
   }
   </script>
+  <!-- 見た目は 3D ビューア（library/view.html）とそろえる：全面の3D、右に説明の欄 -->
   <style>
+    :root { --panel:#17262f; --text:#e5edf0; --muted:#a6bdc7; --accent:#f3c44e; --border:#354752; --header-h:64px; }
     * { box-sizing:border-box; }
-    html, body { margin:0; height:100%; }
-    body { background:#0d171d; color:#e5edf0; font:15px/1.7 system-ui,-apple-system,'Noto Sans JP',sans-serif; display:flex; flex-direction:column; }
-    header { min-height:60px; display:flex; align-items:center; gap:14px; padding:6px 20px; background:#111e26; border-bottom:1px solid #30404a; }
-    header a { color:#a5d9e3; text-decoration:none; font-size:14px; white-space:nowrap; }
-    .brand { font-weight:750; letter-spacing:.04em; }
-    .eyebrow { font-size:11px; letter-spacing:.16em; color:#90b0be; }
-    main { flex:1; min-height:0; display:grid; grid-template-columns:minmax(0,1.4fr) minmax(340px,1fr); gap:18px; padding:18px; }
-    #stage { position:relative; min-height:0; border:1px solid #3b4c57; border-radius:16px; overflow:hidden; background:radial-gradient(ellipse at 50% 45%,#314752,#192b36 65%,#15232c); }
+    html, body { margin:0; height:100%; overflow:hidden; }
+    body { background:#0d171d; color:var(--text); font:15px/1.65 system-ui,-apple-system,'Noto Sans JP',sans-serif; }
+    header { height:var(--header-h); display:flex; align-items:center; gap:12px; padding:0 18px; background:#111e26; border-bottom:1px solid #30404a; }
+    header a.back { color:#a5d9e3; text-decoration:none; white-space:nowrap; font-size:14px; }
+    .brand { font-weight:750; letter-spacing:.04em; white-space:nowrap; }
+    header select, header button { font:inherit; font-size:14px; color:inherit; }
+    header select { background:#24343e; border:1px solid #41535e; border-radius:8px; padding:6px 8px; max-width:42vw; min-width:0; }
+    header button { background:#24343e; border:1px solid #41535e; border-radius:8px; padding:6px 12px; cursor:pointer; white-space:nowrap; }
+    .spacer { flex:1; }
+    main { display:flex; height:calc(100% - var(--header-h)); }
+    #stage { position:relative; flex:1; min-width:0; }
     #stage canvas { display:block; width:100%; height:100%; touch-action:none; }
-    .pins { position:absolute; inset:0; pointer-events:none; }
-    .pin { pointer-events:auto; width:26px; height:26px; border-radius:50%; border:2px solid #fff; background:#e07a00; color:#fff; font:700 13px/1 system-ui,sans-serif; cursor:pointer; padding:0; box-shadow:0 1px 4px rgba(0,0,0,.5); }
-    .pin.on { background:#f3c44e; color:#17232a; transform:scale(1.25); }
-    #status { position:absolute; left:14px; bottom:14px; color:#cfe0e6; font-size:13px; }
-    #panel { overflow-y:auto; background:#17262f; border:1px solid #354752; border-radius:14px; padding:20px 22px; }
-    .kicker { color:#edc34f; font-size:12px; letter-spacing:.1em; }
-    h1 { font-size:22px; margin:4px 0 6px; }
-    h2 { font-size:18px; margin:0 0 6px; display:inline; }
-    h3 { font-size:13px; letter-spacing:.1em; color:#edc34f; margin:20px 0 6px; }
-    p { margin:6px 0; color:#cfe0e6; }
-    .lead { color:#eff5f7; }
-    .muted { font-size:13px; color:#a6bdc7; }
-    .small { font-size:12px; margin-top:18px; }
-    .detail { background:#101d25; border:1px solid #354651; border-radius:10px; padding:12px 14px; margin-top:12px; }
-    .dno { display:inline-grid; place-items:center; width:26px; height:26px; border-radius:50%; background:#f3c44e; color:#17232a; font-weight:800; margin-right:8px; vertical-align:2px; }
-    .note { background:#213641; border-left:3px solid #60bec5; padding:8px 12px; border-radius:4px; font-size:14px; }
-    button { font:inherit; color:inherit; border:1px solid #41535e; background:#24343e; border-radius:9px; padding:7px 13px; min-height:40px; cursor:pointer; }
-    button:hover { background:#344952; }
-    .tries { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
-    .tries button { background:#f3c44e; color:#17232a; border-color:#f3c44e; font-weight:700; }
-    .say { min-height:3.4em; font-size:14px; color:#f1e6c3; }
-    ol.parts { margin:0; padding-left:1.6em; }
-    ol.parts button { border:none; background:none; padding:2px 0; min-height:0; color:#a5d9e3; text-align:left; }
-    ol.parts button.on { color:#f3c44e; font-weight:700; }
-    .actions { display:flex; gap:8px; margin-top:12px; flex-wrap:wrap; }
-    a.go { display:inline-block; margin-top:4px; padding:9px 14px; border-radius:9px; background:#24343e; border:1px solid #6b5a2a; color:#f3c44e; text-decoration:none; font-weight:700; }
-    ul.basis { margin:0; padding-left:1.2em; font-size:13px; color:#cfe0e6; }
-    @media (max-width:760px) {
-      main { display:flex; flex-direction:column; padding:10px; gap:10px; }
-      #stage { flex:none; height:46vh; }
-      #panel { flex:none; }
-      body { height:auto; }
-      html, body { height:auto; }
+    .tags { position:absolute; inset:0; pointer-events:none; }
+    .tag { font-size:12px; font-weight:700; color:#17232a; background:#f3c44e; padding:2px 8px; border-radius:4px; white-space:nowrap; box-shadow:0 1px 4px rgba(0,0,0,.45); transform:translateY(-18px); }
+    #status { position:absolute; left:12px; bottom:12px; color:#ddd; font-size:12px; background:rgba(0,0,0,.45); padding:4px 8px; border-radius:4px; pointer-events:none; }
+    #panel { width:400px; max-width:42vw; overflow-y:auto; background:var(--panel); border-left:1px solid var(--border); padding:16px 20px 40px; font-size:14px; }
+    #panel h2 { font-size:20px; margin:2px 0 6px; line-height:1.45; }
+    #panel h3 { font-size:13px; letter-spacing:.1em; color:var(--accent); margin:20px 0 6px; }
+    #panel p { color:#cfe0e6; margin:6px 0; }
+    #panel .category { color:var(--muted); font-size:12px; }
+    #panel .empty { color:var(--muted); }
+    #panel ul { margin:0; padding-left:1.2em; color:#d6e4e9; }
+    #panel .part-detail { background:#213641; border-left:3px solid #60bec5; padding:10px 12px; border-radius:4px; }
+    #panel .part-detail .label { font-weight:bold; color:#fff; font-size:15px; }
+    #panel .note { background:#2a2a1c; border-left:3px solid #e0a43a; padding:6px 10px; border-radius:4px; font-size:13px; }
+    #panel button.part-link { font:inherit; background:none; border:none; padding:0; color:#a5d9e3; cursor:pointer; text-align:left; }
+    #panel button.part-link.active { color:var(--accent); font-weight:bold; }
+    #panel .mech-actions { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+    #panel .mech-actions button { font:inherit; font-size:14px; padding:6px 12px; min-height:38px; border-radius:9px; border:1px solid #f3c44e; background:#f3c44e; color:#17232a; font-weight:700; cursor:pointer; }
+    #panel .mech-say { margin-top:8px; font-size:13px; min-height:1.7em; color:#f1e6c3; }
+    #panel .row { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+    #panel .row button { font:inherit; font-size:13px; padding:5px 12px; border-radius:8px; border:1px solid #41535e; background:#24343e; color:inherit; cursor:pointer; }
+    #panel a.go { display:inline-block; margin-top:4px; padding:9px 14px; border-radius:9px; background:#24343e; border:1px solid #6b5a2a; color:#f3c44e; text-decoration:none; font-weight:700; }
+    #panel .basis { font-size:13px; }
+    #panel .small { font-size:12px; color:var(--muted); margin-top:18px; }
+    @media (max-width:720px) {
+      .brand { display:none; }
+      header { gap:8px; padding:0 8px; }
+      header select { max-width:46vw; }
+      main { flex-direction:column; }
+      #stage { flex:none; height:52%; }
+      #panel { width:100%; max-width:none; flex:1; border-left:none; border-top:1px solid var(--border); padding-bottom:calc(40px + env(safe-area-inset-bottom)); }
     }
   </style>
 </head>
 <body>
   <header>
-    <a href="../">← 機器一覧</a>
-    <div><div class="eyebrow">各部の名前</div><div class="brand" id="title">機器</div></div>
+    <a class="back" href="../">← 機器一覧</a>
+    <span class="brand">電気機器ライブラリ</span>
+    <select id="dev-select" aria-label="機器を選ぶ"></select>
+    <span class="spacer"></span>
+    <button id="reset-view" type="button">視点を戻す</button>
   </header>
   <main>
     <div id="stage"><div id="status">読み込み中…</div></div>

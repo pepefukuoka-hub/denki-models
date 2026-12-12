@@ -172,6 +172,6 @@ export function createEarthTester() {
   set({ sw: 'O', dial: 10 });
   const term = k => TERM[k].clone();
   const mount = { face: V(0, FH, 0), dial: dial.position.clone(), btn: btn.position.clone(), meter: V(fx(MW.x + MW.w / 2), FH, fz(MW.y + MW.h / 2)),
-    sw: V(fx(44), FH + 0.006, fz(114.5)), zero: zero.position.clone(), index: V(fx(DC.x), FH + 0.005, fz(DC.y - DR + 4)) };   // ライブラリの「各部の名前」の番号の位置
+    sw: V(fx(44), FH + 0.006, fz(114.5)), zero: zero.position.clone(), index: V(fx(DC.x), FH + 0.005, fz(DC.y - DR + 4)) };   // ライブラリの「各部の名前」の部品の位置
   return { root, set, term, mount, size: { W: BW, L: BL, H: BH }, dialU, dialR, dial, btn, hint, DIAL_RANGE };
 }
