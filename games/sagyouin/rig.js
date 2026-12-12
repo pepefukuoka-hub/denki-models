@@ -1,7 +1,7 @@
 // 機器の3Dと、作業の動き（かんたん試験から呼ぶ）
 //   キュービクル（models/cubicle, PF・S形）と PF付LBS（models/lbs-pf）：扉、低圧MCCBの入切、操作棒でLBSを入切
 //   短絡接地器具（models/earth-tool）：検電器・放電・接地側→電路側の取付、外すときは逆の順
-//   PAS（models/pas-cld）：操作ひもを引く、ハンドルと指針、「操作禁止」の札
+//   PAS（models/pas-cld）：操作ひもを引く、ハンドルと指針、「操作禁止」の札。昇柱して操作ハンドルを手で入れる
 //   SOG制御装置（models/dgcl-r3-j）の端子台と、試験器 RDF-2A（models/rdf-2a）をつなぐ試験コード
 // どの動きも Promise を返す（終わるまで待てる）。カメラの寄りは rig.cam に入れて main.js が追いかける。
 
@@ -380,6 +380,8 @@ export function createRig({ scene, loader, obstacles, getPlayer, CUB_AT, POLE, T
   // =========================================================
   let pas = null, P = {};
   const pasSt = { h: 28, p: 35, closed: true };
+  const pasGoal = { h: 28, p: 35 };   // 試験器シミュレータの PAS の状態（動きの途中でないときは、ここへ寄せる）
+  let pasBusy = false;
   const ropes = {};
   let tagMesh = null;
   rig.attachPas = (model) => {
@@ -409,6 +411,7 @@ export function createRig({ scene, loader, obstacles, getPlayer, CUB_AT, POLE, T
   const GRIP_Y = 1.75;
   function updatePas() {
     if (!pas) return;
+    if (!pasBusy) { pasSt.h += (pasGoal.h - pasSt.h) * 0.2; pasSt.p += (pasGoal.p - pasSt.p) * 0.2; }
     if (P.part_operating_handle) P.part_operating_handle.rotation.set(0, 0, -pasSt.h * DEG);
     if (P.part_position_indicator) P.part_position_indicator.rotation.set(0, 0, -pasSt.p * DEG);
     for (const r of Object.values(ropes)) {
@@ -424,6 +427,7 @@ export function createRig({ scene, loader, obstacles, getPlayer, CUB_AT, POLE, T
     if (tagMesh && ropes.open) { const gp = ropes.open.grip.position; tagMesh.position.set(gp.x, gp.y - 0.2, gp.z + 0.03); }
   }
   rig.pas = async (close) => {
+    pasBusy = true;
     const r = ropes[close ? 'close' : 'open'];
     focusAt(V(POLE.x, 4.4, POLE.z + 0.4), V(3.4, -1.6, 6.5));
     await wait(0.8);
@@ -434,11 +438,15 @@ export function createRig({ scene, loader, obstacles, getPlayer, CUB_AT, POLE, T
     sfx.clunk();
     await tween(0.25, (k) => { pasSt.h = h0 + (h1 - h0) * k; pasSt.p = p0 + (p1 - p0) * k; });
     pasSt.closed = close;
+    pasGoal.h = h1; pasGoal.p = p1;
+    pasBusy = false;
     await tween(0.5, (k) => { if (r) r.pull = 0.5 + k * 0.5; });
     if (r) r.pull = 0;
     focusAt(pas ? wpos(pas).add(V(0, 0.15, 0)) : V(POLE.x, 7.5, POLE.z), V(1.2, -0.4, 2.6));
     await wait(1.4);
   };
+  /** 地上から PAS を見上げる（開放したのを見る） */
+  rig.focusPas = () => focusAt(pas ? wpos(pas) : V(POLE.x, 7.4, POLE.z + 0.45), V(1.8, -1.2, 3.6));
   rig.tag = async (show) => {
     if (!tagMesh) return;
     focusAt(V(POLE.x, 1.6, POLE.z + 0.45), V(1.0, 0.3, 2.0));
@@ -447,6 +455,121 @@ export function createRig({ scene, loader, obstacles, getPlayer, CUB_AT, POLE, T
     tagMesh.visible = show;
     await wait(0.8);
   };
+
+  // =========================================================
+  // 昇柱（足場ボルト・U字つり胴綱）と、PAS の操作ハンドルを手で操作
+  // =========================================================
+  // 電柱の −x 側（PAS の操作ハンドルの斜め後ろ）に取り付く。足の高さ top まで登る
+  const CLIMB = { x: POLE.x - 0.5, z: POLE.z + 0.1, top: 6.45 };
+  rig.CLIMB = CLIMB;
+  rig.onPole = false;
+  let belt = null;
+  function beltMesh() {
+    if (belt) return belt;
+    // 腰と電柱をまとめて回す楕円の輪（局所の +z が電柱の向き）
+    const pts = [];
+    for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2; pts.push(V(0.24 * Math.cos(a), 0, 0.26 + 0.45 * Math.sin(a))); }
+    belt = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 48, 0.014, 6, true), new THREE.MeshLambertMaterial({ color: '#e8a317' }));
+    belt.visible = false;
+    scene.add(belt);
+    return belt;
+  }
+  const faceYaw = (x, z) => Math.atan2(x - CLIMB.x, z - CLIMB.z);
+  /** 昇柱（up=true）・降柱（false）。胴綱を掛けたまま、足場ボルトで上り下りする */
+  rig.climb = async (up) => {
+    const pl = getPlayer(); if (!pl) return;
+    const b = beltMesh();
+    const yawPole = faceYaw(POLE.x, POLE.z);
+    const c = pl.climb ?? { pos: pl.root.position.clone(), yaw: yawPole, rate: 0, work: false };
+    pl.climb = c;
+    const follow = () => {
+      const y = c.pos.y;
+      b.position.set(c.pos.x, y + 0.95, c.pos.z); b.rotation.y = yawPole;
+      focusAt(V(POLE.x - 0.2, y + 1.1, POLE.z + 0.1), V(-2.4, 0.4, 3.0));
+    };
+    everyFrame.push(follow);
+    if (up) {
+      // 電柱の足元へ寄って、胴綱を掛ける
+      const p0 = c.pos.clone();
+      await tween(0.5, (k) => { c.pos.set(p0.x + (CLIMB.x - p0.x) * ease(k), 0, p0.z + (CLIMB.z - p0.z) * ease(k)); c.yaw = yawPole; });
+      sfx.click(); b.visible = true;
+      await wait(0.4);
+    } else {
+      c.yaw = yawPole; c.work = false;
+    }
+    const y0 = c.pos.y, y1 = up ? CLIMB.top : 0, dur = Math.abs(y1 - y0) / 1.3;
+    c.rate = 1.3;
+    await tween(dur, (k) => { c.pos.y = y0 + (y1 - y0) * k; });
+    c.rate = 0;
+    rig.onPole = up;
+    if (!up) {
+      await wait(0.2);
+      sfx.click(); b.visible = false;
+      everyFrame.splice(everyFrame.indexOf(follow), 1);
+      pl.climb = null;
+      pl.root.position.y = 0;
+      await wait(0.3);
+    } else {
+      everyFrame.splice(everyFrame.indexOf(follow), 1);
+      await wait(0.3);
+    }
+  };
+  /** 柱の上から PAS を見る（表示器・動作表示） */
+  rig.lookPasTop = async (s = 1.2) => {
+    const pl = getPlayer();
+    const hp = P.part_operating_handle ? wpos(P.part_operating_handle) : V(POLE.x, 8.1, POLE.z + 0.68);
+    if (pl?.climb) { pl.climb.yaw = faceYaw(hp.x, hp.z); pl.climb.work = true; }
+    focusAt(pas ? wpos(pas).add(V(0, 0.1, 0.05)) : V(POLE.x, 7.5, POLE.z + 0.45), V(-0.9, 0.35, 1.5));
+    await wait(s);
+  };
+  /** 操作ハンドルを手で引く（'reset'＝「切」側いっぱいでリセット、'close'＝「入」側で投入） */
+  rig.pasHand = async (op) => {
+    await rig.lookPasTop(0.6);
+    pasBusy = true;
+    const h0 = pasSt.h;
+    if (op === 'reset') {
+      sfx.pull();
+      await tween(0.6, (k) => { pasSt.h = h0 + (-28 - h0) * ease(k); });
+      sfx.click();
+      pasGoal.h = -28; pasGoal.p = pasSt.p;
+    } else {
+      sfx.pull();
+      await tween(0.45, (k) => { pasSt.h = h0 + (28 - h0) * ease(k); });
+      sfx.clunk();
+      const p0 = pasSt.p;
+      await tween(0.25, (k) => { pasSt.p = p0 + (35 - p0) * k; });
+      pasSt.closed = true;
+      pasGoal.h = 28; pasGoal.p = 35;
+    }
+    pasBusy = false;
+    await wait(0.8);
+    const pl = getPlayer(); if (pl?.climb) pl.climb.work = false;
+  };
+
+  // =========================================================
+  // 試験器シミュレータ（SIM）の状態を 3D に映す：PAS の開閉、DGR・SO の動作表示
+  // =========================================================
+  let simKey = '';
+  const flagMat = {};
+  rig.syncSim = (st) => {
+    const key = [st.closed, st.needReset, st.gr, st.so].join();
+    if (key === simKey) return;
+    simKey = key;
+    // トリップしたあと（要リセット）は、指針は「切」、ハンドルは「入」の位置のまま
+    pasGoal.h = (st.closed || st.needReset) ? 28 : -28;
+    pasGoal.p = st.closed ? 35 : -35;
+    pasSt.closed = st.closed;
+    for (const k of ['dgr', 'so']) {
+      const o = D['part_flag_' + k]; if (!o) continue;
+      o.traverse((m) => {
+        if (!m.isMesh || !/flag_/.test(m.material.name)) return;
+        if (!flagMat[k]) flagMat[k] = { off: m.material, on: m.material.clone() };
+        flagMat[k].on.color.set('#ff7a00'); flagMat[k].on.emissive?.set('#5a2400');
+        m.material = st[k === 'dgr' ? 'gr' : 'so'] ? flagMat[k].on : flagMat[k].off;
+      });
+    }
+  };
+  rig.pasState = () => ({ ...pasSt });
 
   // =========================================================
   // SOG制御装置の端子台と試験コード
@@ -590,6 +713,11 @@ export function createRig({ scene, loader, obstacles, getPlayer, CUB_AT, POLE, T
     door.left = 0; door.right = 0; dg.door = 0;
     lbsSt.a = 0; mccbSt.a = 1; setMccb();
     pasSt.h = 28; pasSt.p = 35; pasSt.closed = true;
+    pasGoal.h = 28; pasGoal.p = 35; pasBusy = false;
+    simKey = '';
+    if (belt) belt.visible = false;
+    rig.onPole = false;
+    const pl = getPlayer(); if (pl?.climb) { pl.climb = null; pl.root.position.y = 0; }
     if (tagMesh) tagMesh.visible = false;
     for (const ph of Object.keys(phaseLeads)) { phaseLeads[ph].remove(); delete phaseLeads[ph]; }
     earthLead?.remove(); earthLead = null;

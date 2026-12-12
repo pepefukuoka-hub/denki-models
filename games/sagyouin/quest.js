@@ -155,13 +155,21 @@ export function createQuest(api) {
       law: '労働安全衛生規則 第339条第2項（通電する前に、感電の危険がないことと、短絡接地器具を外したことを確認）',
     },
     {
-      at: 'POLE', title: 'PAS を入れる',
-      go: '電柱の PAS へ。',
+      at: 'POLE', title: 'PAS を入れる（昇柱）',
+      go: '電柱へ。PAS は柱に昇って、操作ハンドルを手で入れます。',
       todo: [
         { t: '「操作禁止」の札を外す', act: () => rig.tag(false) },
-        { t: '操作ひも（赤）を引いて PAS を「入」', act: async () => { await rig.pas(true); SIM()?.pasRope('close'); } },
+        { t: 'フルハーネスを着け、U字つり胴ベルトを掛けて昇柱', act: () => rig.climb(true) },
+        { t: '表示器（指針）が「切」なのを確認', act: () => rig.lookPasTop(1.4) },
+        { t: '操作ハンドルを「入」側へ引いて投入', act: async () => {
+          const S = SIM();
+          if (S?.S.pas.needReset) { await rig.pasHand('reset'); S.pasOp('reset'); }   // トリップのあとは「切」側でリセットしてから
+          await rig.pasHand('close'); SIM()?.pasOp('close');
+        } },
+        { t: '表示器が「入（赤）」になったのを確かめて降柱', act: async () => { await rig.lookPasTop(1.0); await rig.climb(false); } },
       ],
-      done: 'PAS 入、表示器は「入（赤）」。',
+      done: 'PAS 入、表示器は「入（赤）」。昇降は 3点支持（両手両足のうち3つは柱・ボルトに）で、胴ベルトは掛けたまま移動します。',
+      law: '労働安全衛生規則 第518条第2項・第520条（高さ2m以上で作業床がないときは墜落制止用器具を使う）、第36条第41号（フルハーネスの特別教育）。墜落制止用器具の安全な使用に関するガイドライン（U字つり胴ベルトは作業姿勢を保つ器具。フルハーネス型と併用）',
     },
     {
       at: 'CUB', title: 'LBS を入れて、負荷を戻す',

@@ -162,6 +162,20 @@ const POLE = { x: 4, z: -7 };
     rig.attachDgcl(m);
     rig.setTerminal(DEFAULT_TERMINAL);   // ふだん（受電中）の端子台：既設の線がつながっている
   });
+  // 足場ボルト（地上 1.8m から上。昇る側の左右に互い違い）
+  {
+    const boltMat = new THREE.MeshLambertMaterial({ color: 0x8f969c });
+    const away = Math.atan2(-0.5, 0.1);   // 電柱から昇る人の側へ向かう角度（rig.CLIMB と合わせる）
+    for (let i = 0, y = 1.8; y < 7.0; i++, y += 0.45) {
+      const a = away + (i % 2 ? 1 : -1) * 1.15;
+      const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.24, 6), boltMat);
+      const r = 0.2 - 0.06 * (y / 11) + 0.1;
+      bolt.position.set(POLE.x + Math.sin(a) * r, y, POLE.z + Math.cos(a) * r);
+      bolt.rotation.set(Math.PI / 2, a, 0, 'YXZ');
+      bolt.castShadow = true;
+      scene.add(bolt);
+    }
+  }
   // 制御線（電柱に沿って下りてくる）
   const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 5.6, 6), new THREE.MeshLambertMaterial({ color: 0x222222 }));
   cable.position.set(POLE.x + 0.12, 4.4, POLE.z + 0.2);
@@ -453,6 +467,16 @@ function physics(w, dt, wantDir, wantSpeed) {
 }
 
 function controlPlayer(dt) {
+  if (player.climb) {
+    // 電柱につかまっている（昇柱・降柱・柱上の作業）：位置は rig が決める
+    const c = player.climb;
+    player.root.position.copy(c.pos);
+    let d = Math.atan2(Math.sin(c.yaw - player.root.rotation.y), Math.cos(c.yaw - player.root.rotation.y));
+    player.root.rotation.y += d * Math.min(1, dt * 8);
+    player.vel.set(0, 0, 0); player.vy = 0; player.grounded = true;
+    player.update(dt, { speed: 0, grounded: true, vy: 0, work: !!c.work, climb: c.rate });
+    return;
+  }
   if (working) {
     // 作業中：立ち位置にとどまり、機器のほうを向く
     const p = player.root.position;
@@ -654,6 +678,86 @@ document.getElementById('questBtn').addEventListener('click', () => {
   document.getElementById('help').classList.add('hide');
   quest.start();
 });
+
+// ---------- SOG制御装置の試験スイッチ（電柱の近くなら、いつでも押せる） ----------
+// 試験器シミュレータ（qsim）の中の制御装置を動かし、PAS の開放・動作表示を 3D に映す
+const sogBtn = document.getElementById('sogBtn');
+const sogPanel = document.getElementById('sogPanel');
+const sogStEl = document.getElementById('sogSt');
+let sogBusy = false, sogLoading = null;
+const nearPole = () => {
+  const p = player.root.position;
+  return Math.hypot(p.x - POLE.x, p.z - (POLE.z + 0.4)) < 2.2;
+};
+function sogEnsure() {
+  if (qsim.SIM) return Promise.resolve(qsim.SIM);
+  sogLoading = sogLoading || qsim.reload().then(() => { sogLoading = null; return qsim.SIM; });
+  return sogLoading;
+}
+/** シミュレータのループが止まっている（画面を隠した iframe など）ときに、時刻を進めておく */
+function sogNudge(S) {
+  try {
+    if (S.S.pas.openAt === null) return;
+    const now = qsim.frame.contentWindow.performance.now() / 1000;
+    if (now > S.S.pas.openAt + 0.25) S.step(now);   // ループが動いていれば、その前に開放している
+  } catch { /* 何もしない */ }
+}
+function sogRender() {
+  const S = qsim.SIM;
+  if (!S) { sogStEl.textContent = '制御装置を準備しています…'; return; }
+  const P = S.S.pas, f = S.S.relay.flags, lamp = S.sogLamps();
+  sogStEl.innerHTML = `電源表示灯：${lamp.power ? '<span class="on">● 点灯</span>' : '○ 消灯'}<br>`
+    + `動作表示：DGR ${f.gr ? '<span class="on">出</span>' : '―'}　SO ${f.so ? '<span class="on">出</span>' : '―'}<br>`
+    + `PAS：${P.closed ? '<span class="on">入（赤）</span>' : P.needReset ? '切（トリップ・要リセット）' : '切'}`;
+  const busy = sogBusy || (quest.active && document.body.classList.contains('qbusy'));
+  for (const b of sogPanel.querySelectorAll('button[data-sog]')) {
+    const k = b.dataset.sog;
+    b.disabled = busy || (k === 'climb' && (P.closed || quest.active)) || (k === 'reset:gr' && !f.gr) || (k === 'reset:so' && !f.so);
+  }
+}
+sogBtn.addEventListener('click', () => { sogPanel.hidden = false; sogBtn.hidden = true; sogEnsure().then(sogRender); sogRender(); });
+document.getElementById('sogClose').addEventListener('click', () => { sogPanel.hidden = true; });
+sogPanel.addEventListener('click', async (e) => {
+  const b = e.target.closest('button[data-sog]');
+  if (!b || b.disabled || sogBusy) return;
+  const [op, k] = b.dataset.sog.split(':');
+  const S = await sogEnsure();
+  if (!S) { toast('制御装置の準備ができていません'); return; }
+  sogBusy = true; sogRender();
+  try {
+    if (op === 'test') {
+      await rig.lookDgcl(0.5);
+      if (!S.sogPowered()) toast('制御装置に電源が来ていません（電源表示灯が消灯）。PAS が切だと内蔵VTからの電源も切れます');
+      S.sogTest(k);
+      rig.sfx.click();
+      await new Promise((r) => setTimeout(r, 400));
+      sogNudge(S);
+      if (!S.S.pas.closed) {
+        await new Promise((r) => setTimeout(r, 300));
+        rig.focusPas?.();
+      }
+      await new Promise((r) => setTimeout(r, 900));
+    } else if (op === 'reset') {
+      await rig.lookDgcl(0.4);
+      S.sogResetFlags(k); rig.sfx.click();
+      await new Promise((r) => setTimeout(r, 700));
+    } else if (op === 'climb') {
+      const f = S.S.relay.flags;
+      if (f.gr || f.so) { toast(`先に ${f.gr && f.so ? 'DGR と SO' : f.gr ? 'DGR' : 'SO'} の動作表示を記録して、表示復帰してください`); return; }
+      sogPanel.hidden = true;
+      await rig.climb(true);
+      await rig.lookPasTop(1.2);
+      if (S.S.pas.needReset) { await rig.pasHand('reset'); S.pasOp('reset'); }
+      await rig.pasHand('close'); S.pasOp('close');
+      await rig.lookPasTop(1.0);
+      await rig.climb(false);
+      toast(S.S.pas.closed ? 'PAS を入れました（表示器「入」）' : 'PAS が入りませんでした');
+    }
+  } finally {
+    sogBusy = false; rig.unfocus(); sogRender();
+  }
+});
+
 document.getElementById('workClose').addEventListener('click', () => { if (document.body.classList.contains('qsim')) panel.classList.remove('show'); else stopWork(); });
 document.getElementById('workMin').addEventListener('click', () => panel.classList.toggle('show'));
 
@@ -671,7 +775,7 @@ resize();
 const clock = new THREE.Clock();
 const lastTarget = new THREE.Vector3().copy(controls.target);
 const speedEl = document.getElementById('speed');
-let camSaved = null, camBack = 0;
+let camSaved = null, camBack = 0, sogT = 0;
 function tick() {
   const dt = Math.min(clock.getDelta(), 1 / 20);
   controlPlayer(dt);
@@ -680,6 +784,18 @@ function tick() {
 
   rig.update(dt);
   if (quest.active) quest.syncTerm();
+  // 試験器シミュレータの PAS・動作表示を 3D に映す。電柱の近くでは SOG の試験スイッチを出す
+  {
+    const S = qsim.SIM;
+    if (S?.S?.pas) {
+      sogNudge(S);
+      rig.syncSim({ closed: S.S.pas.closed, needReset: S.S.pas.needReset, gr: S.S.relay.flags.gr, so: S.S.relay.flags.so });
+    }
+    const near = nearPole() && !player.climb && !(working && !working.quest);
+    sogBtn.hidden = !near || !sogPanel.hidden || panel.classList.contains('show');
+    if (!near && !sogBusy) sogPanel.hidden = true;
+    if (!sogPanel.hidden && (sogT += dt) > 0.2) { sogT = 0; sogRender(); }
+  }
 
   // カメラは操作キャラを追いかける（ドラッグで回転、ホイール・ピンチで拡大）
   // 作業の動きの間は、手元に寄る（rig.cam）。終わったら元の距離に戻る
@@ -719,7 +835,7 @@ function tick() {
     if (qh) hintBtn.textContent = qh;
   } else {
     nearSpot = working ? working : findNearSpot();
-    hintBtn.hidden = !nearSpot || panel.classList.contains('show');
+    hintBtn.hidden = !nearSpot || panel.classList.contains('show') || !sogPanel.hidden;
     if (nearSpot) hintBtn.textContent = working ? `📋 ${working.name}の画面を開く` : `🔧 ${nearSpot.name}をする（E）`;
   }
   for (const s2 of SPOTS) s2.ring.material.opacity = 0.55 + 0.35 * Math.sin(performance.now() / 300);
@@ -733,4 +849,4 @@ function tick() {
 tick();
 
 // デバッグ・テスト用
-window.GAME = { quest, rig, qsim, PLACES, SPOTS, startWork, stopWork, get working() { return working; }, workers, get player() { return player; }, selectWorker, keys, stick, scene, camera };
+window.GAME = { quest, rig, qsim, sogEnsure, PLACES, SPOTS, startWork, stopWork, get working() { return working; }, workers, get player() { return player; }, selectWorker, keys, stick, scene, camera };

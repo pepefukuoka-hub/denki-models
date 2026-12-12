@@ -326,13 +326,16 @@ export function createWorker(def) {
     idleT: Math.random() * 10,
     lookYaw: 0,
     work: 0,         // 作業ポーズの重み 0〜1
+    climb: 0,        // 昇柱ポーズの重み 0〜1
+    climbPh: 0,      // 昇柱の手足の位相
   };
 
   const lerp = (a, b, t) => a + (b - a) * t;
   const clamp01 = (v) => Math.min(1, Math.max(0, v));
 
   /**
-   * st = { speed: 水平速度[m/s], grounded: bool, vy: 縦速度, work: 作業中なら true }
+   * st = { speed: 水平速度[m/s], grounded: bool, vy: 縦速度, work: 作業中なら true,
+   *        climb: 電柱につかまっているなら上下の速さ[m/s]（止まっていれば 0）。つかまっていなければ undefined }
    */
   function update(dt, st) {
     const speed = st.speed;
@@ -415,6 +418,32 @@ export function createWorker(def) {
         A.shoulder.rotation.x = lerp(A.shoulder.rotation.x, -1.05 + jig, wk);
         A.shoulder.rotation.z = lerp(A.shoulder.rotation.z, -A.sx * 0.28, wk);
         A.elbow.rotation.x = lerp(A.elbow.rotation.x, -0.55 - jig * 0.8, wk);
+      }
+    }
+
+    // 昇柱：足場ボルトに片足ずつ、手は交互に上のボルトをつかむ
+    anim.climb = lerp(anim.climb, st.climb !== undefined ? 1 : 0, 1 - Math.exp(-dt * 8));
+    const cw = anim.climb;
+    if (cw > 0.001) {
+      anim.climbPh += dt * Math.abs(st.climb || 0) * (Math.PI * 2) / 0.9;
+      const cp = anim.climbPh;
+      hips.position.y = lerp(hips.position.y, HIP_Y, cw);
+      torso.rotation.x = lerp(torso.rotation.x, 0.08, cw);
+      torso.rotation.y = lerp(torso.rotation.y, 0, cw);
+      neck.rotation.x = lerp(neck.rotation.x, st.work ? 0.1 : -0.3, cw);
+      for (const L of legs) {
+        const s = Math.sin(cp + (L.sx < 0 ? 0 : Math.PI));
+        L.hip.rotation.x = lerp(L.hip.rotation.x, -0.55 - 0.45 * s, cw);
+        L.knee.rotation.x = lerp(L.knee.rotation.x, 0.85 + 0.55 * s, cw);
+        L.ankle.rotation.x = lerp(L.ankle.rotation.x, -0.3, cw);
+      }
+      if (!st.work) {
+        for (const A of arms) {
+          const s = Math.sin(cp + (A.sx < 0 ? Math.PI : 0));
+          A.shoulder.rotation.x = lerp(A.shoulder.rotation.x, -2.0 - 0.45 * s, cw);
+          A.shoulder.rotation.z = lerp(A.shoulder.rotation.z, -A.sx * 0.12, cw);
+          A.elbow.rotation.x = lerp(A.elbow.rotation.x, -0.55 + 0.3 * s, cw);
+        }
       }
     }
   }
