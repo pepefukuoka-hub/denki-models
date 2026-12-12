@@ -1,0 +1,1393 @@
+{
+  "id": "vcb-ms",
+  "name": "高圧真空遮断器 VCB（電動ばね操作・固定形、練習用モデル）",
+  "category": "遮断器",
+  "summary": "受電設備の主遮断装置（CB形）に使う、7.2kV の真空遮断器。前面に電動ばね操作機構、背面に3相の真空バルブと主回路。下の「操作」で、蓄勢・投入・引外しのときに中の部品がどう動くかを見られる。外形と動きは公開カタログの目安から作った練習用の模型で、特定の製品の外形図ではない。",
+  "standards": [
+    "JIS C 4603（高圧交流遮断器）",
+    "JEC-2300（交流遮断器）",
+    "JIS C 4620（キュービクル式高圧受電設備）",
+    "労働安全衛生規則 第339条（停電作業）"
+  ],
+  "parts": [
+    {
+      "id": "part_mount_flange",
+      "name": "取付枠",
+      "description": "表面板の後ろの鋼板の枠。4すみのボルトで盤の取付パネルに締める。",
+      "inspection": "ボルトのゆるみ。"
+    },
+    {
+      "id": "part_front_plate",
+      "name": "表面板",
+      "description": "操作機構の前の板。本体を盤から外さずに表面板だけを外して点検できる。注油孔から注油もできる。",
+      "inspection": "表示・ラベルの読みやすさ。注油孔のふた。"
+    },
+    {
+      "id": "part_nameplate",
+      "name": "銘板（練習用）",
+      "description": "定格電圧・定格電流・定格遮断電流などを書く板。このモデルの値は一般的な 7.2kV 600A 12.5kA クラスの目安。",
+      "inspection": "銘板の値と単線結線図・保護協調の資料が合っているか。"
+    },
+    {
+      "id": "part_caution",
+      "name": "注意ラベル",
+      "description": "蓄勢ハンドルは決められた範囲だけで動かす。強く回し続けると壊れる。"
+    },
+    {
+      "id": "part_ind_window",
+      "name": "開閉表示の窓",
+      "description": "主回路の入・切を、機械的に見せる窓。"
+    },
+    {
+      "id": "part_ind_on",
+      "name": "開閉表示「入」（赤）",
+      "description": "投入している間に見える。",
+      "inspection": "表示と、上位の表示灯・計測値（電流が流れているか）が合っているか。"
+    },
+    {
+      "id": "part_ind_off",
+      "name": "開閉表示「切」（緑）",
+      "description": "引外している間に見える。"
+    },
+    {
+      "id": "part_spr_window",
+      "name": "ばね状態表示の窓",
+      "description": "投入ばねが蓄勢しているかを見せる窓。"
+    },
+    {
+      "id": "part_spr_charged",
+      "name": "ばね状態表示「蓄勢」（黄）",
+      "description": "投入ばねが縮んで、いつでも投入できる状態。手動で蓄勢するときは、黄色になったらハンドルを止める。"
+    },
+    {
+      "id": "part_spr_discharged",
+      "name": "ばね状態表示「放勢」（白）",
+      "description": "投入ばねにエネルギーがない状態。この表示のままでは投入できない。",
+      "inspection": "投入したあと数秒で蓄勢に戻るか（戻らなければ電動機・リミットスイッチ・操作電源を疑う）。"
+    },
+    {
+      "id": "part_close_lever",
+      "name": "投入レバー",
+      "description": "点検・停電時に手で投入するレバー。右へ押すと投入キャッチが外れ、投入ばねの力で一気に入る。ふだんは遠方（盤の切替スイッチ）から投入コイルで投入する。",
+      "inspection": "動きが軽く戻るか。"
+    },
+    {
+      "id": "part_trip_lever",
+      "name": "引外しレバー",
+      "description": "手で引外すレバー。右へ押すと引外しキャッチが外れ、開路ばねの力で開く。",
+      "inspection": "動きが軽く戻るか。"
+    },
+    {
+      "id": "part_charge_socket",
+      "name": "蓄勢ハンドルの取付穴",
+      "description": "停電で操作電源がないときに、ここへ蓄勢ハンドルを差して投入ばねを手で蓄勢する（蓄勢だけ。投入は投入レバー）。"
+    },
+    {
+      "id": "part_charge_handle",
+      "name": "蓄勢ハンドル",
+      "description": "表面板に保管しておく L 字のハンドル。決められた範囲だけで往復させて蓄勢する。",
+      "inspection": "なくしていないか。"
+    },
+    {
+      "id": "part_counter",
+      "name": "操作回数計",
+      "description": "開閉の回数。真空バルブの寿命（負荷開閉 約10,000回の目安）はこの回数で判断する。",
+      "inspection": "年次点検で回数を記録し、前回との差を見る。"
+    },
+    {
+      "id": "part_side_frame",
+      "name": "側板（本体の枠）",
+      "description": "機構部と主回路部をつなぐ鋼板の枠。"
+    },
+    {
+      "id": "part_base",
+      "name": "底のチャンネル",
+      "description": "床置きにするときの取付脚。床置用の取付穴（φ9）。"
+    },
+    {
+      "id": "part_earth_terminal",
+      "name": "接地端子",
+      "description": "本体の金属部分を接地する端子。",
+      "inspection": "接地線のゆるみ・腐食。"
+    },
+    {
+      "id": "part_mech_frame",
+      "name": "機構の側板・受け",
+      "description": "操作機構の部品を支える板（めっき鋼板）。"
+    },
+    {
+      "id": "part_cam_shaft",
+      "name": "カム軸",
+      "description": "投入ばねのエネルギーを、カムを通して投入の動きに変える軸。"
+    },
+    {
+      "id": "part_cam",
+      "name": "投入カム",
+      "description": "蓄勢で半回転して投入キャッチに止められ、投入でさらに半回転して出力軸を押し、主回路を閉じる。"
+    },
+    {
+      "id": "part_ratchet",
+      "name": "ラチェット歯車",
+      "description": "電動機（または蓄勢ハンドル）の回転を受けて、カム軸を少しずつ回す。逆へは戻らない。"
+    },
+    {
+      "id": "part_closing_spring",
+      "name": "投入ばね",
+      "description": "投入の力をためる圧縮ばね。蓄勢で縮み、投入の瞬間に伸びて、一気に接点を閉じる（人の手の速さに関係なく同じ速さで入る）。",
+      "inspection": "さび・変形。蓄勢が終わるまでの時間（3〜4秒の目安）。"
+    },
+    {
+      "id": "part_closing_seat",
+      "name": "投入ばねの受け",
+      "description": "投入ばねの下の端。カムのクランクとつながって上下する。"
+    },
+    {
+      "id": "part_motor",
+      "name": "蓄勢用の電動機",
+      "description": "操作電源が入ると回って投入ばねを蓄勢する。投入した直後にもすぐ回って、次の投入に備える。",
+      "inspection": "異音・回り続けていないか（リミットスイッチ）。"
+    },
+    {
+      "id": "part_motor_pinion",
+      "name": "電動機の小歯車",
+      "description": "減速機の出口。ラチェット歯車を回す。"
+    },
+    {
+      "id": "part_charge_shaft",
+      "name": "蓄勢ハンドルの軸",
+      "description": "取付穴に差したハンドルの回転を、ラチェット歯車へ伝える。"
+    },
+    {
+      "id": "part_close_coil",
+      "name": "投入コイル",
+      "description": "外からの投入指令で励磁され、プランジャで投入キャッチを外す。",
+      "inspection": "動作電圧の範囲で確実に投入するか（連動試験）。"
+    },
+    {
+      "id": "part_close_plunger",
+      "name": "投入コイルのプランジャ",
+      "description": "コイルが励磁されると上へ吸い込まれて、投入キャッチをはね上げる。"
+    },
+    {
+      "id": "part_close_catch",
+      "name": "投入キャッチ",
+      "description": "蓄勢したカムを止めておく掛け金。外れると投入ばねが伸びる。",
+      "inspection": "注油。"
+    },
+    {
+      "id": "part_trip_coil",
+      "name": "引外しコイル",
+      "description": "保護継電器（OCR・DGR など）の接点や、遠方の切指令で励磁されて、引外しキャッチを外す。電圧引外しのほか、コンデンサ引外し・電流引外しの方式がある。",
+      "inspection": "最低動作電圧での引外し（連動試験）。電流引外しで試験器と連動するときは、試験器が連動試験に対応しているか確かめる。"
+    },
+    {
+      "id": "part_trip_plunger",
+      "name": "引外しコイルのプランジャ",
+      "description": "引外しキャッチをはね上げる。"
+    },
+    {
+      "id": "part_trip_catch",
+      "name": "引外しキャッチ",
+      "description": "投入している間、出力軸を止めておく掛け金。外れると開路ばねが縮んで一気に開く。",
+      "inspection": "注油。"
+    },
+    {
+      "id": "part_limit_switch",
+      "name": "リミットスイッチ",
+      "description": "投入ばねの蓄勢が終わると電動機を止め、投入したら電動機を回し始める。"
+    },
+    {
+      "id": "part_out_shaft",
+      "name": "機構の出力軸",
+      "description": "カムに押されて回り、連結棒で主軸を回す。開路ばねもこの軸につながる。"
+    },
+    {
+      "id": "part_opening_spring",
+      "name": "開路ばね（引外しばね）",
+      "description": "投入のときに引き伸ばされてエネルギーをため、引外しキャッチが外れると縮んで接点を開く。",
+      "inspection": "さび・変形・掛け外れ。"
+    },
+    {
+      "id": "part_link",
+      "name": "連結棒",
+      "description": "機構の出力軸と主回路側の主軸をつなぐ。投入で前へ約11mm動く（このモデルの目安）。"
+    },
+    {
+      "id": "part_aux_switch",
+      "name": "補助スイッチ",
+      "description": "主回路の入・切に合わせて切り替わる接点（a接点・b接点）。表示灯や制御回路に使う。",
+      "inspection": "接点の動作と配線の締め付け。"
+    },
+    {
+      "id": "part_terminal_block",
+      "name": "端子台",
+      "description": "操作電源・投入・引外し・補助接点の配線をつなぐ。",
+      "inspection": "ねじのゆるみ。"
+    },
+    {
+      "id": "part_wiring",
+      "name": "制御配線",
+      "description": "機構部の中の配線の束。"
+    },
+    {
+      "id": "part_ins_frame",
+      "name": "絶縁フレーム（エポキシ樹脂）",
+      "description": "3相の主回路を支え、相と相・相と大地を絶縁する。背面に主回路端子が出る。",
+      "inspection": "汚れ・ひび・トラッキングの跡（清掃と絶縁抵抗測定）。"
+    },
+    {
+      "id": "part_pole_support",
+      "name": "真空バルブの受け",
+      "description": "真空バルブの上と下を絶縁フレームに固定する。"
+    },
+    {
+      "id": "part_barrier",
+      "name": "相間バリヤ",
+      "description": "相と相の間を仕切る絶縁板。"
+    },
+    {
+      "id": "part_pole_shaft",
+      "name": "主軸",
+      "description": "3相の絶縁ロッドを同時に押し上げる軸。投入で X 軸まわりに約21°回る（このモデルの目安）。"
+    },
+    {
+      "id": "part_vi_envelope",
+      "name": "真空バルブの外囲器（セラミック）",
+      "description": "中を高い真空に保つ絶縁の筒。真空の中で接点を開くので、アークがすぐ消える。",
+      "inspection": "外側の汚れ・ひび。真空度は耐電圧での確認（専用の器具）。"
+    },
+    {
+      "id": "part_vi_endplate",
+      "name": "真空バルブの端板",
+      "description": "外囲器の上下のふた。上は固定側、下は可動側。"
+    },
+    {
+      "id": "part_vi_shield",
+      "name": "アークシールド",
+      "description": "接点のまわりの金属の筒。アークで飛んだ金属の蒸気が外囲器の内面に付くのを防ぐ。"
+    },
+    {
+      "id": "part_fixed_contact",
+      "name": "固定接触子",
+      "description": "上の端子につながった動かない接点。"
+    },
+    {
+      "id": "part_vi_moving",
+      "name": "可動接触子・可動通電軸",
+      "description": "下から押し上げられて固定接触子に当たる。接点ギャップ 8mm（目安）。",
+      "inspection": "接点の消耗は、ワイプ（接触したあとの押し込み量）が減ることで分かる。"
+    },
+    {
+      "id": "part_bellows",
+      "name": "ベローズ",
+      "description": "可動通電軸と下の端板をつなぐ蛇腹。真空を保ったまま軸が上下に動ける。"
+    },
+    {
+      "id": "part_flex",
+      "name": "可とう導体",
+      "description": "上下に動く可動通電軸と、動かない下の端子をつなぐ柔らかい導体。",
+      "inspection": "締め付け・変色。"
+    },
+    {
+      "id": "part_wipe_spring",
+      "name": "ワイプばね（接圧ばね）",
+      "description": "接点が当たってから、さらに約3mm押し込んで、接点に圧力をかける。接点が消耗するとこの押し込み量（ワイプ）が減る。",
+      "inspection": "ワイプ量の確認（専用のゲージ・説明書の方法）。"
+    },
+    {
+      "id": "part_rod",
+      "name": "絶縁ロッド",
+      "description": "主軸の動きを可動側へ伝える、エポキシの絶縁の棒。投入で上へ約11mm（ギャップ 8mm＋ワイプ 3mm）。",
+      "inspection": "汚れ・ひび。"
+    },
+    {
+      "id": "part_upper_conductor",
+      "name": "上の主回路導体（一次側）",
+      "description": "固定接触子から背面の上の端子へ。"
+    },
+    {
+      "id": "part_lower_conductor",
+      "name": "下の主回路導体（二次側）",
+      "description": "可とう導体から背面の下の端子へ。"
+    },
+    {
+      "id": "part_terminal_tube",
+      "name": "絶縁筒",
+      "description": "背面の主回路端子のまわりの絶縁の筒。",
+      "inspection": "汚れ・ひび。端子の締め付けと過熱の跡。"
+    }
+  ],
+  "ports": [
+    {
+      "id": "port_primary_R",
+      "type": "hv_bus",
+      "phase": "R",
+      "side": "電源側"
+    },
+    {
+      "id": "port_primary_S",
+      "type": "hv_bus",
+      "phase": "S",
+      "side": "電源側"
+    },
+    {
+      "id": "port_primary_T",
+      "type": "hv_bus",
+      "phase": "T",
+      "side": "電源側"
+    },
+    {
+      "id": "port_secondary_R",
+      "type": "hv_bus",
+      "phase": "R",
+      "side": "負荷側"
+    },
+    {
+      "id": "port_secondary_S",
+      "type": "hv_bus",
+      "phase": "S",
+      "side": "負荷側"
+    },
+    {
+      "id": "port_secondary_T",
+      "type": "hv_bus",
+      "phase": "T",
+      "side": "負荷側"
+    },
+    {
+      "id": "port_mount",
+      "type": "mount"
+    }
+  ],
+  "inspection": {
+    "monthly": [
+      "開閉表示と運転状態（電流・表示灯）が合っているか",
+      "ばね状態表示が「蓄勢」か（入っている VCB は次の投入に備えて蓄勢しているのが普通）",
+      "異音・異臭・過熱の跡がないか"
+    ],
+    "annual": [
+      "操作回数計の記録（前回との差）",
+      "手動・電気での投入・引外しの確認、引外しの最低動作電圧",
+      "保護継電器との連動試験（遮断時間）",
+      "ワイプ量・注油・清掃（取扱説明書の方法で）",
+      "絶縁抵抗測定・真空度の確認（耐電圧の器具）"
+    ]
+  },
+  "notes": "練習用の模型。寸法・部品の並び・動く量（主軸の角度・連結棒の動き）は目安で、製品ごとに違う。実機の点検は必ずその製品の取扱説明書で。",
+  "mechanism": {
+    "initial": "open_discharged",
+    "views": [
+      {
+        "label": "表面板・側板・バリヤを外して中を見る",
+        "parts": [
+          "part_mount_flange",
+          "part_front_plate",
+          "part_nameplate",
+          "part_caution",
+          "part_ind_window",
+          "part_spr_window",
+          "part_close_lever",
+          "part_trip_lever",
+          "part_charge_socket",
+          "part_charge_handle",
+          "part_counter",
+          "part_side_frame",
+          "part_barrier"
+        ],
+        "opacity": 0,
+        "keep": [
+          "part_ind_on",
+          "part_ind_off",
+          "part_spr_charged",
+          "part_spr_discharged"
+        ]
+      },
+      {
+        "label": "絶縁フレームを透かして主回路を見る",
+        "parts": [
+          "part_ins_frame",
+          "part_pole_support"
+        ],
+        "opacity": 0.2
+      },
+      {
+        "label": "真空バルブを透かして接点を見る",
+        "parts": [
+          "part_vi_envelope",
+          "part_vi_shield",
+          "part_vi_endplate"
+        ],
+        "opacity": 0.22
+      }
+    ],
+    "states": {
+      "open_discharged": {
+        "label": "切・放勢",
+        "pose": {
+          "part_ind_on": {
+            "show": false
+          },
+          "part_ind_off": {
+            "show": true
+          },
+          "part_spr_charged": {
+            "show": false
+          },
+          "part_spr_discharged": {
+            "show": true
+          }
+        }
+      },
+      "open_charged": {
+        "label": "切・蓄勢（投入できる）",
+        "pose": {
+          "part_ind_on": {
+            "show": false
+          },
+          "part_ind_off": {
+            "show": true
+          },
+          "part_spr_charged": {
+            "show": true
+          },
+          "part_spr_discharged": {
+            "show": false
+          },
+          "part_closing_spring": {
+            "scale": [
+              1,
+              0.65,
+              1
+            ]
+          },
+          "part_closing_seat": {
+            "pos": [
+              0,
+              45,
+              0
+            ]
+          }
+        }
+      },
+      "closed_discharged": {
+        "label": "入・放勢（すぐ蓄勢する）",
+        "pose": {
+          "part_ind_on": {
+            "show": true
+          },
+          "part_ind_off": {
+            "show": false
+          },
+          "part_spr_charged": {
+            "show": false
+          },
+          "part_spr_discharged": {
+            "show": true
+          },
+          "part_vi_moving__R": {
+            "pos": [
+              0,
+              8,
+              0
+            ]
+          },
+          "part_vi_moving__S": {
+            "pos": [
+              0,
+              8,
+              0
+            ]
+          },
+          "part_vi_moving__T": {
+            "pos": [
+              0,
+              8,
+              0
+            ]
+          },
+          "part_rod__R": {
+            "pos": [
+              0,
+              11,
+              0
+            ]
+          },
+          "part_rod__S": {
+            "pos": [
+              0,
+              11,
+              0
+            ]
+          },
+          "part_rod__T": {
+            "pos": [
+              0,
+              11,
+              0
+            ]
+          },
+          "part_wipe_spring__R": {
+            "pos": [
+              0,
+              11,
+              0
+            ],
+            "scale": [
+              1,
+              0.9,
+              1
+            ]
+          },
+          "part_wipe_spring__S": {
+            "pos": [
+              0,
+              11,
+              0
+            ],
+            "scale": [
+              1,
+              0.9,
+              1
+            ]
+          },
+          "part_wipe_spring__T": {
+            "pos": [
+              0,
+              11,
+              0
+            ],
+            "scale": [
+              1,
+              0.9,
+              1
+            ]
+          },
+          "part_bellows__R": {
+            "scale": [
+              1,
+              1.4,
+              1
+            ]
+          },
+          "part_bellows__S": {
+            "scale": [
+              1,
+              1.4,
+              1
+            ]
+          },
+          "part_bellows__T": {
+            "scale": [
+              1,
+              1.4,
+              1
+            ]
+          },
+          "part_flex__R": {
+            "pos": [
+              0,
+              4,
+              0
+            ]
+          },
+          "part_flex__S": {
+            "pos": [
+              0,
+              4,
+              0
+            ]
+          },
+          "part_flex__T": {
+            "pos": [
+              0,
+              4,
+              0
+            ]
+          },
+          "part_pole_shaft": {
+            "rot": [
+              -21.5,
+              0,
+              0
+            ]
+          },
+          "part_out_shaft": {
+            "rot": [
+              -21.5,
+              0,
+              0
+            ]
+          },
+          "part_link": {
+            "pos": [
+              0,
+              0,
+              11
+            ]
+          },
+          "part_opening_spring__L": {
+            "scale": [
+              1,
+              1.3,
+              1
+            ]
+          },
+          "part_opening_spring__R": {
+            "scale": [
+              1,
+              1.3,
+              1
+            ]
+          }
+        }
+      },
+      "closed_charged": {
+        "label": "入・蓄勢",
+        "pose": {
+          "part_ind_on": {
+            "show": true
+          },
+          "part_ind_off": {
+            "show": false
+          },
+          "part_spr_charged": {
+            "show": true
+          },
+          "part_spr_discharged": {
+            "show": false
+          },
+          "part_vi_moving__R": {
+            "pos": [
+              0,
+              8,
+              0
+            ]
+          },
+          "part_vi_moving__S": {
+            "pos": [
+              0,
+              8,
+              0
+            ]
+          },
+          "part_vi_moving__T": {
+            "pos": [
+              0,
+              8,
+              0
+            ]
+          },
+          "part_rod__R": {
+            "pos": [
+              0,
+              11,
+              0
+            ]
+          },
+          "part_rod__S": {
+            "pos": [
+              0,
+              11,
+              0
+            ]
+          },
+          "part_rod__T": {
+            "pos": [
+              0,
+              11,
+              0
+            ]
+          },
+          "part_wipe_spring__R": {
+            "pos": [
+              0,
+              11,
+              0
+            ],
+            "scale": [
+              1,
+              0.9,
+              1
+            ]
+          },
+          "part_wipe_spring__S": {
+            "pos": [
+              0,
+              11,
+              0
+            ],
+            "scale": [
+              1,
+              0.9,
+              1
+            ]
+          },
+          "part_wipe_spring__T": {
+            "pos": [
+              0,
+              11,
+              0
+            ],
+            "scale": [
+              1,
+              0.9,
+              1
+            ]
+          },
+          "part_bellows__R": {
+            "scale": [
+              1,
+              1.4,
+              1
+            ]
+          },
+          "part_bellows__S": {
+            "scale": [
+              1,
+              1.4,
+              1
+            ]
+          },
+          "part_bellows__T": {
+            "scale": [
+              1,
+              1.4,
+              1
+            ]
+          },
+          "part_flex__R": {
+            "pos": [
+              0,
+              4,
+              0
+            ]
+          },
+          "part_flex__S": {
+            "pos": [
+              0,
+              4,
+              0
+            ]
+          },
+          "part_flex__T": {
+            "pos": [
+              0,
+              4,
+              0
+            ]
+          },
+          "part_pole_shaft": {
+            "rot": [
+              -21.5,
+              0,
+              0
+            ]
+          },
+          "part_out_shaft": {
+            "rot": [
+              -21.5,
+              0,
+              0
+            ]
+          },
+          "part_link": {
+            "pos": [
+              0,
+              0,
+              11
+            ]
+          },
+          "part_opening_spring__L": {
+            "scale": [
+              1,
+              1.3,
+              1
+            ]
+          },
+          "part_opening_spring__R": {
+            "scale": [
+              1,
+              1.3,
+              1
+            ]
+          },
+          "part_closing_spring": {
+            "scale": [
+              1,
+              0.65,
+              1
+            ]
+          },
+          "part_closing_seat": {
+            "pos": [
+              0,
+              45,
+              0
+            ]
+          }
+        }
+      },
+      "close_trigger": {
+        "pose": {
+          "part_ind_on": {
+            "show": false
+          },
+          "part_ind_off": {
+            "show": true
+          },
+          "part_spr_charged": {
+            "show": true
+          },
+          "part_spr_discharged": {
+            "show": false
+          },
+          "part_closing_spring": {
+            "scale": [
+              1,
+              0.65,
+              1
+            ]
+          },
+          "part_closing_seat": {
+            "pos": [
+              0,
+              45,
+              0
+            ]
+          },
+          "part_close_plunger": {
+            "pos": [
+              0,
+              8,
+              0
+            ]
+          },
+          "part_close_catch": {
+            "rot": [
+              18,
+              0,
+              0
+            ]
+          },
+          "part_close_lever": {
+            "pos": [
+              10,
+              0,
+              0
+            ]
+          }
+        }
+      },
+      "trip_trigger_c": {
+        "pose": {
+          "part_ind_on": {
+            "show": true
+          },
+          "part_ind_off": {
+            "show": false
+          },
+          "part_spr_charged": {
+            "show": true
+          },
+          "part_spr_discharged": {
+            "show": false
+          },
+          "part_vi_moving__R": {
+            "pos": [
+              0,
+              8,
+              0
+            ]
+          },
+          "part_vi_moving__S": {
+            "pos": [
+              0,
+              8,
+              0
+            ]
+          },
+          "part_vi_moving__T": {
+            "pos": [
+              0,
+              8,
+              0
+            ]
+          },
+          "part_rod__R": {
+            "pos": [
+              0,
+              11,
+              0
+            ]
+          },
+          "part_rod__S": {
+            "pos": [
+              0,
+              11,
+              0
+            ]
+          },
+          "part_rod__T": {
+            "pos": [
+              0,
+              11,
+              0
+            ]
+          },
+          "part_wipe_spring__R": {
+            "pos": [
+              0,
+              11,
+              0
+            ],
+            "scale": [
+              1,
+              0.9,
+              1
+            ]
+          },
+          "part_wipe_spring__S": {
+            "pos": [
+              0,
+              11,
+              0
+            ],
+            "scale": [
+              1,
+              0.9,
+              1
+            ]
+          },
+          "part_wipe_spring__T": {
+            "pos": [
+              0,
+              11,
+              0
+            ],
+            "scale": [
+              1,
+              0.9,
+              1
+            ]
+          },
+          "part_bellows__R": {
+            "scale": [
+              1,
+              1.4,
+              1
+            ]
+          },
+          "part_bellows__S": {
+            "scale": [
+              1,
+              1.4,
+              1
+            ]
+          },
+          "part_bellows__T": {
+            "scale": [
+              1,
+              1.4,
+              1
+            ]
+          },
+          "part_flex__R": {
+            "pos": [
+              0,
+              4,
+              0
+            ]
+          },
+          "part_flex__S": {
+            "pos": [
+              0,
+              4,
+              0
+            ]
+          },
+          "part_flex__T": {
+            "pos": [
+              0,
+              4,
+              0
+            ]
+          },
+          "part_pole_shaft": {
+            "rot": [
+              -21.5,
+              0,
+              0
+            ]
+          },
+          "part_out_shaft": {
+            "rot": [
+              -21.5,
+              0,
+              0
+            ]
+          },
+          "part_link": {
+            "pos": [
+              0,
+              0,
+              11
+            ]
+          },
+          "part_opening_spring__L": {
+            "scale": [
+              1,
+              1.3,
+              1
+            ]
+          },
+          "part_opening_spring__R": {
+            "scale": [
+              1,
+              1.3,
+              1
+            ]
+          },
+          "part_closing_spring": {
+            "scale": [
+              1,
+              0.65,
+              1
+            ]
+          },
+          "part_closing_seat": {
+            "pos": [
+              0,
+              45,
+              0
+            ]
+          },
+          "part_trip_plunger": {
+            "pos": [
+              0,
+              8,
+              0
+            ]
+          },
+          "part_trip_catch": {
+            "rot": [
+              18,
+              0,
+              0
+            ]
+          },
+          "part_trip_lever": {
+            "pos": [
+              10,
+              0,
+              0
+            ]
+          }
+        }
+      },
+      "trip_trigger_d": {
+        "pose": {
+          "part_ind_on": {
+            "show": true
+          },
+          "part_ind_off": {
+            "show": false
+          },
+          "part_spr_charged": {
+            "show": false
+          },
+          "part_spr_discharged": {
+            "show": true
+          },
+          "part_vi_moving__R": {
+            "pos": [
+              0,
+              8,
+              0
+            ]
+          },
+          "part_vi_moving__S": {
+            "pos": [
+              0,
+              8,
+              0
+            ]
+          },
+          "part_vi_moving__T": {
+            "pos": [
+              0,
+              8,
+              0
+            ]
+          },
+          "part_rod__R": {
+            "pos": [
+              0,
+              11,
+              0
+            ]
+          },
+          "part_rod__S": {
+            "pos": [
+              0,
+              11,
+              0
+            ]
+          },
+          "part_rod__T": {
+            "pos": [
+              0,
+              11,
+              0
+            ]
+          },
+          "part_wipe_spring__R": {
+            "pos": [
+              0,
+              11,
+              0
+            ],
+            "scale": [
+              1,
+              0.9,
+              1
+            ]
+          },
+          "part_wipe_spring__S": {
+            "pos": [
+              0,
+              11,
+              0
+            ],
+            "scale": [
+              1,
+              0.9,
+              1
+            ]
+          },
+          "part_wipe_spring__T": {
+            "pos": [
+              0,
+              11,
+              0
+            ],
+            "scale": [
+              1,
+              0.9,
+              1
+            ]
+          },
+          "part_bellows__R": {
+            "scale": [
+              1,
+              1.4,
+              1
+            ]
+          },
+          "part_bellows__S": {
+            "scale": [
+              1,
+              1.4,
+              1
+            ]
+          },
+          "part_bellows__T": {
+            "scale": [
+              1,
+              1.4,
+              1
+            ]
+          },
+          "part_flex__R": {
+            "pos": [
+              0,
+              4,
+              0
+            ]
+          },
+          "part_flex__S": {
+            "pos": [
+              0,
+              4,
+              0
+            ]
+          },
+          "part_flex__T": {
+            "pos": [
+              0,
+              4,
+              0
+            ]
+          },
+          "part_pole_shaft": {
+            "rot": [
+              -21.5,
+              0,
+              0
+            ]
+          },
+          "part_out_shaft": {
+            "rot": [
+              -21.5,
+              0,
+              0
+            ]
+          },
+          "part_link": {
+            "pos": [
+              0,
+              0,
+              11
+            ]
+          },
+          "part_opening_spring__L": {
+            "scale": [
+              1,
+              1.3,
+              1
+            ]
+          },
+          "part_opening_spring__R": {
+            "scale": [
+              1,
+              1.3,
+              1
+            ]
+          },
+          "part_trip_plunger": {
+            "pos": [
+              0,
+              8,
+              0
+            ]
+          },
+          "part_trip_catch": {
+            "rot": [
+              18,
+              0,
+              0
+            ]
+          },
+          "part_trip_lever": {
+            "pos": [
+              10,
+              0,
+              0
+            ]
+          }
+        }
+      }
+    },
+    "actions": [
+      {
+        "id": "charge",
+        "label": "蓄勢（電動機）",
+        "from": {
+          "open_discharged": "open_charged",
+          "closed_discharged": "closed_charged"
+        },
+        "steps": [
+          {
+            "to": "$",
+            "dur": 3.5,
+            "spin": {
+              "part_cam": [
+                180,
+                0,
+                0
+              ],
+              "part_ratchet": [
+                180,
+                0,
+                0
+              ],
+              "part_motor_pinion": [
+                -2160,
+                0,
+                0
+              ]
+            },
+            "say": "操作電源が入ると電動機が回り、ラチェット歯車でカム軸を半回転させて投入ばねを縮める。ばね状態表示が「蓄勢（黄）」になるとリミットスイッチが電動機を止める（3〜4秒の目安）。"
+          }
+        ]
+      },
+      {
+        "id": "close",
+        "label": "投入",
+        "from": {
+          "open_charged": "closed_charged"
+        },
+        "steps": [
+          {
+            "to": "close_trigger",
+            "dur": 0.12,
+            "say": "投入指令で投入コイルが励磁され、プランジャが投入キャッチを外す。"
+          },
+          {
+            "to": "closed_discharged",
+            "dur": 0.06,
+            "spin": {
+              "part_cam": [
+                180,
+                0,
+                0
+              ]
+            },
+            "ease": "out",
+            "say": "投入ばねが一気に伸びてカムが回り、出力軸→連結棒→主軸→絶縁ロッドの順に押し上げる。接点ギャップ 8mm を閉じたあと、ワイプばねが 3mm 縮んで接点に圧力をかける。同時に開路ばねが伸びて、引外しのエネルギーをためる。開閉表示は「入（赤）」。"
+          },
+          {
+            "to": "closed_charged",
+            "dur": 3.5,
+            "wait": 0.8,
+            "spin": {
+              "part_cam": [
+                180,
+                0,
+                0
+              ],
+              "part_ratchet": [
+                180,
+                0,
+                0
+              ],
+              "part_motor_pinion": [
+                -2160,
+                0,
+                0
+              ]
+            },
+            "say": "投入するとリミットスイッチが切り替わって電動機がすぐ回り、次の投入に備えて投入ばねを蓄勢しなおす。"
+          }
+        ]
+      },
+      {
+        "id": "trip",
+        "label": "引外し",
+        "from": {
+          "closed_charged": "open_charged",
+          "closed_discharged": "open_discharged"
+        },
+        "steps": [
+          {
+            "to": {
+              "closed_charged": "trip_trigger_c",
+              "closed_discharged": "trip_trigger_d"
+            },
+            "dur": 0.1,
+            "say": "保護継電器の接点や切指令で引外しコイルが励磁され、プランジャが引外しキャッチを外す。"
+          },
+          {
+            "to": "$",
+            "dur": 0.05,
+            "ease": "out",
+            "say": "開路ばねが縮んで主軸を戻し、接点が 8mm 開く。真空の中なのでアークはすぐ消える（開極 0.03秒・遮断 3サイクルの目安）。開閉表示は「切（緑）」。投入ばねは蓄勢のままなので、すぐもう一度投入できる。"
+          }
+        ]
+      }
+    ],
+    "units": {
+      "pos": "mm（three.js の軸：x 右・y 上・z 手前）",
+      "rot": "度"
+    }
+  }
+}

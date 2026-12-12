@@ -87,6 +87,16 @@
     }
     #panel .part-detail .label { font-weight: bold; }
     #panel .empty { color: var(--muted); }
+    #panel .mech { background:#fff; border:1px solid var(--border); border-radius:6px; padding:8px 10px; }
+    #panel .mech-state { font-weight:bold; margin-bottom:6px; }
+    #panel .mech-actions { display:flex; flex-wrap:wrap; gap:6px; }
+    #panel .mech-actions button, #panel .mech-reset {
+      font:inherit; font-size:13px; padding:4px 10px; border-radius:16px;
+      border:1px solid var(--accent); background:#fff; color:var(--accent); cursor:pointer; }
+    #panel .mech-actions button:disabled { opacity:.35; cursor:default; }
+    #panel .mech-reset { margin-top:6px; border-color:var(--border); color:var(--muted); }
+    #panel .mech-say { margin-top:6px; font-size:13px; min-height:1.7em; color:#333; }
+    #panel .mech-views label { display:block; font-size:13px; }
     #panel button.part-link {
       font: inherit; background: none; border: none; padding: 0;
       color: #0057b8; text-decoration: underline; cursor: pointer; text-align: left;

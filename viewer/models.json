@@ -43,6 +43,12 @@
       "glb": "../models/vcb/vcb.glb"
     },
     {
+      "id": "vcb-ms",
+      "name": "高圧真空遮断器 VCB（電動ばね操作・内部機構つき、練習用）",
+      "json": "../models/vcb-ms/vcb-ms.json",
+      "glb": "../models/vcb-ms/vcb-ms.glb"
+    },
+    {
       "id": "lbs-pf",
       "name": "PF付 LBS（負荷開閉器＋限流ヒューズ）",
       "json": "../models/lbs-pf/lbs-pf.json",

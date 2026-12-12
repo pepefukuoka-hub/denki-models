@@ -137,6 +137,29 @@ def main():
     for ph, col, fg in (("R", "#d7261e", "#ffffff"), ("S", "#f4f4f4", "#111111"), ("T", "#2a5bd7", "#ffffff")):
         label(os.path.join(lbs, f"phase_{ph}.png"), 128, 128, [ph], col, fg=fg, sizes=[96])
 
+
+    # 7.2kV 電動ばね操作・固定形の練習用 VCB（tools/build_vcb_ms.py）
+    ms = os.path.join(REPO, "models", "vcb-ms", "textures")
+    label(os.path.join(ms, "nameplate.png"), 512, 280,
+          ["真空遮断器（練習用モデル）", "電動ばね操作・固定形", "7.2/3.6kV　600A　12.5kA", "投入電流 31.5kA　遮断 3サイクル",
+           "接点ギャップ 8mm　ワイプ 3mm"],
+          "#e4e6e8", fg="#111111", border="#6b7076", sizes=[40, 30, 32, 28, 28])
+    label(os.path.join(ms, "caution.png"), 256, 256, ["注意", "蓄勢ハンドルは", "矢印の範囲で", "操作すること"], "#f6d21c",
+          fg="#111111", border="#111111", sizes=[52, 32, 32, 32])
+    label(os.path.join(ms, "lbl_close.png"), 192, 96, ["投入"], "#d7261e", sizes=[60])
+    label(os.path.join(ms, "lbl_trip.png"), 192, 96, ["引外し"], "#1f9a4b", sizes=[52])
+    label(os.path.join(ms, "ind_on.png"), 192, 112, ["入"], "#d7261e", sizes=[86])
+    label(os.path.join(ms, "ind_off.png"), 192, 112, ["切"], "#1f9a4b", sizes=[86])
+    label(os.path.join(ms, "spr_charged.png"), 192, 112, ["蓄勢"], "#f4d21f", fg="#111111", sizes=[64])
+    label(os.path.join(ms, "spr_discharged.png"), 192, 112, ["放勢"], "#f2f2ee", fg="#111111", sizes=[64])
+    label(os.path.join(ms, "counter.png"), 256, 96, ["0 0 1 2 3"], "#111111", fg="#f2f2f2", sizes=[60])
+    label(os.path.join(ms, "lbl_ind.png"), 256, 64, ["開閉表示"], "#1d1f22", fg="#e8e8e8", sizes=[40])
+    label(os.path.join(ms, "lbl_spr.png"), 256, 64, ["ばね状態表示"], "#1d1f22", fg="#e8e8e8", sizes=[38])
+    label(os.path.join(ms, "lbl_counter.png"), 256, 64, ["操作回数計"], "#1d1f22", fg="#e8e8e8", sizes=[38])
+    label(os.path.join(ms, "lbl_handle.png"), 320, 96, ["蓄勢ハンドル", "↶ 手動蓄勢 ↷"], "#1d1f22", fg="#e8e8e8", sizes=[36, 34])
+    label(os.path.join(ms, "lbl_motor.png"), 256, 96, ["蓄勢用電動機", "DC100V"], "#2b2f33", fg="#f0f0f0", sizes=[36, 30])
+    label(os.path.join(ms, "lbl_vi.png"), 256, 128, ["真空バルブ", "VI"], "#ece9e0", fg="#333333", sizes=[44, 36])
+
     tool = os.path.join(REPO, "models", "earth-tool", "textures")
     label(os.path.join(tool, "tag.png"), 256, 128, ["短絡接地中", "通電禁止"], "#e8262a", sizes=[46, 40])
 

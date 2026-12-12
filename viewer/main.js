@@ -14,6 +14,7 @@ import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { getPorts, isPortName } from './ports.js';
+import { createMechanism } from '../lib/mechanism.js';
 
 // Dracoの展開プログラムの場所（importmapのThree.jsと同じバージョンにする）
 const DRACO_DECODER_PATH = 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/';
@@ -87,7 +88,9 @@ const state = {
   selectedPartId: null,
   portGroup: null,   // portマーカーをまとめたグループ
   homeView: null,    // 「視点を戻す」用
+  mech: null,        // 中の動き（json の mechanism があるとき）
 };
+const clock = new THREE.Clock();
 
 // -------------------------------------------------------------
 // 起動
@@ -132,6 +135,8 @@ async function init() {
 }
 
 function render() {
+  const dt = Math.min(clock.getDelta(), 0.1);
+  state.mech?.update(dt);
   controls.update();
   renderer.render(scene, camera);
   labelRenderer.render(scene, camera);
@@ -185,10 +190,12 @@ async function loadModel(entry) {
 
   buildPortMarkers(root);
   fitCamera(root);
+  state.mech = state.info.mechanism ? createMechanism(root, state.info.mechanism) : null;
   renderPanel();
 }
 
 function clearModel() {
+  state.mech = null;
   if (state.root) {
     scene.remove(state.root);
     disposeTree(state.root);
@@ -444,6 +451,10 @@ function renderPanel() {
   out.push(el('div', { class: 'category' }, info.category ?? ''));
   out.push(el('h2', {}, info.name ?? info.id ?? ''));
   if (info.summary) out.push(el('p', {}, info.summary));
+  if (state.mech) {
+    out.push(el('h3', {}, '操作（中の動き）'));
+    out.push(state.mech.element);
+  }
 
   // 選んだ部品
   out.push(el('h3', {}, '選んだ部品'));
