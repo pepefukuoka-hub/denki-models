@@ -83,7 +83,7 @@ function addBox(w, h, d, x, z, color, { y = 0, solid = true, ry = 0 } = {}) {
 addBox(7, 0.05, 5, -6, -6, 0xcfcfc8, { solid: false });
 addBox(2.2, 0.03, 18, 0, 3, 0xd9d6cc, { solid: false });
 
-// キュービクル（高圧受電設備）は rig.js で models/cubicle と models/vcb を置く
+// キュービクル（PF・S形の高圧受電設備）は rig.js で models/cubicle と models/lbs-pf を置く
 const CUB_AT = { x: -6, y: 0.05, z: -6.3 };
 // フェンス
 {
@@ -177,7 +177,7 @@ const DEFAULT_TERMINAL = {
   wires: { Z1: '#d32f2f', Z2: '#222222', Y1: '#ef7d1a', T: '#9a9a9a', P1: '#222222', P2: '#f4f4f4', Va: '#f2d000', Vb: '#2b63d0', Vc: '#2e9e44', Kt: '#8a4b20', Lt: '#f4f4f4' },
   off: [], tape: [], clips: [],
 };
-// 機器の3Dと作業の動き（キュービクル・VCB・短絡接地器具・PASのひも・試験コード）
+// 機器の3Dと作業の動き（キュービクル・PF付LBS・短絡接地器具・PASのひも・試験コード）
 const rig = createRig({ scene, loader: gltfLoader, obstacles, getPlayer: () => player, CUB_AT, POLE, TABLE });
 rig.buildTableProps();
 // 事務所の前の机：2558A
@@ -585,7 +585,7 @@ hintBtn.addEventListener('click', () => {
 // ---------- かんたん試験 ----------
 // 作業する場所（立つ位置と、向く先）
 const PLACES = {
-  CUB: { stand: new THREE.Vector3(CUB_AT.x - 0.2, 0, CUB_AT.z + 1.2), lookAt: new THREE.Vector3(CUB_AT.x - 0.7, 0, CUB_AT.z) }, // キュービクル（VCBの区画）の前
+  CUB: { stand: new THREE.Vector3(CUB_AT.x - 0.2, 0, CUB_AT.z + 1.2), lookAt: new THREE.Vector3(CUB_AT.x - 0.7, 0, CUB_AT.z) }, // キュービクル（受電盤の区画）の前
   POLE: { stand: new THREE.Vector3(POLE.x - 0.75, 0, POLE.z + 0.55), lookAt: new THREE.Vector3(POLE.x, 0, POLE.z) }, // 電柱（PASの操作ひも）
   CTRL: { stand: new THREE.Vector3(POLE.x - 0.4, 0, POLE.z + 0.9), lookAt: new THREE.Vector3(POLE.x, 0, POLE.z + 0.3) },        // 制御装置の前
   TABLE: SPOTS[0],                                                                                    // 試験器の作業台

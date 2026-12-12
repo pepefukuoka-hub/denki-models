@@ -1,0 +1,169 @@
+{
+  "id": "lbs-pf",
+  "name": "PF付 LBS（高圧交流負荷開閉器・限流ヒューズ付き、練習用モデル）",
+  "category": "受電設備",
+  "summary": "PF・S形キュービクルの主遮断装置。3 相の負荷開閉器（LBS）と限流ヒューズ（PF）を一体にしたもの。外形 幅約640×奥行約380×高さ930mm。上に固定接触子と消弧室（一次端子）、中にブレード、下に PF と二次端子。3 相のブレードは手前の絶縁の連結棒でつながり、中央のフック環を操作棒で引くと 3 相いっしょに手前へ倒れて開く。短絡電流は PF が限流遮断し、ストライカで LBS を引き外す（欠相を防ぐ）。寸法は一般的な例（特定の製品ではない）。",
+  "standards": [
+    "JIS C 4605（高圧交流負荷開閉器）",
+    "JIS C 4604（高圧限流ヒューズ）",
+    "JIS C 4620（キュービクル式高圧受電設備：PF・S形）"
+  ],
+  "parts": [
+    {
+      "id": "part_frame",
+      "name": "取付枠",
+      "description": "背面の鋼製の枠。キュービクルの形鋼に固定する。",
+      "inspection": "さび、ボルトのゆるみ。"
+    },
+    {
+      "id": "part_nameplate",
+      "name": "銘板",
+      "description": "定格（7.2kV 200A、PF G20A など）。",
+      "inspection": "定格が負荷に合っているか。"
+    },
+    {
+      "id": "part_mechanism",
+      "name": "操作機構",
+      "description": "ばねで速く入切するための機構。",
+      "inspection": "動きのかたさ、注油。"
+    },
+    {
+      "id": "part_insulator",
+      "name": "支持がいし（エポキシ樹脂）",
+      "description": "充電部を枠から絶縁して支える。",
+      "inspection": "ひび、汚れ（トラッキング）、絶縁抵抗。"
+    },
+    {
+      "id": "part_chute",
+      "name": "消弧室と固定接触子",
+      "description": "ブレードが入る所。開くときのアークを消す。上が一次端子（受電側）。",
+      "inspection": "焼け・変形、接触部の荒れ。"
+    },
+    {
+      "id": "part_primary",
+      "name": "一次端子（受電側）",
+      "description": "VCT から来た線をつなぐ。停電作業では、ここで検電し、短絡接地を掛ける。",
+      "inspection": "締め付け、変色。"
+    },
+    {
+      "id": "part_hinge",
+      "name": "ちょうつがい（可動側の接触部）",
+      "description": "ブレードの回る軸。",
+      "inspection": "接触の荒れ、注油。"
+    },
+    {
+      "id": "part_blades",
+      "name": "ブレード・連結棒・フック環",
+      "description": "3 相のブレードを絶縁の連結棒でつないだもの。フック環に操作棒を掛けて引くと開き、押し上げると入る。",
+      "inspection": "3 相がそろって入るか、接触の深さ。"
+    },
+    {
+      "id": "part_pf",
+      "name": "限流ヒューズ（PF）",
+      "description": "短絡電流を限流遮断する。溶断するとストライカ（赤いピン）が出て LBS を引き外す。",
+      "inspection": "溶断表示、口金の締め付け、定格の確認。"
+    },
+    {
+      "id": "part_pf_striker",
+      "name": "ストライカ",
+      "description": "PF が溶断すると飛び出すピン。",
+      "inspection": "出ていないこと。"
+    },
+    {
+      "id": "part_secondary",
+      "name": "二次端子（負荷側）",
+      "description": "変圧器盤への母線をつなぐ。",
+      "inspection": "締め付け、変色。"
+    },
+    {
+      "id": "part_barrier",
+      "name": "相間バリア",
+      "description": "相と相の間の絶縁板。",
+      "inspection": "割れ・汚れ。"
+    }
+  ],
+  "ports": [
+    {
+      "id": "port_primary_R",
+      "type": "hv",
+      "phase": "R"
+    },
+    {
+      "id": "port_primary_S",
+      "type": "hv",
+      "phase": "S"
+    },
+    {
+      "id": "port_primary_T",
+      "type": "hv",
+      "phase": "T"
+    },
+    {
+      "id": "port_secondary_R",
+      "type": "hv",
+      "phase": "R"
+    },
+    {
+      "id": "port_secondary_S",
+      "type": "hv",
+      "phase": "S"
+    },
+    {
+      "id": "port_secondary_T",
+      "type": "hv",
+      "phase": "T"
+    },
+    {
+      "id": "port_earth_R",
+      "type": "earth_clamp",
+      "phase": "R"
+    },
+    {
+      "id": "port_earth_S",
+      "type": "earth_clamp",
+      "phase": "S"
+    },
+    {
+      "id": "port_earth_T",
+      "type": "earth_clamp",
+      "phase": "T"
+    },
+    {
+      "id": "port_detect_R",
+      "type": "detect",
+      "phase": "R"
+    },
+    {
+      "id": "port_detect_S",
+      "type": "detect",
+      "phase": "S"
+    },
+    {
+      "id": "port_detect_T",
+      "type": "detect",
+      "phase": "T"
+    },
+    {
+      "id": "port_hook",
+      "type": "operate",
+      "note": "操作棒を掛けるフック環（part_blades の子）"
+    },
+    {
+      "id": "port_mount",
+      "type": "mount"
+    }
+  ],
+  "inspection": {
+    "monthly": [
+      "外観（焼け・異音・異臭）",
+      "ストライカが出ていないか"
+    ],
+    "annual": [
+      "停電して清掃・締め付け確認",
+      "開閉の動作（3 相がそろうか）",
+      "絶縁抵抗測定",
+      "PF の外観と定格の確認"
+    ]
+  },
+  "notes": "練習用の簡略モデル。ゲーム（games/sagyouin）では part_blades を X 軸まわりに +55° 回すと「切」。"
+}

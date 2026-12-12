@@ -7,7 +7,9 @@
 
 できるもの（それぞれ .blend と、tools/export_glb.py の検査を通した .glb）
 - models/vcb/vcb            固定形 VCB。入・切の押しボタン、開閉表示（入＝赤／切＝緑）、ばねの蓄勢表示、動作回数計
-- models/cubicle/cubicle    屋外キュービクル。左＝受電盤（高圧母線 R・S・T、接地母線、VCB の台）、右＝変圧器盤
+- models/lbs-pf/lbs-pf      PF付 LBS（高圧交流負荷開閉器＋限流ヒューズ）。3 相のブレードを連結棒でつなぎ、フック環を操作棒で引いて開く
+- models/cubicle/cubicle    屋外キュービクル（PF・S形）。左＝受電盤（引込ケーブル・ケーブルヘッド → VCT → PF付LBS、接地母線）、
+                            右＝変圧器盤（三相変圧器、高圧カットアウト経由の単相変圧器、低圧配電盤の配線用遮断器）
 - models/earth-tool/earth-tool  短絡接地器具（電路側クランプ、接地側クランプ、リードの集合金具）、絶縁操作棒、検電器
 
 寸法は一般的な例（特定の製品の外形図ではない）。メーカー名・型番は入れていない。
@@ -16,7 +18,8 @@
 ゲーム（games/sagyouin）で動かす部品
 - VCB：part_button_close / part_button_open（押すと奥へ）、part_indicator_on / part_indicator_off（どちらかを見せる）、
        part_spring_charged / part_spring_discharged
-- キュービクル：part_door_left / part_door_right（原点がちょうつがい。Z 軸まわりに回すと開く）
+- LBS：part_blades（原点がちょうつがいの軸。X 軸まわりに +55° 回すと開く）、port_hook（フック環）
+- キュービクル：part_mccb_lever__0〜6（配線用遮断器のレバー。X 軸まわりに回すと切）、part_door_left / part_door_right（原点がちょうつがい。Z 軸まわりに回すと開く）
 - 接地器具：part_clamp_line を 3 つ複製して R・S・T に、part_clamp_earth を接地母線に付ける。リード線はゲームで描く
 """
 import math
@@ -145,6 +148,99 @@ def build_vcb():
 
 
 # =================================================================
+# PF付 LBS（高圧交流負荷開閉器・限流ヒューズ付き）3 極、フック棒で操作する形
+# 外形 幅640 × 奥行380 × 高さ930（一般的な 7.2kV 200A クラスの大きさ。特定製品の外形図ではない）
+# 背面（+Y）の鋼製の枠から、相ごとに がいし が手前へ出る。手前の面に
+#   上：固定接触子と消弧室（一次端子は上）／中：ブレード（下のちょうつがいで前へ倒れて開く）／下：限流ヒューズ（PF）と二次端子
+# 3 相のブレードは、手前の絶縁の連結棒でつながっていて、中央のフック環を操作棒で引くと 3 相いっしょに開く
+# =================================================================
+LBS_PX = (-200.0, 0.0, 200.0)
+LBS_Y = -60.0                     # 充電部の面（手前）
+LBS_HINGE_Z = 470.0               # ブレードのちょうつがいの高さ
+LBS_BLADE = 320.0                 # ブレードの長さ
+LBS_TOP_Z = 898.0                 # 一次端子（銅帯）の上面
+LBS_OPEN_DEG = 55.0               # 開いたときの角度（ゲームでは X 軸まわりに +55°）
+
+
+def build_lbs():
+    reset()
+    steel = K.mat("lbs_steel", "#7d868c", metal=0.5, rough=0.5)
+    epoxy = K.mat("lbs_epoxy", "#8a5a33", rough=0.35)          # エポキシ樹脂のがいし（茶）
+    chute = K.mat("lbs_chute", "#26292c", rough=0.6)            # 消弧室
+    copper = K.mat("lbs_copper", "#c87533", metal=0.9, rough=0.3)
+    silver = K.mat("lbs_silver", "#c9ced3", metal=0.9, rough=0.25)
+    tie = K.mat("lbs_tie", "#d9822b", rough=0.45)               # 絶縁の連結棒
+    pf_m = K.mat("lbs_pf", "#efe8d2", rough=0.35)
+    red = K.mat("lbs_red", "#c62828", rough=0.4)
+    barrier_m = K.mat("lbs_barrier", "#4b4f52", rough=0.7)
+    black = K.mat("lbs_black", "#151515", rough=0.5)
+
+    # ---- 背面の枠（取付枠）：柱 2 本と横の形鋼 3 段 ----
+    fr = [K.box("fr_post%d" % i, 40, 50, 930, at=(sx * 300, 175, 0), material=steel) for i, sx in enumerate((-1, 1))]
+    for z in (80.0, 420.0, 760.0):
+        fr.append(K.box("fr_ch%d" % int(z), 640, 50, 50, at=(0, 175, z), material=steel))
+    fr.append(K.box("fr_base", 640, 60, 70, at=(0, 170, 0), material=steel))
+    K.join("part_frame", fr)
+    front_label("part_nameplate", 180, 70, (0, 138, 35), K.mat("lbs_name", image=tex("lbs-pf", "nameplate.png")))
+
+    # ---- 操作機構（右側の箱。ばねで速く入切する） ----
+    K.box("part_mechanism", 90, 150, 240, at=(360, 120, 380), bevel=6, material=steel)
+    K.cyl("part_mechanism__shaft", 12, 720, at=(-360, LBS_Y + 40, LBS_HINGE_Z), axis="X", material=silver, segs=16)
+
+    for ph, x in zip("RST", LBS_PX):
+        # がいし（上・ちょうつがい・ヒューズの下）
+        for nm, z in (("top", 800.0), ("mid", LBS_HINGE_Z), ("low", 115.0)):
+            K.cyl("part_insulator__%s_%s" % (ph, nm), 28, 170, at=(x, -20, z), axis="Y", material=epoxy, segs=24)
+            for k in range(3):   # ひだ
+                K.cyl("part_insulator__%s_%s_r%d" % (ph, nm, k), 36, 10, at=(x, 20 + k * 40, z), axis="Y", material=epoxy, segs=24)
+        # 上：固定接触子と消弧室、一次端子
+        K.box("part_chute__%s" % ph, 74, 90, 130, at=(x, LBS_Y, 760), bevel=6, material=chute)
+        K.box("part_primary__%s" % ph, 44, 130, 8, at=(x, LBS_Y + 20, 890), material=copper)
+        K.box("part_primary__%s_mark" % ph, 46, 20, 10, at=(x, LBS_Y - 15, 889), material=K.mat("lbs_ph_" + ph, {"R": "#d7261e", "S": "#f4f4f4", "T": "#2a5bd7"}[ph]))
+        # ちょうつがいの台
+        K.box("part_hinge__%s" % ph, 64, 60, 50, at=(x, LBS_Y, LBS_HINGE_Z - 35), material=silver)
+        # 下：限流ヒューズ（PF）。上の口金・筒・下の口金・ストライカ（溶断すると赤いピンが出る）
+        K.cyl("part_pf__%s_cap_top" % ph, 34, 30, at=(x, LBS_Y, 400), material=silver, segs=32)
+        K.cyl("part_pf__%s" % ph, 32, 230, at=(x, LBS_Y, 170), material=pf_m, segs=32)
+        K.cyl("part_pf__%s_band" % ph, 32.6, 14, at=(x, LBS_Y, 362), material=red, segs=32)
+        K.cyl("part_pf__%s_cap_bot" % ph, 34, 30, at=(x, LBS_Y, 140), material=silver, segs=32)
+        front_label("part_pf__%s_label" % ph, 46, 46, (x, LBS_Y - 33, 270), K.mat("lbs_pf_label", image=tex("lbs-pf", "pf_label.png")))
+        K.cyl("part_pf_striker__%s" % ph, 7, 14, at=(x, LBS_Y, 126), material=red, segs=16)
+        # 下の口金の台と二次端子
+        K.box("part_secondary__%s" % ph, 60, 50, 40, at=(x, LBS_Y, 100), material=silver)
+        K.box("part_secondary__%s_bar" % ph, 40, 210, 8, at=(x, LBS_Y + 105, 60), material=copper)
+        # ポート：一次・二次の端子、短絡接地のクランプを掛ける所・検電する所（一次端子の手前）
+        K.empty("port_primary_%s" % ph, (x, LBS_Y + 80, LBS_TOP_Z), rot_deg=(-90, 0, 0))
+        K.empty("port_secondary_%s" % ph, (x, LBS_Y + 205, 64), rot_deg=(-90, 0, 0))
+        K.empty("port_earth_%s" % ph, (x, LBS_Y - 30, LBS_TOP_Z), rot_deg=(90, 0, 0))
+        K.empty("port_detect_%s" % ph, (x, LBS_Y + 10, LBS_TOP_Z), rot_deg=(90, 0, 0))
+
+    # 相間の絶縁バリア
+    for i, bx in enumerate((-100.0, 100.0)):
+        K.box("part_barrier__%d" % i, 6, 230, 800, at=(bx, -35, 90), material=barrier_m)
+
+    # ---- ブレード（3 相まとめて回る。原点＝ちょうつがいの軸、閉じた状態で真上へ） ----
+    g = K.group("part_blades", at=(0, LBS_Y, LBS_HINGE_Z))
+    for ph, x in zip("RST", LBS_PX):
+        for sx in (-1, 1):
+            K.box("part_blades__%s_%d" % (ph, sx + 1), 6, 30, LBS_BLADE - 10, at=(x + sx * 12, 0, 0), material=copper, parent=g)
+        K.box("part_blades__%s_tip" % ph, 34, 30, 24, at=(x, 0, LBS_BLADE - 24), material=silver, parent=g)
+        K.box("part_blades__%s_tiebracket" % ph, 18, 34, 22, at=(x, -24, 210), material=silver, parent=g)
+    K.cyl("part_blades__tie", 13, 470, at=(-235, -42, 221), axis="X", material=tie, parent=g, segs=20)
+    # フック環（操作棒を掛ける）
+    K.box("part_blades__hook_stem", 14, 40, 14, at=(0, -70, 214), material=silver, parent=g)
+    K.cyl("part_blades__hook", 24, 8, at=(0, -96, 238), axis="Y", material=silver, parent=g, segs=24, origin="center")
+    K.cyl("part_blades__hook_hole", 15, 9, at=(0, -96, 238), axis="Y", material=black, parent=g, segs=20, origin="center")
+    K.empty("port_hook", (0, -96, 238), rot_deg=(90, 0, 0), parent=g)
+
+    K.empty("port_mount", (0, 175, 0), rot_deg=(180, 0, 0))
+    for ob in bpy.context.scene.objects:
+        if ob.type == "MESH" and ("insulator" in ob.name or "pf" in ob.name or "tie" in ob.name or "hook" in ob.name or "shaft" in ob.name):
+            K.shade_smooth_auto(ob)
+    export(os.path.join(M, "lbs-pf", "lbs-pf.blend"))
+
+
+# =================================================================
 # キュービクル
 # 外形 幅2400 × 奥行1400 × 高さ2300（ベース 100 を含む）。左＝受電盤（幅1000）、右＝変圧器盤（幅1400）
 # =================================================================
@@ -154,9 +250,7 @@ WALL = 20.0
 XL0, XL1 = -CW / 2, -200.0            # 受電盤の左右
 XR0, XR1 = -200.0, CW / 2              # 変圧器盤の左右
 CY_FRONT, CY_BACK = -CD / 2, CD / 2
-VCB_AT = (-700.0, 0.0, 900.0)          # VCB を置く台の上面中央
-BUS_Z = 1900.0                         # 高圧母線（前後方向に走る銅帯）の高さ
-BUS_Y0, BUS_Y1 = -150.0, 600.0         # 母線の前端・後端
+LBS_AT = (-700.0, 150.0, 1050.0)       # PF付LBS の取付位置（LBS の原点＝枠の下の中央）
 EARTH_Z, EARTH_Y = 320.0, -420.0       # 接地母線
 
 
@@ -227,70 +321,138 @@ def build_cubicle():
     door("part_door_left", XL0 + 30, (XL1 - XL0) - 50, 1, "plate_incoming.png")
     door("part_door_right", XR1 - 30, (XR1 - XR0) - 50, -1, "plate_transformer.png")
 
-    # ---- 受電盤の中 ----
-    # VCB の台
-    stand = [
-        K.box("st_top", 560, 560, 30, at=(VCB_AT[0], VCB_AT[1], VCB_AT[2] - 30), material=base_m),
-    ]
-    for sx in (-1, 1):
-        for sy in (-1, 1):
-            stand.append(K.box("st_leg%d%d" % (sx, sy), 40, 40, VCB_AT[2] - 30 - z0,
-                               at=(VCB_AT[0] + sx * 250, VCB_AT[1] + sy * 250, z0), material=base_m))
-    K.join("part_vcb_stand", stand)
-    K.empty("port_vcb", VCB_AT, rot_deg=(0, 0, 0))
+    # ---- 受電盤の中（PF・S形：引込ケーブル → VCT → PF付LBS → 変圧器盤へ） ----
+    lx, ly, lz = LBS_AT
+    # LBS の取付枠（床から天井までの形鋼 2 本と横の受け）
+    mount = [K.box("mt_post%d" % i, 50, 40, hh - 2 * WALL, at=(lx + sx * 345, ly + 220, z0 + WALL), material=base_m)
+             for i, sx in enumerate((-1, 1))]
+    for z in (lz, lz + 760):
+        mount.append(K.box("mt_beam%d" % int(z), 740, 40, 50, at=(lx, ly + 220, z), material=base_m))
+    K.join("part_lbs_mount", mount)
+    K.empty("port_lbs", LBS_AT, rot_deg=(0, 0, 0))
 
-    # 高圧母線（前後に走る銅帯。前端に短絡接地のクランプを付ける）
+    # VCT（取引用の計器用変成器。床の奥。上に高圧端子 6 本：手前＝電源側 S、奥＝負荷側 L）
+    vx, vy, vh = lx, 500.0, 420.0
+    K.box("part_vct", 520, 300, vh, at=(vx, vy, z0 + WALL), bevel=8, material=tr_m)
+    front_label("part_vct__plate", 260, 100, (vx, vy - 152, z0 + WALL + 250), K.mat("cub_plate_vct", image=tex("cubicle", "plate_vct.png")))
+    vtop = z0 + WALL + vh
+    px = [lx + p for p in LBS_PX]
+    for ph, x in zip("RST", px):
+        for row, yy in (("S", vy - 70), ("L", vy + 70)):
+            K.cyl("part_vct__%s%s" % (row, ph), 22, 110, at=(x, yy, vtop), material=porcelain, segs=20)
+            for k in range(3):
+                K.cyl("part_vct__%s%s_r%d" % (row, ph, k), 30, 8, at=(x, yy, vtop + 20 + k * 28), material=porcelain, segs=20)
+    btop = vtop + 110
+    # 引込ケーブル（床から立ち上がり、ケーブルヘッドで端末処理 → VCT の電源側へ）
+    for i, (ph, x) in enumerate(zip("RST", px)):
+        cx, cy = XL0 + 90 + i * 70, 560.0
+        hz = 900.0 + i * 40
+        K.cyl("part_incoming_cable__%s" % ph, 22, 700 - z0, at=(cx, cy, z0), material=black, segs=20)
+        K.cyl("part_incoming_cable__%s_head" % ph, 30, 140, at=(cx, cy, 700), r2=20, material=black, segs=20)
+        for k in range(3):
+            K.cyl("part_incoming_cable__%s_skirt%d" % (ph, k), 34, 8, at=(cx, cy, 760 + k * 26), material=K.mat("rubber_gray", "#9aa0a6", rough=0.8), segs=20)
+        K.cyl("part_incoming_cable__%s_up" % ph, 10, hz - 840, at=(cx, cy, 840), material=K.mat("kip_white", "#e9e7df", rough=0.6), segs=12)
+        K.cyl("part_incoming_cable__%s_run" % ph, 10, x - cx, at=(cx, cy, hz), axis="X", material=K.mat("kip_white"), segs=12)
+        K.cyl("part_incoming_cable__%s_run2" % ph, 10, cy - (vy - 70), at=(x, vy - 70, hz), axis="Y", material=K.mat("kip_white"), segs=12)
+        K.cyl("part_incoming_cable__%s_down" % ph, 10, hz - btop, at=(x, vy - 70, btop), material=K.mat("kip_white"), segs=12)
+    # VCT の負荷側 → LBS の一次端子（奥を上って、上から手前へ）
+    ptop = lz + LBS_TOP_Z
+    for ph, x in zip("RST", px):
+        K.cyl("part_lbs_feed__%s_up" % ph, 10, ptop + 20 - btop, at=(x, vy + 70, btop), material=K.mat("kip_white"), segs=12)
+        K.cyl("part_lbs_feed__%s_run" % ph, 10, (vy + 70) - (ly + LBS_Y + 80), at=(x, ly + LBS_Y + 80, ptop + 20), axis="Y", material=K.mat("kip_white"), segs=12)
+        K.box("part_lbs_feed__%s_lug" % ph, 34, 40, 14, at=(x, ly + LBS_Y + 80, ptop), material=copper)
+        # 短絡接地のクランプを掛ける所・検電する所＝LBS の一次端子の手前（受電側）
+        K.empty("port_bus_%s" % ph, (x, ly + LBS_Y - 30, ptop), rot_deg=(90, 0, 0))
+        K.empty("port_detect_%s" % ph, (x, ly + LBS_Y + 10, ptop), rot_deg=(90, 0, 0))
+
+    # LBS の二次端子 → 変圧器盤への母線（仕切りを抜けて、変圧器の高圧端子へ）
+    tx, ty = 400.0, 230.0                     # 三相変圧器
+    hv_x = {"R": tx + 200, "S": tx, "T": tx - 200}
+    bus_z = {"R": 1420.0, "S": 1360.0, "T": 1300.0}
+    by = ly + LBS_Y + 205                     # 二次端子の奥の位置
+    sec_z = lz + 64
+    tr_top = z0 + 120 + 820
     phase_m = {"R": red, "S": white, "T": blue}
-    for ph, x in zip("RST", (VCB_AT[0] + px for px in POLE_X)):
-        K.box("part_bus__%s" % ph, 50, BUS_Y1 - BUS_Y0, 10, at=(x, (BUS_Y0 + BUS_Y1) / 2, BUS_Z), material=copper)
-        # 相の色（前端の近く）
-        K.box("part_bus__%s_mark" % ph, 54, 40, 14, at=(x, BUS_Y0 + 90, BUS_Z - 2), material=phase_m[ph])
-        # 支持がいし（天井から）
-        for yy in (BUS_Y0 + 200, BUS_Y1 - 80):
-            K.cyl("part_bus__%s_ins%d" % (ph, yy), 30, CH - 60 - WALL - (BUS_Z + 10) - z0 + z0, at=(x, yy, BUS_Z + 10),
-                  material=porcelain, segs=24)
-        # VCB の一次端子へ下りる銅帯（VCB の端子は背面 y=+220 付近）
-        vy = VCB_AT[1] + POLE_Y + 160
-        top_z = VCB_AT[2] + POLE_TOP - 15
-        K.box("part_bus__%s_drop" % ph, 40, 10, BUS_Z - top_z, at=(x, vy, top_z), material=copper)
-        K.box("part_bus__%s_link" % ph, 40, 30, 10, at=(x, vy, BUS_Z - 5), material=copper)
-        # 引込ケーブル（天井の後ろから下りてくる）
-        K.cyl("part_incoming_cable__%s" % ph, 22, CH - 80 - BUS_Z - z0 + 60, at=(x, BUS_Y1 - 30, BUS_Z), material=black, segs=20)
-        K.cyl("part_incoming_cable__%s_head" % ph, 34, 140, at=(x, BUS_Y1 - 30, BUS_Z + 20), material=black, segs=20)
-        # 負荷側（VCB の二次端子から変圧器盤へ）のケーブル
-        sz = VCB_AT[2] + MECH_H + 35
-        K.box("part_load_cable__%s" % ph, 26, 26, sz - z0 - 40, at=(x, vy + 80, z0 + 40), material=black)
-        K.box("part_load_cable__%s_link" % ph, 30, 90, 10, at=(x, vy + 40, sz - 5), material=copper)
-        # 短絡接地のクランプを付ける場所（母線の前端。矢印は手前へ）
-        K.empty("port_bus_%s" % ph, (x, BUS_Y0 + 40, BUS_Z + 5), rot_deg=(90, 0, 0))
-        # 検電する場所（母線の前端の少し奥）
-        K.empty("port_detect_%s" % ph, (x, BUS_Y0 + 120, BUS_Z + 5), rot_deg=(90, 0, 0))
+    for ph, x in zip("RST", px):
+        z = bus_z[ph]
+        K.box("part_bus__%s_up" % ph, 30, 8, z - sec_z, at=(x, by, sec_z), material=copper)
+        K.box("part_bus__%s" % ph, hv_x[ph] - x + 15, 8, 30, at=((x + hv_x[ph]) / 2, by, z - 15), material=copper)
+        K.box("part_bus__%s_mark" % ph, 60, 12, 34, at=(x + 120, by, z - 17), material=phase_m[ph])
+        K.box("part_bus__%s_down" % ph, 30, 8, z - (tr_top + 160), at=(hv_x[ph], by, tr_top + 160), material=copper)
+        # 母線の支持がいし（仕切りの右）
+        K.cyl("part_bus__%s_ins" % ph, 22, 90, at=(XL1 + 60, by + 8, z - 15), axis="Y", material=porcelain, segs=20)
 
-    # 接地母線（緑の帯）と接地線
-    K.box("part_earth_bar", 600, 12, 50, at=(VCB_AT[0], EARTH_Y, EARTH_Z), material=copper)
-    K.box("part_earth_bar__mark", 600, 14, 12, at=(VCB_AT[0], EARTH_Y, EARTH_Z + 50), material=earth_m)
+    # 接地母線（緑の帯）と接地端子の表示
+    K.box("part_earth_bar", 600, 12, 50, at=(lx, EARTH_Y, EARTH_Z), material=copper)
+    K.box("part_earth_bar__mark", 600, 14, 12, at=(lx, EARTH_Y, EARTH_Z + 50), material=earth_m)
     for bx in (-250, 250):
-        K.box("part_earth_bar__ins%d" % (0 if bx < 0 else 1), 40, 100, 40, at=(VCB_AT[0] + bx, EARTH_Y + 56, EARTH_Z + 5), material=porcelain)
-    K.cyl("part_earth_bar__wire", 10, EARTH_Z - z0, at=(VCB_AT[0] + 280, EARTH_Y, z0), material=earth_m, segs=12)
-    K.empty("port_earth", (VCB_AT[0] - 200, EARTH_Y - 10, EARTH_Z + 25), rot_deg=(90, 0, 0))
+        K.box("part_earth_bar__ins%d" % (0 if bx < 0 else 1), 40, 100, 40, at=(lx + bx, EARTH_Y + 56, EARTH_Z + 5), material=porcelain)
+    K.cyl("part_earth_bar__wire", 10, EARTH_Z - z0, at=(lx + 280, EARTH_Y, z0), material=earth_m, segs=12)
+    front_label("part_earth_bar__plate", 260, 50, (lx, EARTH_Y - 8, EARTH_Z + 110), K.mat("cub_plate_earth", image=tex("cubicle", "plate_earth.png")))
+    K.empty("port_earth", (lx - 200, EARTH_Y - 10, EARTH_Z + 25), rot_deg=(90, 0, 0))
 
-    # ---- 変圧器盤の中（変圧器とケーブル） ----
-    tx, ty = 500.0, 150.0
-    K.box("part_transformer", 760, 480, 820, at=(tx, ty, z0 + 120), bevel=10, material=tr_m)
-    K.box("part_transformer__stand", 700, 420, 120, at=(tx, ty, z0), material=base_m)
-    fins = [K.box("fin%d" % k, 8, 120, 620, at=(tx - 330 + k * 60, ty - 300, z0 + 220), material=tr_m) for k in range(12)]
+    # ---- 変圧器盤の中：三相変圧器・単相変圧器（高圧カットアウト経由）・低圧配電盤 ----
+    K.box("part_transformer", 640, 480, 820, at=(tx, ty, z0 + 120), bevel=10, material=tr_m)
+    K.box("part_transformer__stand", 600, 420, 120, at=(tx, ty, z0), material=base_m)
+    fins = [K.box("fin%d" % k, 8, 120, 620, at=(tx - 270 + k * 60, ty - 300, z0 + 220), material=tr_m) for k in range(10)]
     K.join("part_transformer__fins", fins)
-    for k, ph in enumerate("UVW"):
-        K.cyl("part_transformer__hv_%s" % ph, 30, 160, at=(tx - 200 + k * 200, ty + 60, z0 + 940), material=porcelain, segs=24)
-    for k in range(4):
-        K.cyl("part_transformer__lv%d" % k, 24, 110, at=(tx - 240 + k * 160, ty - 120, z0 + 940), material=porcelain, segs=24)
-    for k in range(3):
-        x = tx - 200 + k * 200
-        K.cyl("part_transformer__cable%d" % k, 18, CH - 80 - (z0 + 1100) - z0 + z0, at=(x, ty + 60, z0 + 1100), material=black, segs=16)
+    front_label("part_transformer__plate", 220, 95, (tx + 150, ty - 362, z0 + 720), K.mat("cub_plate_tr3", image=tex("cubicle", "plate_tr3.png")))
+    for ph in "RST":
+        K.cyl("part_transformer__hv_%s" % ph, 30, 160, at=(hv_x[ph], by, tr_top), material=porcelain, segs=24)
+    lv_x = [tx - 240 + k * 160 for k in range(4)]
+    for k, x in enumerate(lv_x):
+        K.cyl("part_transformer__lv%d" % k, 24, 110, at=(x, ty - 140, tr_top), material=porcelain, segs=24)
+        if k < 3:   # 低圧ケーブル（上の配電盤へ）
+            K.cyl("part_lv_cable__3_%d" % k, 16, 1700 - (tr_top + 110), at=(x, ty - 140, tr_top + 110), material=black, segs=14)
+            K.cyl("part_lv_cable__3_%d_run" % k, 16, 640 - (ty - 140), at=(x, ty - 140, 1700), axis="Y", material=black, segs=14)
+
+    t1x, t1y = 950.0, 350.0
+    t1_top = z0 + 100 + 600
+    K.box("part_transformer1", 380, 300, 600, at=(t1x, t1y, z0 + 100), bevel=8, material=tr_m)
+    K.box("part_transformer1__stand", 340, 260, 100, at=(t1x, t1y, z0), material=base_m)
+    front_label("part_transformer1__plate", 180, 78, (t1x, t1y - 152, z0 + 520), K.mat("cub_plate_tr1", image=tex("cubicle", "plate_tr1.png")))
+    pcz = 1150.0
+    for k, x in enumerate((t1x - 90, t1x + 90)):
+        K.cyl("part_transformer1__hv%d" % k, 24, 110, at=(x, t1y, t1_top), material=porcelain, segs=20)
+        K.cyl("part_transformer1__lv%d" % k, 20, 90, at=(x, t1y + 100, t1_top), material=porcelain, segs=20)
+        # 高圧カットアウト（PC）：白い磁器の箱。中に筒形のヒューズ
+        K.box("part_pc%d" % k, 90, 120, 230, at=(x, t1y, pcz), bevel=10, material=porcelain)
+        K.box("part_pc%d__lid" % k, 70, 14, 150, at=(x, t1y - 66, pcz + 40), bevel=4, material=K.mat("pc_lid", "#f6f3ea", rough=0.3))
+        K.cyl("part_pc%d__wire_dn" % k, 9, pcz - (t1_top + 110), at=(x, t1y, t1_top + 110), material=K.mat("kip_white"), segs=12)
+    # PC の取付枠
+    K.box("part_pc_mount", 300, 30, 400, at=(t1x, t1y + 75, pcz - 80), material=base_m)
+    # PC の電源側：R 母線と T 母線からの分岐
+    K.box("part_pc_tap__R", t1x - 90 - hv_x["R"] + 15, 8, 30, at=((t1x - 90 + hv_x["R"]) / 2, by, bus_z["R"] - 15), material=copper)
+    K.cyl("part_pc_tap__R_dn", 9, bus_z["R"] - 30 - (pcz + 230), at=(t1x - 90, t1y, pcz + 230), material=K.mat("kip_white"), segs=12)
+    K.cyl("part_pc_tap__R_run", 9, t1y - by, at=(t1x - 90, by, bus_z["R"] - 30), axis="Y", material=K.mat("kip_white"), segs=12)
+    K.cyl("part_pc_tap__T_up", 9, 1520 - bus_z["T"], at=(hv_x["T"], t1y, bus_z["T"] - 15), material=K.mat("kip_white"), segs=12)
+    K.box("part_pc_tap__T_link", 20, t1y - by, 10, at=(hv_x["T"], (t1y + by) / 2, bus_z["T"] - 20), material=copper)
+    K.cyl("part_pc_tap__T_run", 9, t1x + 90 - hv_x["T"], at=(hv_x["T"], t1y, 1520), axis="X", material=K.mat("kip_white"), segs=12)
+    K.cyl("part_pc_tap__T_dn", 9, 1520 - (pcz + 230), at=(t1x + 90, t1y, pcz + 230), material=K.mat("kip_white"), segs=12)
+    for k, x in enumerate((t1x - 90, t1x + 90)):
+        K.cyl("part_lv_cable__1_%d" % k, 14, 1720 - (t1_top + 90), at=(x, t1y + 100, t1_top + 90), material=black, segs=14)
+        K.cyl("part_lv_cable__1_%d_run" % k, 14, 640 - (t1y + 100), at=(x, t1y + 100, 1720), axis="Y", material=black, segs=14)
+
+    # 低圧配電盤（奥の壁の上。配線用遮断器 MCCB が並ぶ）
+    panel_y = CY_BACK - WALL - 20
+    K.box("part_lv_panel", 1100, 20, 500, at=(500, panel_y, 1650), material=K.mat("lv_panel", "#b9bcb4", rough=0.6))
+    front_label("part_lv_panel__plate", 300, 56, (500, panel_y - 12, 2105), K.mat("cub_plate_lv", image=tex("cubicle", "plate_lv.png")))
+    mccb_m = K.mat("mccb", "#2b2e31", rough=0.5)
+    tog_m = K.mat("mccb_toggle", "#f2f2ee", rough=0.4)
+    for k in range(7):
+        big = k == 0
+        w, h = (110, 190) if big else (80, 140)
+        x = 70 + k * 135
+        K.box("part_mccb__%d" % k, w, 70, h, at=(x, panel_y - 45, 1780), bevel=4, material=mccb_m)
+        # レバー（入＝上、切＝下。ゲームでは X 軸まわりに倒す）
+        lg = K.group("part_mccb_lever__%d" % k, at=(x, panel_y - 80, 1780 + h / 2))
+        K.box("part_mccb_lever__%d_bar" % k, 18 if big else 14, 14, 34, at=(0, -7, 0), material=tog_m, parent=lg)
+    # 低圧の母線（配電盤の裏へ入るところ）
+    K.box("part_lv_bus", 1000, 30, 40, at=(500, panel_y - 20, 1690), material=copper)
     K.empty("port_mount", (0, 0, 0), rot_deg=(180, 0, 0))
 
     for ob in bpy.context.scene.objects:
-        if ob.type == "MESH" and ("ins" in ob.name or "cable" in ob.name or "hv_" in ob.name or "__lv" in ob.name):
+        if ob.type == "MESH" and ("ins" in ob.name or "cable" in ob.name or "hv" in ob.name or "__lv" in ob.name or "vct__" in ob.name or "feed" in ob.name or "tap" in ob.name):
             K.shade_smooth_auto(ob)
     export(os.path.join(M, "cubicle", "cubicle.blend"))
 
@@ -367,9 +529,11 @@ def build_earth_tool():
 
 
 if __name__ == "__main__":
-    which = [a for a in sys.argv[1:] if a in ("vcb", "cubicle", "earth-tool")] or ["vcb", "cubicle", "earth-tool"]
+    which = [a for a in sys.argv[1:] if a in ("vcb", "lbs", "cubicle", "earth-tool")] or ["vcb", "lbs", "cubicle", "earth-tool"]
     if "vcb" in which:
         build_vcb()
+    if "lbs" in which:
+        build_lbs()
     if "cubicle" in which:
         build_cubicle()
     if "earth-tool" in which:

@@ -70,14 +70,16 @@ export function createQuest(api) {
         黄色い矢印の場所へ行って、作業ボタン（パソコンは <kbd>E</kbd>）を押してください。試験のところでは、試験器を上から見た画面で、本物と同じように操作します。`,
     },
     {
-      at: 'CUB', title: '主遮断器（VCB）を切る',
-      go: 'キュービクルへ行きます。まず負荷側の VCB を切ってから、PAS を開きます。',
+      at: 'CUB', title: '負荷を切って、PF付LBS を開く',
+      go: 'キュービクル（PF・S形）へ行きます。低圧の負荷を切ってから、主遮断装置の LBS、最後に PAS の順で開きます。',
       todo: [
-        { t: 'キュービクルの扉を開ける', act: () => rig.cubDoor(true) },
-        { t: 'VCB の「切」ボタンを押す', act: () => rig.vcb(false) },
-        { t: '表示が「切」（緑）になったのを確認', act: () => rig.lookVcb() },
+        { t: 'キュービクルの扉を開ける（受電盤・変圧器盤）', act: () => rig.cubDoor(true) },
+        { t: '低圧の配線用遮断器（MCCB）を「切」', act: () => rig.mccb(false, say) },
+        { t: '操作棒をフック環に掛けて、LBS を「切」', act: () => rig.lbs(false, say) },
+        { t: '3相ともブレードが開いたのを目で確認', act: () => rig.lookLbs() },
       ],
-      done: 'VCB 切。負荷電流を切ってから、責任分界点の PAS を開く順番です。',
+      done: 'LBS 切。LBS は負荷電流は切れますが短絡電流は切れない（そこは PF の役目）。だから先に負荷を軽くしてから開きます。',
+      law: 'PF・S形は JIS C 4620（キュービクル式高圧受電設備）で受電容量 300kVA 以下。主遮断装置は限流ヒューズ付の高圧交流負荷開閉器（JIS C 4605・JIS C 4604）',
     },
     {
       at: 'POLE', title: 'PAS を開いて、札を下げる',
@@ -162,14 +164,15 @@ export function createQuest(api) {
       done: 'PAS 入、表示器は「入（赤）」。',
     },
     {
-      at: 'CUB', title: '主遮断器（VCB）を入れる',
-      go: 'キュービクルへ。最後に VCB を入れて送電します。',
+      at: 'CUB', title: 'LBS を入れて、負荷を戻す',
+      go: 'キュービクルへ。LBS を入れて送電し、低圧の負荷を戻します。',
       todo: [
-        { t: 'VCB の「入」ボタンを押す', act: () => rig.vcb(true) },
-        { t: '表示が「入」（赤）になったのを確認', act: () => rig.lookVcb() },
+        { t: '操作棒で LBS を一気に押し上げて「入」', act: () => rig.lbs(true, say) },
+        { t: '3相ともブレードが入ったのを目で確認', act: () => rig.lookLbs() },
+        { t: '低圧の配線用遮断器（MCCB）を「入」', act: () => rig.mccb(true, say) },
         { t: '扉を閉める', act: () => rig.cubDoor(false) },
       ],
-      done: '送電完了！',
+      done: '送電完了！ LBS はゆっくり入れると接触部が荒れるので、ためらわずに一気に投入します。',
     },
     { at: null, title: '記録と判定', ui: 'result' },
   ];

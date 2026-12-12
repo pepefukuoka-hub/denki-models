@@ -1,5 +1,5 @@
 // 機器の3Dと、作業の動き（かんたん試験から呼ぶ）
-//   キュービクル（models/cubicle）と VCB（models/vcb）：扉の開け閉め、VCB の入切ボタンと表示
+//   キュービクル（models/cubicle, PF・S形）と PF付LBS（models/lbs-pf）：扉、低圧MCCBの入切、操作棒でLBSを入切
 //   短絡接地器具（models/earth-tool）：検電器・放電・接地側→電路側の取付、外すときは逆の順
 //   PAS（models/pas-cld）：操作ひもを引く、ハンドルと指針、「操作禁止」の札
 //   SOG制御装置（models/dgcl-r3-j）の端子台と、試験器 RDF-2A（models/rdf-2a）をつなぐ試験コード
@@ -119,10 +119,13 @@ export function createRig({ scene, loader, obstacles, getPlayer, CUB_AT, POLE, T
   }
 
   // =========================================================
-  // キュービクルと VCB
+  // キュービクル（PF・S形）：PF付LBS と 低圧の配線用遮断器（MCCB）
   // =========================================================
-  let cub = null, C = {}, vcb = null, VC = {};
+  let cub = null, C = {}, lbs = null, LB = {};
   const door = { left: 0, right: 0 };
+  const lbsSt = { a: 0 };          // ブレードの角度（0＝入、55＝切）
+  const LBS_OPEN = 55;
+  const mccbSt = { a: 1 };         // 1＝入（レバー上）、0＝切（レバー下）
   async function loadCubicle() {
     cub = await load('../../models/cubicle/cubicle.glb');
     cub.position.set(CUB_AT.x, CUB_AT.y, CUB_AT.z);
@@ -130,59 +133,84 @@ export function createRig({ scene, loader, obstacles, getPlayer, CUB_AT, POLE, T
     cub.updateMatrixWorld(true);
     C = byName(cub);
     obstacles.push({ minX: CUB_AT.x - 1.22, maxX: CUB_AT.x + 1.22, minZ: CUB_AT.z - 0.72, maxZ: CUB_AT.z + 0.72 });
-    vcb = await load('../../models/vcb/vcb.glb');
-    const at = C.port_vcb ? C.port_vcb.position.clone() : V(-0.7, 0.9, 0);
-    vcb.position.copy(at);
-    cub.add(vcb);
-    VC = byName(vcb);
-    setVcbShow(true);
-    if (VC.part_spring_discharged) VC.part_spring_discharged.visible = false;
-  }
-  let vcbOn = true;
-  function setVcbShow(on) {
-    if (VC.part_indicator_on) VC.part_indicator_on.visible = on;
-    if (VC.part_indicator_off) VC.part_indicator_off.visible = !on;
+    lbs = await load('../../models/lbs-pf/lbs-pf.glb');
+    const at = C.port_lbs ? C.port_lbs.position.clone() : V(-0.7, 1.05, -0.15);
+    lbs.position.copy(at);
+    cub.add(lbs);
+    LB = byName(lbs);
+    cub.updateMatrixWorld(true);
   }
   const cpos = (x, y, z) => cub.localToWorld(V(x, y, z));
   const portW = (name, fb) => (C[name] ? wpos(C[name]) : cpos(...fb));
+  const hookW = () => (LB.port_hook ? wpos(LB.port_hook) : cpos(-0.7, 1.76, 0.2));
 
   rig.cubDoor = async (open) => {
     if (!cub) return;
-    focusAt(cpos(-0.6, 1.1, 0.6), V(1.6, 0.9, 3.0));
+    focusAt(cpos(0, 1.1, 0.6), V(1.2, 0.9, 3.6));
     sfx.click();
-    const a0 = door.left, a1 = open ? -100 : 0;
-    await tween(0.9, (k) => { door.left = a0 + (a1 - a0) * ease(k); });
+    const l0 = door.left, l1 = open ? -100 : 0, r0 = door.right, r1 = open ? 100 : 0;
+    await tween(0.9, (k) => { door.left = l0 + (l1 - l0) * ease(k); });
+    sfx.click();
+    await tween(0.9, (k) => { door.right = r0 + (r1 - r0) * ease(k); });
     if (!open) sfx.clunk();
   };
-  rig.vcb = async (on) => {
-    if (!vcb) return;
-    const panel = vcb.localToWorld(V(0, 0.2, 0.22));
-    focusAt(panel, V(-0.4, 0.3, 1.0));   // 作業員さんの左うしろから
-    await wait(0.6);
-    const btn = VC[on ? 'part_button_close' : 'part_button_open'];
-    const z0 = btn ? btn.position.z : 0;
-    await tween(0.25, (k) => { if (btn) btn.position.z = z0 - 0.008 * ease(k); });
-    sfx.clunk();
-    vcbOn = on;
-    setVcbShow(on);
-    // 入れると、投入ばねが放勢 → モーターで蓄勢しなおす
-    if (on && VC.part_spring_charged) { VC.part_spring_charged.visible = false; VC.part_spring_discharged.visible = true; }
-    const p0 = vcb.position.clone();
-    await tween(0.18, (k) => { vcb.position.set(p0.x + Math.sin(k * 40) * 0.003 * (1 - k), p0.y, p0.z); });
-    vcb.position.copy(p0);
-    await tween(0.25, (k) => { if (btn) btn.position.z = z0 - 0.008 * (1 - ease(k)); });
-    if (on) {
-      await wait(0.4); sfx.motor(); await wait(1.4);
-      VC.part_spring_charged.visible = true; VC.part_spring_discharged.visible = false;
+
+  // 低圧の配線用遮断器（MCCB）：負荷を切ってから LBS を開く（入れるときは逆）
+  const lvFocus = () => focusAt(cpos(0.55, 1.8, -0.5), V(0.2, 0.0, 1.95));
+  rig.mccb = async (on, say) => {
+    if (!cub) return;
+    lvFocus();
+    await wait(0.9);
+    const order = on ? [0, 1, 2, 3, 4, 5, 6] : [6, 5, 4, 3, 2, 1, 0];   // 切は分岐→主幹、入は主幹→分岐
+    for (const k of order) {
+      const lv = C['part_mccb_lever__' + k];
+      if (!lv) continue;
+      const a0 = on ? -1 : 1, a1 = on ? 1 : -1;
+      await tween(0.16, (t) => { lv.rotation.x = 0.9 * (a0 + (a1 - a0) * ease(t)); });
+      sfx.click();
+      await wait(0.12);
     }
-    await wait(0.5);
+    mccbSt.a = on ? 1 : 0;
+    say?.(on ? '低圧の配線用遮断器を、主幹→分岐の順に「入」' : '低圧の配線用遮断器を、分岐→主幹の順に「切」（負荷を切った）');
+    await wait(0.6);
   };
-  rig.lookVcb = async () => { if (vcb) { focusAt(vcb.localToWorld(V(0.07, 0.22, 0.22)), V(-0.2, 0.12, 0.55)); await wait(1.4); } };
+  function setMccb() {
+    for (let k = 0; k < 7; k++) { const lv = C['part_mccb_lever__' + k]; if (lv) lv.rotation.x = mccbSt.a ? 0.9 : -0.9; }
+  }
+
+  // PF付LBS：操作棒（フック棒）の先をフック環に掛けて、手前に引くと切・押し上げると入
+  const lbsFocus = () => focusAt(cpos(-0.7, 1.5, 0.0), V(-0.3, 0.2, 2.0));
+  rig.lbs = async (on, say) => {
+    if (!lbs || !tool.stick) return;
+    lbsFocus();
+    stickOut(false);
+    await wait(0.5);
+    await moveTip(STICK, hookW(), 0.9);
+    say?.('操作棒の先を、ブレードのフック環に掛けた');
+    await wait(0.5);
+    const a0 = lbsSt.a, a1 = on ? 0 : LBS_OPEN;
+    const follow = () => { tipNow = hookW(); poseStick(tool.stick, STICK, tipNow); };
+    everyFrame.push(follow);
+    if (on) {
+      await tween(0.35, (k) => { lbsSt.a = a0 + (a1 - a0) * k * k; });   // 一気に押し上げる
+      sfx.clunk();
+      const p = cpos(-0.7, 1.9, 0); spark(p);
+    } else {
+      await tween(0.45, (k) => { lbsSt.a = a0 + (a1 - a0) * ease(k); });
+      sfx.clunk();
+    }
+    everyFrame.splice(everyFrame.indexOf(follow), 1);
+    await wait(0.4);
+    await moveTip(STICK, hookW().add(V(0, -0.15, 0.25)), 0.4);
+    await moveTip(STICK, restTip(STICK), 0.6);
+    stickIn();
+  };
+  rig.lookLbs = async () => { if (lbs) { focusAt(cpos(-0.7, 1.55, 0.0), V(-0.15, 0.05, 1.3)); await wait(1.6); } };
   rig.lookInside = async () => {
     if (!cub) return;
-    const t0 = cpos(-0.95, 1.2, 0), t1 = cpos(-0.3, 1.0, 0);
-    rig.cam = { target: t0.clone(), pos: cpos(-0.6, 1.6, 2.2) };
-    await tween(2.2, (k) => { rig.cam.target.copy(t0).lerp(t1, ease(k)); });
+    const t0 = cpos(-0.8, 1.3, 0), t1 = cpos(0.5, 1.2, 0);
+    rig.cam = { target: t0.clone(), pos: cpos(-0.1, 1.6, 2.6) };
+    await tween(2.6, (k) => { rig.cam.target.copy(t0).lerp(t1, ease(k)); });
   };
 
   // =========================================================
@@ -232,7 +260,7 @@ export function createRig({ scene, loader, obstacles, getPlayer, CUB_AT, POLE, T
     poseStick(tool.stick, withDetector ? DET : STICK, tipNow);
   }
   function stickIn() { tool.stick.visible = false; tipNow = null; }
-  const busFocus = () => focusAt(cpos(-0.7, 1.35, 0.25), V(1.9, 0.4, 2.7));
+  const busFocus = () => focusAt(cpos(-0.7, 1.45, 0.15), V(-0.6, 0.5, 2.6));
 
   rig.detect = async (say) => {
     if (!tool.stick) return;
@@ -281,7 +309,7 @@ export function createRig({ scene, loader, obstacles, getPlayer, CUB_AT, POLE, T
     setTimeout(() => { scene.remove(l, s); s.geometry.dispose(); }, 140);
   }
 
-  // 短絡接地器具：接続金具（集合部）はVCBの前の空中にぶら下げる
+  // 短絡接地器具：接続金具（集合部）はLBSの前の空中にぶら下げる
   const JUNC = () => cpos(-0.7, 1.05, 0.56);
   let earthLead = null;
   const phaseLeads = {};
@@ -550,14 +578,15 @@ export function createRig({ scene, loader, obstacles, getPlayer, CUB_AT, POLE, T
     }
     if (C.part_door_left) C.part_door_left.rotation.set(0, door.left * DEG, 0);
     if (C.part_door_right) C.part_door_right.rotation.set(0, door.right * DEG, 0);
+    if (LB.part_blades) LB.part_blades.rotation.x = lbsSt.a * DEG;
     if (rig.genRunning && genObj) genObj.children[0].position.x = (Math.random() - 0.5) * 0.002;
     for (const f of everyFrame.slice()) f(dt);
   };
 
   /** はじめの状態に戻す（もう一回のとき） */
   rig.reset = () => {
-    door.left = 0; dg.door = 0;
-    vcbOn = true; setVcbShow(true);
+    door.left = 0; door.right = 0; dg.door = 0;
+    lbsSt.a = 0; mccbSt.a = 1; setMccb();
     pasSt.h = 28; pasSt.p = 35; pasSt.closed = true;
     if (tagMesh) tagMesh.visible = false;
     for (const ph of Object.keys(phaseLeads)) { phaseLeads[ph].remove(); delete phaseLeads[ph]; }
@@ -571,6 +600,6 @@ export function createRig({ scene, loader, obstacles, getPlayer, CUB_AT, POLE, T
     rig.cam = null;
   };
 
-  rig.load = Promise.all([loadCubicle(), loadEarthTool()]).then(() => { rig.ready = true; }).catch((e) => console.warn('キュービクルの3Dを読み込めませんでした', e));
+  rig.load = Promise.all([loadCubicle(), loadEarthTool()]).then(() => { setMccb(); rig.ready = true; }).catch((e) => console.warn('キュービクルの3Dを読み込めませんでした', e));
   return rig;
 }

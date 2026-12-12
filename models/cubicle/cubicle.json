@@ -1,11 +1,12 @@
 {
   "id": "cubicle",
-  "name": "屋外キュービクル（受電盤・変圧器盤、練習用モデル）",
+  "name": "屋外キュービクル（PF・S形、受電盤・変圧器盤、練習用モデル）",
   "category": "受電設備",
-  "summary": "屋外用のキュービクル式高圧受電設備の簡略モデル。外形 幅2400×奥行1400×高さ2300mm（ベース含む）。左が受電盤（引込ケーブル、高圧母線 R・S・T、VCB の台、接地母線）、右が変圧器盤。扉は原点がちょうつがいで、Z 軸まわりに回すと開く。寸法・中の配置は一般的な例。",
+  "summary": "屋外用のキュービクル式高圧受電設備（PF・S形）の簡略モデル。外形 幅2400×奥行1400×高さ2300mm（ベース含む）。左の受電盤は、引込ケーブル（ケーブルヘッドで端末処理）→ 取引用の VCT → 主遮断装置の PF付LBS の順。LBS の二次側から母線で右の変圧器盤へ。変圧器盤は三相変圧器、高圧カットアウト（PC）経由の単相変圧器、奥の上に低圧配電盤（配線用遮断器）。扉は原点がちょうつがいで、Z 軸まわりに回すと開く。寸法・中の配置は一般的な例（特定の製品ではない）。",
   "standards": [
-    "JIS C 4620（キュービクル式高圧受電設備）",
-    "労働安全衛生規則 第339条（停電作業を行う場合の措置：検電・短絡接地）"
+    "JIS C 4620（キュービクル式高圧受電設備。PF・S形は受電設備容量 300kVA 以下）",
+    "高圧受電設備規程（JEAC 8011）",
+    "労働安全衛生規則 第339条（停電作業を行う場合の措置：開路した開閉器の表示、放電、検電、短絡接地）"
   ],
   "parts": [
     {
@@ -45,28 +46,16 @@
       "inspection": "施錠。"
     },
     {
-      "id": "part_vcb_stand",
-      "name": "VCB の台",
-      "description": "VCB（models/vcb）を port_vcb に置く。",
-      "inspection": ""
-    },
-    {
       "id": "part_bus",
-      "name": "高圧母線（R・S・T）",
-      "description": "引込ケーブルから VCB の一次端子へつなぐ銅帯。前端の相色（R 赤・S 白・T 青）の近くに、短絡接地のクランプを付ける。",
-      "inspection": "締め付け、変色、支持がいしのひび・汚れ。"
+      "name": "高圧母線（LBS 二次側 → 変圧器）",
+      "description": "LBS の二次端子から仕切りを抜けて、変圧器の高圧端子へつなぐ銅帯。相の色は R 赤・S 白・T 青。",
+      "inspection": "変色（過熱）、締め付けのゆるみ、支持がいしのひび・汚れ。"
     },
     {
       "id": "part_incoming_cable",
-      "name": "引込ケーブル（ケーブルヘッド）",
-      "description": "PAS からの高圧ケーブル。",
-      "inspection": "端末処理部の変色・トラッキング。"
-    },
-    {
-      "id": "part_load_cable",
-      "name": "負荷側ケーブル",
-      "description": "VCB の二次端子から変圧器盤へ。",
-      "inspection": ""
+      "name": "引込ケーブルとケーブルヘッド",
+      "description": "PAS から来た高圧ケーブル（CVT）。床から立ち上がり、ケーブルヘッド（屋内終端接続部）で端末処理して、VCT の電源側へ。",
+      "inspection": "端末のひび・トラッキング、遮へい層の接地線、絶縁抵抗。"
     },
     {
       "id": "part_earth_bar",
@@ -76,46 +65,130 @@
     },
     {
       "id": "part_transformer",
-      "name": "変圧器",
-      "description": "6.6kV／210-105V など（練習用の外形）。",
-      "inspection": "油漏れ、温度、異音。"
+      "name": "三相変圧器（6600/210V 100kVA）",
+      "description": "動力用。主遮断装置の PF で保護する。",
+      "inspection": "油漏れ・異音・温度、高低圧端子の締め付け、B種接地。"
+    },
+    {
+      "id": "part_lbs_mount",
+      "name": "LBS の取付枠",
+      "description": "PF付LBS を固定する形鋼。",
+      "inspection": "さび、ボルトのゆるみ。"
+    },
+    {
+      "id": "part_vct",
+      "name": "計器用変成器（VCT）",
+      "description": "電力会社の取引用電力量計に使う変成器。手前が電源側（S）、奥が負荷側（L）の端子。電力会社の所有。",
+      "inspection": "外観・端子の締め付けを見るだけ。封印には触れない。"
+    },
+    {
+      "id": "part_lbs_feed",
+      "name": "VCT → LBS の接続線",
+      "description": "VCT の負荷側から LBS の一次端子へつなぐ高圧の絶縁電線。",
+      "inspection": "被覆の傷・変色、端子の締め付け。"
+    },
+    {
+      "id": "part_transformer1",
+      "name": "単相変圧器（6600/210-105V 50kVA）",
+      "description": "電灯用。高圧カットアウト（PC）を通して R・T 相からとる。",
+      "inspection": "油漏れ・異音・温度、B種接地。"
+    },
+    {
+      "id": "part_pc0",
+      "name": "高圧カットアウト（PC）",
+      "description": "単相変圧器の開閉と保護をする、ヒューズ入りの磁器の箱。ふたを開けると切れる。",
+      "inspection": "ふたの割れ、ヒューズの溶断表示、締め付け。"
+    },
+    {
+      "id": "part_pc1",
+      "name": "高圧カットアウト（PC）",
+      "description": "単相変圧器の開閉と保護をする、ヒューズ入りの磁器の箱。",
+      "inspection": "ふたの割れ、ヒューズの溶断表示、締め付け。"
+    },
+    {
+      "id": "part_pc_mount",
+      "name": "PC の取付枠",
+      "description": "高圧カットアウトを固定する板。",
+      "inspection": "ボルトのゆるみ。"
+    },
+    {
+      "id": "part_pc_tap",
+      "name": "PC への分岐線",
+      "description": "R 母線と T 母線から PC へ分岐する絶縁電線。",
+      "inspection": "被覆の傷・変色。"
+    },
+    {
+      "id": "part_lv_panel",
+      "name": "低圧配電盤",
+      "description": "変圧器の二次側から各負荷へ配る盤。配線用遮断器（MCCB）が並ぶ。",
+      "inspection": "MCCB の発熱・異臭、締め付け、絶縁抵抗。"
+    },
+    {
+      "id": "part_mccb",
+      "name": "配線用遮断器（MCCB）",
+      "description": "低圧の各回路の開閉と過電流保護。左のいちばん大きいのが主幹。",
+      "inspection": "レバーの位置、発熱、締め付け。"
+    },
+    {
+      "id": "part_mccb_lever",
+      "name": "MCCB のレバー",
+      "description": "上が「入（ON）」、下が「切（OFF）」。停電の前に負荷側から切る。",
+      "inspection": "動きのかたさ。"
+    },
+    {
+      "id": "part_lv_cable",
+      "name": "低圧ケーブル",
+      "description": "変圧器の二次端子から低圧配電盤へ。",
+      "inspection": "被覆の傷・発熱。"
+    },
+    {
+      "id": "part_lv_bus",
+      "name": "低圧母線",
+      "description": "低圧配電盤の裏の母線。",
+      "inspection": "変色・締め付け。"
     }
   ],
   "ports": [
     {
-      "id": "port_vcb",
+      "id": "port_lbs",
       "type": "mount",
-      "to": "vcb"
+      "to": "lbs-pf"
     },
     {
       "id": "port_bus_R",
       "type": "earth_clamp",
-      "phase": "R"
+      "phase": "R",
+      "note": "LBS の一次端子の手前（受電側）。短絡接地の電路側クランプを掛ける"
     },
     {
       "id": "port_bus_S",
       "type": "earth_clamp",
-      "phase": "S"
+      "phase": "S",
+      "note": "LBS の一次端子の手前（受電側）。短絡接地の電路側クランプを掛ける"
     },
     {
       "id": "port_bus_T",
       "type": "earth_clamp",
-      "phase": "T"
+      "phase": "T",
+      "note": "LBS の一次端子の手前（受電側）。短絡接地の電路側クランプを掛ける"
     },
     {
       "id": "port_detect_R",
       "type": "detect",
-      "phase": "R"
+      "phase": "R",
+      "note": "LBS の一次端子（受電側）。検電する所"
     },
     {
       "id": "port_detect_S",
       "type": "detect",
-      "phase": "S"
+      "phase": "S",
+      "note": "LBS の一次端子（受電側）。検電する所"
     },
     {
       "id": "port_detect_T",
       "type": "detect",
-      "phase": "T"
+      "phase": "T",
+      "note": "LBS の一次端子（受電側）。検電する所"
     },
     {
       "id": "port_earth",
@@ -138,5 +211,5 @@
       "保護継電器の試験と連動試験"
     ]
   },
-  "notes": "練習用の簡略モデル。LBS・VT・CT・SC などは省略している。"
+  "notes": "練習用の簡略モデル（PF・S形）。避雷器・進相コンデンサ・計器類は省略している。主遮断装置の PF付LBS は models/lbs-pf を port_lbs に置く。"
 }

@@ -32,7 +32,7 @@
     },
     {
       "id": "cubicle",
-      "name": "屋外キュービクル（受電盤・変圧器盤、練習用）",
+      "name": "屋外キュービクル（PF・S形）",
       "json": "../models/cubicle/cubicle.json",
       "glb": "../models/cubicle/cubicle.glb"
     },
@@ -41,6 +41,12 @@
       "name": "高圧真空遮断器 VCB（固定形、練習用）",
       "json": "../models/vcb/vcb.json",
       "glb": "../models/vcb/vcb.glb"
+    },
+    {
+      "id": "lbs-pf",
+      "name": "PF付 LBS（負荷開閉器＋限流ヒューズ）",
+      "json": "../models/lbs-pf/lbs-pf.json",
+      "glb": "../models/lbs-pf/lbs-pf.glb"
     },
     {
       "id": "earth-tool",

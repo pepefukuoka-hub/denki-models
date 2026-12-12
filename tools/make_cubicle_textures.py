@@ -68,6 +68,23 @@ def main():
     for ph, col, fg in (("R", "#d7261e", "#ffffff"), ("S", "#f4f4f4", "#111111"), ("T", "#2a5bd7", "#ffffff")):
         label(os.path.join(cub, f"phase_{ph}.png"), 128, 128, [ph], col, fg=fg, sizes=[96])
 
+    label(os.path.join(cub, "plate_vct.png"), 512, 200, ["計器用変成器（VCT）", "取引用・電力会社所有"], "#d9dcdf", fg="#1a1a1a",
+          border="#7b8086", sizes=[48, 34])
+    label(os.path.join(cub, "plate_tr3.png"), 512, 220, ["三相変圧器（練習用）", "6600V / 210V", "100kVA　50Hz"], "#d9dcdf",
+          fg="#1a1a1a", border="#7b8086", sizes=[44, 36, 36])
+    label(os.path.join(cub, "plate_tr1.png"), 512, 220, ["単相変圧器（練習用）", "6600V / 210-105V", "50kVA　50Hz"], "#d9dcdf",
+          fg="#1a1a1a", border="#7b8086", sizes=[44, 36, 36])
+    label(os.path.join(cub, "plate_lv.png"), 512, 96, ["低圧配電盤　動力　電灯"], "#f4f2ea", fg="#111111", border="#555555", sizes=[48])
+    label(os.path.join(cub, "plate_earth.png"), 512, 96, ["接地端子　EA　EB　ED"], "#2f9d4f", sizes=[48])
+
+    lbs = os.path.join(REPO, "models", "lbs-pf", "textures")
+    label(os.path.join(lbs, "nameplate.png"), 512, 200,
+          ["高圧交流負荷開閉器（練習用）", "7.2kV　200A　PF付", "限流ヒューズ G20A"], "#d9dcdf", fg="#1a1a1a",
+          border="#7b8086", sizes=[42, 36, 36])
+    label(os.path.join(lbs, "pf_label.png"), 256, 256, ["PF", "7.2kV", "G20A"], "#efe8d2", fg="#b0201a", sizes=[80, 44, 44])
+    for ph, col, fg in (("R", "#d7261e", "#ffffff"), ("S", "#f4f4f4", "#111111"), ("T", "#2a5bd7", "#ffffff")):
+        label(os.path.join(lbs, f"phase_{ph}.png"), 128, 128, [ph], col, fg=fg, sizes=[96])
+
     tool = os.path.join(REPO, "models", "earth-tool", "textures")
     label(os.path.join(tool, "tag.png"), 256, 128, ["短絡接地中", "通電禁止"], "#e8262a", sizes=[46, 40])
 
