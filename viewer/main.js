@@ -52,7 +52,7 @@ Object.assign(labelRenderer.domElement.style, { position: 'absolute', top: '0', 
 $view.appendChild(labelRenderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x2a2f36);
+scene.background = new THREE.Color(document.body.dataset.catalog ? 0x1b2d38 : 0x2a2f36);
 // 金属の部品（めっき・ステンレス）が黒くならないよう、周りの景色の映り込みを入れる
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
 
@@ -101,8 +101,14 @@ init().catch((err) => {
 });
 
 async function init() {
-  const list = await fetchJson('./models.json');
-  const models = list.models ?? [];
+  // ライブラリ（library/view.html）から使うときは、catalog.json の 3D の機器を並べる
+  const catalogUrl = document.body.dataset.catalog;
+  const models = catalogUrl
+    ? (await fetchJson(catalogUrl)).items.filter((x) => x.model).map((x) => ({
+      id: x.id, name: x.name, title: x.name, rename: x.rename ?? {}, library: true,
+      json: `../models/${x.model}/${x.model}.json`, glb: `../models/${x.model}/${x.model}.glb`,
+    }))
+    : ((await fetchJson('./models.json')).models ?? []);
   if (models.length === 0) throw new Error('models.json に機器がありません');
 
   for (const m of models) {
@@ -120,6 +126,7 @@ async function init() {
     url.searchParams.set('model', m.id);
     history.replaceState(null, '', url);
     loadModel(m);
+    document.dispatchEvent(new CustomEvent('viewer:model', { detail: m }));
   });
   $togglePorts.addEventListener('change', () => {
     if (state.portGroup) state.portGroup.visible = $togglePorts.checked;
@@ -132,6 +139,7 @@ async function init() {
   renderer.setAnimationLoop(render);
 
   await loadModel(first);
+  document.dispatchEvent(new CustomEvent('viewer:model', { detail: first }));
 }
 
 function render() {
@@ -168,6 +176,7 @@ async function loadModel(entry) {
     state.info = { id: entry.id, name: entry.name, parts: [], ports: [] };
     setStatus('解説のjsonを読み込めませんでした');
   }
+  if (entry.library) state.info = hideProductNames(state.info, entry.rename);
   state.partsById = new Map((state.info.parts ?? []).map((p) => [p.id, p]));
 
   // 3Dモデル（無ければ仮の箱）
@@ -449,7 +458,8 @@ function renderPanel() {
   const out = [];
 
   out.push(el('div', { class: 'category' }, info.category ?? ''));
-  out.push(el('h2', {}, info.name ?? info.id ?? ''));
+  // ライブラリでは画面の名前を catalog.json の名前（製品名を出さない）にする
+  out.push(el('h2', {}, state.entry?.title ?? info.name ?? info.id ?? ''));
   if (info.summary) out.push(el('p', {}, info.summary));
   if (state.mech) {
     out.push(el('h3', {}, '操作（中の動き）'));
@@ -526,6 +536,23 @@ function renderPanel() {
 // -------------------------------------------------------------
 // 小さな道具
 // -------------------------------------------------------------
+/**
+ * ライブラリでは製品名・形式を画面に出さない（利用者の方針 2026-12-12）。
+ * rename の言い換えをすべての文字に当て、notes の「出典：…」は外す（出典の控えは非公開の側にある）。
+ */
+function hideProductNames(info, rename = {}) {
+  const fix = (t) => {
+    for (const [a, b] of Object.entries(rename)) t = t.split(a).join(b);
+    return t;
+  };
+  const walk = (v) => typeof v === 'string' ? fix(v)
+    : Array.isArray(v) ? v.map(walk)
+      : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)])) : v;
+  const out = walk(info);
+  if (typeof out.notes === 'string') out.notes = out.notes.replace(/出典：[^。]*(。|$)/g, '').trim();
+  return out;
+}
+
 async function fetchJson(url) {
   const res = await fetch(url, { cache: 'no-cache' });
   if (!res.ok) throw new Error(`${url} を読み込めません（${res.status}）`);

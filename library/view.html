@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>電気機器ライブラリ（3D）</title>
+  <!-- 3D の表示は viewer/main.js をそのまま使う（同じ id の要素を置く）。three は viewer と同じ版 -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+  <style>
+    :root { --panel:#17262f; --text:#e5edf0; --muted:#a6bdc7; --accent:#f3c44e; --border:#354752; --header-h:64px; }
+    * { box-sizing:border-box; }
+    html, body { margin:0; height:100%; overflow:hidden; }
+    body { background:#0d171d; color:var(--text); font:15px/1.65 system-ui,-apple-system,'Noto Sans JP',sans-serif; }
+    header { height:var(--header-h); display:flex; align-items:center; gap:12px; padding:0 18px; background:#111e26; border-bottom:1px solid #30404a; }
+    header a.back { color:#a5d9e3; text-decoration:none; white-space:nowrap; font-size:14px; }
+    .brand { font-weight:750; letter-spacing:.04em; white-space:nowrap; }
+    header select, header button, header label { font:inherit; font-size:14px; color:inherit; }
+    header select { background:#24343e; border:1px solid #41535e; border-radius:8px; padding:6px 8px; max-width:42vw; min-width:0; }
+    header button { background:#24343e; border:1px solid #41535e; border-radius:8px; padding:6px 12px; cursor:pointer; white-space:nowrap; }
+    header label { display:flex; align-items:center; gap:4px; white-space:nowrap; cursor:pointer; }
+    .spacer { flex:1; }
+    main { display:flex; height:calc(100% - var(--header-h)); gap:0; }
+    #view { position:relative; flex:1; min-width:0; background:radial-gradient(ellipse at 50% 45%,#314752,#192b36 65%,#15232c); }
+    #view canvas { display:block; width:100%; height:100%; touch-action:none; }
+    #status { position:absolute; left:12px; bottom:12px; color:#ddd; font-size:12px; background:rgba(0,0,0,.45); padding:4px 8px; border-radius:4px; pointer-events:none; }
+    .port-label { font-size:11px; color:#fff; background:rgba(0,90,200,.8); padding:1px 4px; border-radius:3px; pointer-events:none; white-space:nowrap; }
+    #panel { width:400px; max-width:42vw; overflow-y:auto; background:var(--panel); border-left:1px solid var(--border); padding:16px 20px 40px; font-size:14px; }
+    #panel h2 { font-size:20px; margin:2px 0 6px; line-height:1.45; }
+    #panel h3 { font-size:13px; letter-spacing:.1em; color:var(--accent); margin:20px 0 6px; }
+    #panel p { color:#cfe0e6; margin:6px 0; }
+    #panel .category { color:var(--muted); font-size:12px; }
+    #panel ul { margin:0; padding-left:1.2em; color:#d6e4e9; }
+    #panel .part-detail { background:#213641; border-left:3px solid #60bec5; padding:10px 12px; border-radius:4px; }
+    #panel .part-detail .label { font-weight:bold; color:#fff; }
+    #panel .empty { color:var(--muted); }
+    #panel button.part-link { font:inherit; background:none; border:none; padding:0; color:#a5d9e3; cursor:pointer; text-align:left; }
+    #panel button.part-link.active { color:var(--accent); font-weight:bold; }
+    #panel table { border-collapse:collapse; width:100%; font-size:12px; }
+    #panel td, #panel th { border:1px solid var(--border); padding:2px 4px; text-align:left; }
+    #panel code { font-size:12px; color:#cfe0e6; }
+    #panel .mech { background:#101d25; border:1px solid var(--border); border-radius:10px; padding:10px 12px; }
+    #panel .mech-state { font-weight:bold; color:#f8cf59; margin-bottom:6px; }
+    #panel .mech-actions { display:flex; flex-wrap:wrap; gap:6px; }
+    #panel .mech-actions button, #panel .mech-reset { font:inherit; font-size:14px; padding:6px 12px; min-height:38px; border-radius:9px; border:1px solid #41535e; background:#24343e; color:inherit; cursor:pointer; }
+    #panel .mech-actions button:not(:disabled):not(.mech-reset) { background:#f3c44e; color:#17232a; border-color:#f3c44e; font-weight:700; }
+    #panel .mech-actions button:disabled { opacity:.35; cursor:default; }
+    #panel .mech-say { margin-top:8px; font-size:13px; min-height:1.7em; color:#d2e3e9; }
+    #panel .mech-views label { display:block; font-size:13px; color:#d6e4e9; }
+    @media (max-width:720px) {
+      .brand { display:none; }
+      header { gap:8px; padding:0 8px; }
+      header select { max-width:46vw; }
+      main { flex-direction:column; }
+      #view { flex:none; height:52%; }
+      #panel { width:100%; max-width:none; flex:1; border-left:none; border-top:1px solid var(--border); padding-bottom:calc(40px + env(safe-area-inset-bottom)); }
+    }
+  </style>
+</head>
+<body data-catalog="./catalog.json">
+  <header>
+    <a class="back" href="./">← 機器一覧</a>
+    <span class="brand">電気機器ライブラリ</span>
+    <select id="model-select" aria-label="3D の機器を選ぶ"></select>
+    <span class="spacer"></span>
+    <label><input type="checkbox" id="toggle-ports"> 接続点</label>
+    <button id="reset-view" type="button">視点を戻す</button>
+  </header>
+  <main>
+    <div id="view"><div id="status">読み込み中…</div></div>
+    <aside id="panel"></aside>
+  </main>
+  <script type="module" src="../viewer/main.js"></script>
+  <script type="module">
+    // 機器を替えたら、題名を変える
+    document.addEventListener('viewer:model', (e) => { document.title = `${e.detail.name}｜電気機器ライブラリ`; });
+  </script>
+</body>
+</html>

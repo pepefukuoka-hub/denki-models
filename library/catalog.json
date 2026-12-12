@@ -1,0 +1,246 @@
+{
+  "about": "電気機器ライブラリの目録。画面に出す名前はここで決める（製品名・形式は出さない）。model は models/ の下のフォルダ名。ゲーム（games/）からもこの目録で機器を探せる。",
+  "groups": [
+    {
+      "id": "hv",
+      "name": "受電設備",
+      "note": "高圧の受電設備の機器です。3Dで形と部品を見て、月次・年次点検の着眼点と根拠を確かめます。"
+    },
+    {
+      "id": "relay",
+      "name": "継電器・試験器",
+      "note": "保護継電器と、その試験に使う試験器です。"
+    },
+    {
+      "id": "meter",
+      "name": "測定器",
+      "note": "点検と調査で使う測定器です。押すと学習ラボで使い方を見ます。"
+    },
+    {
+      "id": "safety",
+      "name": "安全用具",
+      "note": "停電作業で使う用具です。"
+    },
+    {
+      "id": "test",
+      "name": "試験・練習",
+      "note": "いくつかの機器を使って行う試験や作業を、手順どおりに練習します。"
+    }
+  ],
+  "items": [
+    {
+      "id": "vcb-ms",
+      "group": "hv",
+      "model": "vcb-ms",
+      "tag": "遮断器 · 中の動き",
+      "name": "高圧真空遮断器（電動ばね操作）",
+      "desc": "操作機構と真空バルブまで作り込んだ模型。蓄勢・投入・引外しで中の部品が動く。",
+      "scene": "主遮断装置の点検、継電器との連動試験の前に仕組みを確かめる。",
+      "new": true
+    },
+    {
+      "id": "vcb",
+      "group": "hv",
+      "model": "vcb",
+      "tag": "遮断器",
+      "name": "高圧真空遮断器（固定形）",
+      "desc": "キュービクルの主遮断装置。外形と端子、開閉表示。",
+      "scene": "受電設備の形を覚えるとき。"
+    },
+    {
+      "id": "pas",
+      "group": "hv",
+      "model": "pas",
+      "tag": "区分開閉器",
+      "name": "高圧気中負荷開閉器（PAS）",
+      "desc": "責任分界点の柱上に付く開閉器。",
+      "scene": "波及事故を防ぐ区分開閉器の点検。"
+    },
+    {
+      "id": "pas-cld",
+      "group": "hv",
+      "model": "pas-cld",
+      "tag": "区分開閉器 · SOG",
+      "name": "方向性 SOG 付き PAS（VT 内蔵）",
+      "desc": "地絡方向継電器と過電流ロックの付いた PAS。",
+      "scene": "SOG 試験と年次点検。"
+    },
+    {
+      "id": "lbs-pf",
+      "group": "hv",
+      "model": "lbs-pf",
+      "tag": "開閉器",
+      "name": "PF 付き LBS",
+      "desc": "負荷開閉器と限流ヒューズ。変圧器やコンデンサの開閉器。",
+      "scene": "ヒューズの溶断確認と開閉の点検。"
+    },
+    {
+      "id": "cubicle",
+      "group": "hv",
+      "model": "cubicle",
+      "tag": "受電設備",
+      "name": "屋外キュービクル（PF・S 形）",
+      "desc": "PF 付き LBS・計器用変成器・変圧器・低圧の配線用遮断器まで中が見える。",
+      "scene": "受電設備の全体と、各機器のつながりを覚える。"
+    },
+    {
+      "id": "sog-ctrl",
+      "group": "relay",
+      "model": "dgcl-r3-j",
+      "tag": "継電器",
+      "name": "方向性 SOG 制御装置",
+      "desc": "PAS と組みになる地絡方向継電器の制御箱。",
+      "scene": "SOG 試験で試験端子と表示を確かめる。",
+      "rename": {
+        "DGCL-R3-S と思われる": "別の形と思われる",
+        "DGCL-R3-J": "SOG 制御装置",
+        "DGCL": "SOG 制御装置"
+      }
+    },
+    {
+      "id": "gr-tester",
+      "group": "relay",
+      "model": "rdf-2a",
+      "tag": "試験器",
+      "name": "地絡継電器試験器（GR・DGR）",
+      "desc": "地絡継電器と地絡方向継電器の動作試験に使う試験器。",
+      "scene": "年次点検の継電器試験。",
+      "rename": {
+        "RDF-2A型": "",
+        "RDF-2A": "本器"
+      }
+    },
+    {
+      "id": "std-gen",
+      "group": "relay",
+      "model": "2558a",
+      "tag": "試験器 · 校正",
+      "name": "交流標準電圧電流発生器",
+      "desc": "計器や継電器の確認に使う、正確な交流の電圧・電流の発生器。",
+      "scene": "計器の校正と継電器の特性試験。",
+      "rename": {
+        "2558A型": "",
+        "もう1台の 2558A": "もう1台の同じ発生器",
+        "2558A 自体": "本器自体",
+        "2558A": "本器"
+      }
+    },
+    {
+      "id": "multi-tester",
+      "group": "relay",
+      "soon": true,
+      "tag": "試験器 · 準備中",
+      "name": "マルチリレーテスタ",
+      "desc": "過電流・不足電圧・地絡などを1台で試験する試験器。空港設備シミュレータの中のものをここへ移す。",
+      "scene": "年次点検の継電器試験。"
+    },
+    {
+      "id": "ocr",
+      "group": "relay",
+      "soon": true,
+      "tag": "継電器 · 準備中",
+      "name": "過電流継電器",
+      "desc": "受電盤の過電流継電器。整定と試験端子。空港設備シミュレータの中のものをここへ移す。",
+      "scene": "整定値の確認と動作特性試験。"
+    },
+    {
+      "id": "clamp",
+      "group": "meter",
+      "href": "https://pepefukuoka-hub.github.io/work/power-quality-lab/#clamp",
+      "tag": "電流計",
+      "name": "クランプメーター",
+      "desc": "ケーブルを挟んで電流を測る。",
+      "scene": "月次点検で負荷電流や漏れ電流（Io）を見るとき。"
+    },
+    {
+      "id": "ir",
+      "group": "meter",
+      "href": "https://pepefukuoka-hub.github.io/work/power-quality-lab/#ir",
+      "tag": "メガー",
+      "name": "絶縁抵抗計",
+      "desc": "電線と大地の間の絶縁抵抗を測る。",
+      "scene": "停電作業のときに低圧回路やケーブルの絶縁を確かめる。"
+    },
+    {
+      "id": "er",
+      "group": "meter",
+      "href": "https://pepefukuoka-hub.github.io/work/power-quality-lab/#er",
+      "tag": "アーステスタ",
+      "name": "接地抵抗計",
+      "desc": "接地極と大地の間の抵抗を測る。",
+      "scene": "年次点検で A種・B種・D種の接地を確かめるとき。"
+    },
+    {
+      "id": "pa",
+      "group": "meter",
+      "href": "https://pepefukuoka-hub.github.io/work/power-quality-lab/#pa",
+      "tag": "電力計",
+      "name": "パワーアナライザ",
+      "desc": "電圧と電流を同時に測って電力と効率を出す。",
+      "scene": "インバータやモータの効率を比べるとき。"
+    },
+    {
+      "id": "pqa",
+      "group": "meter",
+      "href": "https://pepefukuoka-hub.github.io/work/power-quality-lab/#pqa",
+      "tag": "記録計",
+      "name": "電力品質アナライザ",
+      "desc": "電圧や電流の変化を何日も続けて記録する。",
+      "scene": "設備がときどき止まる時の原因調査。"
+    },
+    {
+      "id": "mtools",
+      "group": "meter",
+      "href": "https://pepefukuoka-hub.github.io/work/power-quality-lab/#tools",
+      "tag": "地絡点探し",
+      "name": "地絡点探しの道具",
+      "desc": "ブリッジ・検電器・放電棒・焼成器など9点。",
+      "scene": "高圧ケーブルの地絡事故のとき。"
+    },
+    {
+      "id": "earth-tool",
+      "group": "safety",
+      "model": "earth-tool",
+      "tag": "接地 · 検電",
+      "name": "短絡接地器具・絶縁操作棒・検電器",
+      "desc": "停電作業の検電と短絡接地の用具。",
+      "scene": "停電作業の前（安衛則 第339条）。"
+    },
+    {
+      "id": "sagyouin",
+      "group": "test",
+      "href": "../games/sagyouin/",
+      "tag": "練習 · ゲーム",
+      "name": "作業員さんの年次点検",
+      "desc": "キュービクルの停電から VCB・LBS の操作、短絡接地、継電器試験まで歩いて進める。",
+      "scene": "年次点検の流れを通しで覚える。"
+    },
+    {
+      "id": "sim-gr",
+      "group": "test",
+      "href": "../simulators/rdf-2a/",
+      "tag": "試験 · 約10分",
+      "name": "地絡継電器の試験",
+      "desc": "試験器を操作して、地絡継電器の動作電流と動作時間を測る。",
+      "scene": "年次点検の継電器試験の練習。"
+    },
+    {
+      "id": "sim-std",
+      "group": "test",
+      "href": "../simulators/2558a/",
+      "tag": "試験 · 約5分",
+      "name": "計器の誤差試験",
+      "desc": "標準の電圧・電流を出して、計器の誤差を確かめる操作を練習する。",
+      "scene": "計器の確認・校正の練習。"
+    },
+    {
+      "id": "murray",
+      "group": "test",
+      "href": "https://pepefukuoka-hub.github.io/work/power-quality-lab/#murray",
+      "tag": "試験 · 約10分",
+      "name": "マーレーループ試験",
+      "desc": "高圧ケーブルの地絡点までの距離を出す。安全措置から復旧まで。",
+      "scene": "ケーブルの地絡事故のとき。"
+    }
+  ]
+}
