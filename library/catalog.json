@@ -264,6 +264,15 @@
       "scene": "停電作業のときの低圧回路の絶縁の確認。"
     },
     {
+      "id": "ir-lesson",
+      "group": "test",
+      "href": "https://pepefukuoka-hub.github.io/work/insulation-tester/",
+      "tag": "測定 · 3D教材",
+      "name": "絶縁抵抗計で分電盤の 3 回路を測る",
+      "desc": "小さな分電盤の 3 回路を、手順どおりに 1 回路ずつ測る。値は開くたびに変わる（架空の値）。",
+      "scene": "絶縁抵抗計の扱いと、回路ごとの測り方を覚える。"
+    },
+    {
       "id": "er-test",
       "group": "test",
       "href": "https://pepefukuoka-hub.github.io/work/power-quality-lab/#er",
@@ -280,6 +289,15 @@
       "name": "マーレーループ試験",
       "desc": "高圧ケーブルの地絡点までの距離を出す。安全措置から復旧まで。",
       "scene": "ケーブルの地絡事故のとき。"
+    },
+    {
+      "id": "sim-seq",
+      "group": "test",
+      "href": "../simulators/sequence/",
+      "tag": "学習 · シーケンス",
+      "name": "シーケンス制御の学習",
+      "desc": "電源から出力まで、回路を 1 本ずつ追って動きを確かめる。",
+      "scene": "制御盤のシーケンス図を読む練習。"
     }
   ]
 }
