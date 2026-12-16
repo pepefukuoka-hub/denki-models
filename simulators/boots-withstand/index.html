@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>絶縁用ゴム長靴の耐電圧試験 練習用シミュレータ</title>
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<header class="top">
+  <div class="title">
+    <a class="back" href="../../library/?g=test">← 機器一覧</a>
+    <strong>絶縁用ゴム長靴の耐電圧試験</strong>
+    <span class="sub">マルチリレーテスタ＋耐圧トランスで、6 か月ごとの定期検査（交流 10,000V・1 分間）</span>
+  </div>
+  <div class="top-ctrl">
+    <label>モード
+      <select id="mode">
+        <option value="practice">練習（良品・極性も正しい）</option>
+        <option value="training">訓練（不良品や逆極性が混じる）</option>
+      </select>
+    </label>
+    <button id="restart" type="button">はじめから</button>
+  </div>
+</header>
+<p class="disclaimer">
+  メーカー非公式の練習用です。試験器の操作は公開されている取扱説明書をもとにしていますが、実機と同じ動作は保証しません。長靴の充電電流・破壊する電圧・ふちで放電する電圧は練習用の架空の値です。
+  口のふちから水面までの距離（沿面距離）の数値は、このページでは扱いません。JIS T 8010 附属書A（参考）の表で確認してください。実際の試験は、お手元の機器の取扱説明書と JIS T 8010 に従ってください。
+</p>
+
+<main class="layout">
+  <section class="left">
+    <div class="stage" id="stage">
+      <div id="stage-canvas"></div>
+      <div class="stage-btns">
+        <button type="button" data-go="home">全体</button>
+        <button type="button" data-go="tester">試験器</button>
+        <button type="button" data-go="trans">耐圧トランス</button>
+        <button type="button" data-go="tank">水槽</button>
+      </div>
+      <p class="stage-fail" id="stage-fail" hidden>3D を読み込めませんでした（ネットにつながっているか、http:// で開いているかを確かめてください）。右の手順と操作盤だけで練習できます。</p>
+    </div>
+    <div class="msg" id="msg"></div>
+
+    <div class="panel" id="panel">
+      <div class="meters">
+        <div class="mt"><span>電圧計（12kV/150）</span><b><output id="o-volt">0.0</output> V</b><small>高圧側 <output id="o-kv">0.00</output> kV</small></div>
+        <div class="mt"><span>充電電流計</span><b><output id="o-ma">0.00</output> mA</b><small>レンジ <output id="o-range"></output></small></div>
+        <div class="mt"><span>10,000V の時間</span><b><output id="o-time">0.0</output> 秒</b><div class="bar"><i id="bar"></i></div></div>
+      </div>
+      <div class="row">
+        <div class="grp"><span class="lb">主電源 <i class="lamp" id="l-power"></i> POLARITY <i class="lamp y" id="l-pol"></i></span>
+          <button type="button" data-act="power">主電源 入／切</button>
+          <button type="button" data-act="swap" class="sub">電源の赤と青を入れ替える</button></div>
+        <div class="grp"><span class="lb">試験 <i class="lamp" id="l-start"></i></span>
+          <button type="button" data-act="reset">RESET</button>
+          <button type="button" data-act="start" class="go">START</button>
+          <button type="button" data-act="stop" class="stop">STOP</button></div>
+        <div class="grp"><span class="lb">耐圧トランスの電流計</span>
+          <button type="button" data-act="range">レンジ切換（500mA／50mA）</button></div>
+      </div>
+      <div class="grp knob">
+        <span class="lb">電圧電流調整器 <output id="o-knob">0</output>%（0〜100% で一次 0〜120V）</span>
+        <input type="range" id="knob" min="0" max="100" step="0.5" value="0" aria-label="電圧電流調整器">
+        <div class="kbtns">
+          <button type="button" id="k-zero">0 に戻す</button>
+          <button type="button" id="k-dn5">−5</button><button type="button" id="k-dn">−1</button>
+          <button type="button" id="k-up">＋1</button><button type="button" id="k-up5">＋5</button>
+          <button type="button" data-act="ff" id="b-ff">早送り ×6</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="right">
+    <div class="card" id="step"></div>
+    <div class="card"><h3>手順</h3><ol id="steps" class="steps"></ol></div>
+    <div class="card" id="result"></div>
+    <details class="card">
+      <summary>この試験の考え方</summary>
+      <ul>
+        <li>絶縁用保護具は、6 か月以内ごとに 1 回、絶縁性能を自主検査し、記録を 3 年間保存する（安衛則 第351条）。</li>
+        <li>高圧用の絶縁用ゴム長靴は、新品で交流 20,000V、定期検査で交流 10,000V を 1 分間かける（総合カタログの表：告示 第144号・安衛則 第351条 解釈例規より抜粋）。</li>
+        <li>水中試験（JIS T 8010）：長靴の中と外の水を電極にして、中と外の水面をそろえる。口のふちから水面までは、ふちを伝って放電しない距離（沿面距離）をあける。数値は JIS T 8010 附属書A（参考）の表で確認。</li>
+        <li>長靴は充電電流が小さい（試験容量 2kVA 以下）ので、5kVA のスライダックを使わず、マルチリレーテスタの調整器で高圧を上げられる（耐圧トランスの取扱説明書 第5版 p26）。耐圧トランスは最大 12,000V なので、新品の 20,000V は出せない。</li>
+        <li>電圧計の 100V が高圧側の 10,000V（巻線比 1:100）。</li>
+        <li>1 分間、絶縁破壊（遮断・電流の急増・放電）がなければ合格。ふちを伝った放電（沿面閃絡）は長靴の不良ではないので、水位を直してやり直す。</li>
+      </ul>
+    </details>
+  </section>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>
