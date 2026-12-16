@@ -9,6 +9,7 @@ import { createWorker, CHARACTERS } from './character.js';
 import { createQuest } from './quest.js';
 import { createRig } from './rig.js';
 import { createBootsArea } from './boots-area.js';
+import { createBootsQuest } from './boots-quest.js';
 
 const WALK = 1.6;    // 歩く速さ [m/s]
 const RUN = 4.8;     // 走る速さ [m/s]
@@ -485,6 +486,24 @@ function controlPlayer(dt) {
     player.update(dt, { speed: 0, grounded: true, vy: 0, work: !!c.work, climb: c.rate });
     return;
   }
+  if (working && working.boots) {
+    // 長靴の試験：次の作業の場所まで歩いて行き、着いたら機器のほうを向いて作業する
+    const p = player.root.position;
+    const to = new THREE.Vector3(working.stand.x - p.x, 0, working.stand.z - p.z);
+    const d = to.length();
+    if (d > (player.working ? 0.45 : 0.1)) {   // 着いたら少し押されても作業を続ける
+      player.working = false;
+      physics(player, dt, to.divideScalar(d), d > 0.5 ? WALK : WALK * 0.6);
+      return;
+    }
+    player.working = true;
+    const yaw = Math.atan2(working.lookAt.x - p.x, working.lookAt.z - p.z);
+    let dy = Math.atan2(Math.sin(yaw - player.root.rotation.y), Math.cos(yaw - player.root.rotation.y));
+    player.root.rotation.y += dy * Math.min(1, dt * 8);
+    player.vel.set(0, 0, 0);
+    physics(player, dt, new THREE.Vector3(), 0);
+    return;
+  }
   if (working) {
     // 作業中：立ち位置にとどまり、機器のほうを向く
     const p = player.root.position;
@@ -598,10 +617,15 @@ function startWork(sp) {
     toast('高圧の機器のそばの作業です。保安帽（ヘルメット）の人に交代してください（1〜4）');
     return;
   }
+  if (sp.id === 'boots') {   // 長靴の試験は、広場でそのまま行う
+    if (quest.active) { toast('かんたん試験の途中です。先に終わらせてください'); return; }
+    pickGuard();
+    bq.start();
+    return;
+  }
   working = sp;
   player.working = true;
   player.ai.target = null;
-  if (sp.id === 'boots') pickGuard();
   document.getElementById('workTitle').textContent = `${sp.name}（${sp.sub}）`;
   document.getElementById('workWho').src = `./faces/${player.def.id}.png`;
   for (const [id, f] of Object.entries(frames)) f.hidden = id !== sp.id;
@@ -641,7 +665,6 @@ function pickGuard() {
 }
 function stopWork() {
   if (!working || working.quest) return;
-  if (working.id === 'boots' && !bootsLive) bootsGuard = null;
   working = null;
   player.working = false;
   panel.classList.remove('show');
@@ -720,7 +743,22 @@ const quest = createQuest({
     if (working && working.quest) { working = null; player.working = false; }
   },
 });
+// ---------- 長靴の耐電圧試験（広場でそのまま行う） ----------
+const bq = createBootsQuest({
+  area: bootsArea, at: BOOTS_AT, toast, allBanzai,
+  getGuard: () => bootsGuard,
+  hold(place) {
+    working = { stand: place.stand, lookAt: place.lookAt, quest: true, boots: true };
+    player.ai.target = null;
+    keys.clear();
+  },
+  release() {
+    if (working && working.boots) { working = null; player.working = false; }
+  },
+  onEnd() { if (!bootsLive) bootsGuard = null; },
+});
 document.getElementById('questBtn').addEventListener('click', () => {
+  if (bq.active) { toast('長靴の試験の途中です。先に終わらせてください'); return; }
   if (quest.active) { quest.stop(); return; }
   document.getElementById('help').classList.add('hide');
   quest.start();
@@ -822,7 +860,7 @@ resize();
 const clock = new THREE.Clock();
 const lastTarget = new THREE.Vector3().copy(controls.target);
 const speedEl = document.getElementById('speed');
-let camSaved = null, camBack = 0, sogT = 0, lastVerdict = null;
+let camSaved = null, camBack = 0, sogT = 0;
 function tick() {
   const dt = Math.min(clock.getDelta(), 1 / 20);
   controlPlayer(dt);
@@ -830,19 +868,11 @@ function tick() {
   separateWorkers();
 
   rig.update(dt);
-  // 長靴の試験：練習ページの状態を 3D に映す。合格したらみんなでバンザイ
+  // 長靴の試験：状態を 3D に映す（回転灯・見張り・見守り）
   {
-    let B = null;
-    try { B = frames.boots?.contentWindow?.BOOTS ?? null; } catch { B = null; }
-    const r = bootsArea.update(dt, B);
+    const r = bq.update(dt, performance.now());
     bootsLive = r.live;
-    if (!bootsLive && bootsGuard && !(working && working.id === 'boots')) bootsGuard = null;
-    const v = B?.sim?.verdict ?? null;
-    if (v !== lastVerdict) {
-      lastVerdict = v;
-      if (v === '合格') { toast('長靴の耐電圧試験：合格！'); allBanzai(); }
-      else if (v) toast(`長靴の耐電圧試験：${v}`);
-    }
+    if (!bootsLive && bootsGuard && !bq.active) bootsGuard = null;
   }
   if (quest.active) quest.syncTerm();
   // 試験器シミュレータの PAS・動作表示を 3D に映す。電柱の近くでは SOG の試験スイッチを出す
@@ -863,10 +893,11 @@ function tick() {
   const p = player.root.position;
   const goal = new THREE.Vector3(p.x, p.y + 1.0, p.z);
   const k = 1 - Math.exp(-dt * 3.5);
-  if (rig.cam) {
+  const camGo = rig.cam || bq.cam;
+  if (camGo) {
     if (!camSaved) camSaved = camera.position.clone().sub(controls.target);
-    camera.position.lerp(rig.cam.pos, k);
-    controls.target.lerp(rig.cam.target, k);
+    camera.position.lerp(camGo.pos, k);
+    controls.target.lerp(camGo.target, k);
     camBack = 0;
     controls.enabled = false;
   } else if (camSaved) {
@@ -894,6 +925,8 @@ function tick() {
   if (quest.active) {
     hintBtn.hidden = !qh;
     if (qh) hintBtn.textContent = qh;
+  } else if (bq.active) {
+    hintBtn.hidden = true;
   } else {
     nearSpot = working ? working : findNearSpot();
     hintBtn.hidden = !nearSpot || panel.classList.contains('show') || !sogPanel.hidden;
@@ -910,4 +943,4 @@ function tick() {
 tick();
 
 // デバッグ・テスト用
-window.GAME = { bootsArea, get bootsGuard() { return bootsGuard; }, frames, quest, rig, qsim, sogEnsure, PLACES, SPOTS, startWork, stopWork, get working() { return working; }, workers, get player() { return player; }, selectWorker, keys, stick, scene, camera };
+window.GAME = { bootsArea, bq, get bootsGuard() { return bootsGuard; }, frames, quest, rig, qsim, sogEnsure, PLACES, SPOTS, startWork, stopWork, get working() { return working; }, workers, get player() { return player; }, selectWorker, keys, stick, scene, camera };

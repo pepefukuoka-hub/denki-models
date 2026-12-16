@@ -39,3 +39,9 @@
 - `index.html`・`style.css`：画面
 - `app.js`：手順・操作盤・電圧と電流の計算・判定・記録
 - `scene.js`：3D の場面（机の上のマルチリレーテスタ、絶縁シートの上の耐圧トランス、水槽と長靴、コード、区画）
+
+## ファイル
+
+- `boots-core.js` … 手順・操作・計算（画面なし）。作業員さんのゲーム（`games/sagyouin/boots-quest.js`）でも同じものを使う
+- `app.js` … このページの画面
+- `scene.js` … 3D。`buildRig(root)` は作業員さんのゲームの広場にも置く

@@ -60,6 +60,55 @@
   #quest .qcheck li { padding: 3px 6px; border-radius: 6px; color: #667; }
   #quest .qcheck li.ok { color: #1b7a3a; }
   #quest .qcheck li.now { background: #fff3d6; color: #6b3d00; font-weight: 700; }
+  #bqBtn { border: 0; background: #ff8a00; color: #fff; border-radius: 10px; padding: 8px 12px; font-size: 14px; font-weight: 700; cursor: pointer; }
+  #bq { position: fixed; z-index: 4; top: 72px; right: 10px; width: min(440px, 94vw); max-height: calc(100vh - 90px); overflow: auto; background: rgba(255,255,255,.96); border-radius: 14px; box-shadow: 0 4px 20px rgba(0,0,0,.25); font-size: 14px; line-height: 1.6; }
+  #bq[hidden] { display: none; }
+  #bq .qh { position: sticky; top: 0; display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: #ff8a00; color: #fff; }
+  #bq .qh span { font-size: 12px; opacity: .9; }
+  #bq .qh b { flex: 1; }
+  #bq .qh button { border: 0; background: rgba(255,255,255,.3); color: #fff; border-radius: 6px; padding: 2px 8px; cursor: pointer; }
+  #bq p { margin: 8px 12px; }
+  #bq .qgo { color: #b35c00; font-weight: 700; }
+  #bq .qok { color: #1b7a3a; font-weight: 700; }
+  #bq .qlaw { font-size: 12px; color: #567; }
+  #bq .qa, #bq .qt { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 12px 12px; }
+  #bq .qt { flex-direction: column; }
+  #bq .qa button, #bq .qt button { border: 0; border-radius: 10px; padding: 10px 14px; font-size: 14px; font-weight: 700; background: #5e96d1; color: #fff; cursor: pointer; touch-action: manipulation; }
+  #bq .qt button { text-align: left; }
+  #bq button:disabled { background: #c9d3dd; color: #fff; cursor: default; }
+  #bq .qt button.ok { background: #7cc293; }
+  #bq [data-act="next"], #bq [data-act="start"] { background: #ff8a00 !important; }
+  #bq .hold { user-select: none; -webkit-user-select: none; }
+  #bq .qmeter { display: flex; gap: 10px; align-items: center; margin: 8px 12px; padding: 8px 12px; background: #1f2a33; color: #9ef0b0; border-radius: 10px; font-family: ui-monospace, monospace; }
+  #bq .qmeter b { font-size: 22px; }
+  #bq .lamp { margin-left: auto; padding: 4px 10px; border-radius: 8px; background: #3a3a3a; color: #888; font-family: system-ui, sans-serif; font-weight: 700; }
+  #bq .lamp.on { background: #ff3b30; color: #fff; box-shadow: 0 0 12px #ff3b30; }
+  #bq .qtab { margin: 8px 12px; border-collapse: collapse; font-size: 13px; }
+  #bq .qtab th, #bq .qtab td { border: 1px solid #ccd; padding: 4px 8px; }
+  #bq .qtab th { background: #eef3f8; }
+  #bq .ng { color: #d0021b; }
+  #bq .qt button.doing { background: #ff8a00; color: #fff; }
+  #bq .qa button.sub { background: #37474f; }
+  #bq .qcheck { margin: 6px 12px; padding-left: 0; list-style: none; font-size: 13px; }
+  #bq .qcheck li { padding: 3px 6px; border-radius: 6px; color: #667; }
+  #bq .qcheck li.ok { color: #1b7a3a; }
+  #bq .qcheck li.now { background: #fff3d6; color: #6b3d00; font-weight: 700; }
+  #bq .qh select { border: 0; border-radius: 6px; padding: 2px 4px; font-size: 12px; }
+  #bq .bqmsg { padding: 6px 10px; border-radius: 8px; background: #eef3f8; }
+  #bq .bqmsg.ok { background: #e3f5e8; color: #1b7a3a; font-weight: 700; }
+  #bq .bqmsg.warn { background: #fff3d6; color: #6b3d00; font-weight: 700; }
+  #bq .bqmsg.bad { background: #fde6e6; color: #b00020; font-weight: 700; }
+  #bq .bqm { flex-wrap: wrap; gap: 4px 14px; font-size: 13px; }
+  #bq .bqm b { font-size: 20px; }
+  #bq .bqbar { margin: 0 12px; height: 6px; background: #dde3e8; border-radius: 3px; overflow: hidden; }
+  #bq .bqbar i { display: block; height: 100%; width: 0; background: #2e9e44; }
+  #bq .bqlamps .lamp { margin-left: 0; font-size: 12px; }
+  #bq .bqknob { margin: 4px 12px 10px; }
+  #bq .bqknob input { width: 100%; height: 28px; }
+  #bq .bqknob .qa { margin: 4px 0 0; }
+  #bq .bqknob .qa button { padding: 8px 12px; }
+  #bq details { margin: 4px 12px 10px; font-size: 13px; }
+  @media (max-width: 640px) { body.qwork #bq { top: auto; bottom: 6px; left: 2vw; right: 2vw; width: auto; max-height: 46vh; } }
   /* スマホ：作業中はカードを下に寄せ、操作ボタンを隠す。3D の動きの間はカードを小さくする */
   @media (max-width: 640px) {
     body.qwork #quest { top: auto; bottom: 6px; max-height: 36vh; }
@@ -162,6 +211,7 @@
 
 <button id="workHint" class="hud" hidden></button>
 <div id="quest" hidden></div>
+<div id="bq" hidden></div>
 <button id="sogBtn" class="hud" hidden>🔘 SOG 試験スイッチ</button>
 <div id="sogPanel" class="hud" hidden>
   <h3>SOG制御装置 <button id="sogClose" title="閉じる">✕</button></h3>

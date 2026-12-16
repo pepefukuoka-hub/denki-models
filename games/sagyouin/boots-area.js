@@ -1,8 +1,8 @@
 // 作業員さんの広場に置く「絶縁用ゴム長靴の耐電圧試験」の作業場所。
 // 3D は練習ページ（simulators/boots-withstand/scene.js の buildRig）をそのまま使う：
 //   机の上のマルチリレーテスタ、絶縁シートの上の耐圧トランス、試験用水槽と長靴、接地端子、コンセント、区画のロープと表示。
-// 練習ページ（iframe）の状態（window.BOOTS）を読んで、3D に映す。高圧が出ている間は回転灯が回る。
-// createBootsArea({ scene, renderer, obstacles, at }) → { root, spot, guard, inArea(x, z), update(dt, BOOTS) }
+// 試験の状態（boots-core の st）を 3D に映す。高圧が出ている間は回転灯が回る。
+// createBootsArea({ scene, renderer, obstacles, at }) → { root, spot, guard, inArea(x, z), update(dt, st) }
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildRig } from '../../simulators/boots-withstand/scene.js';
@@ -64,7 +64,7 @@ export function createBootsArea({ scene, renderer, obstacles, at }) {
   const spot = {
     id: 'boots', name: '絶縁用ゴム長靴の耐電圧試験', sub: 'マルチリレーテスタ × 耐圧トランス',
     stand: W(-1.25, 0.58), lookAt: W(-1.25, -0.05),
-    url: '../../simulators/boots-withstand/index.html', helmet: true,
+    helmet: true,   // この場所は別のページを開かず、広場で試験する（boots-quest.js）
   };
   // 見張りの人は、ロープの外から水槽のほうを見る
   const guard = { stand: W(0.8, 1.55), lookAt: W(1.0, 0) };
@@ -73,9 +73,8 @@ export function createBootsArea({ scene, renderer, obstacles, at }) {
   const inArea = (x, z) => x > AREA.minX && x < AREA.maxX && z > AREA.minZ && z < AREA.maxZ;
 
   let last = '', t = 0, hv = 0;
-  function update(dt, B) {
+  function update(dt, st) {
     t += dt;
-    const st = B?.st;
     if (st) {
       const key = JSON.stringify(st);
       if (key !== last) {
@@ -84,7 +83,10 @@ export function createBootsArea({ scene, renderer, obstacles, at }) {
         dress();   // コードは状態が変わるたびに作り直されるので、そのたびに足す
       }
       hv = st.ipr.started && st.ipr.power ? st.ipr.knob * 120 : 0;
-    } else hv = 0;
+    } else {
+      hv = 0;
+      if (last !== 'idle') { last = 'idle'; rig.set(IDLE); dress(); }
+    }
     rig.tick();
     const on = hv > 200;
     lamp.rotation.y += on ? dt * 9 : 0;
