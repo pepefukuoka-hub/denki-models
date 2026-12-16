@@ -216,7 +216,7 @@ function tick(now) {
 // ---------------- 結果 ----------------
 function finish() {
   const bad = sim.tripped === 'hole', redo = sim.tripped === 'rim';
-  const verdict = bad ? '不合格（使用禁止・廃棄）' : redo ? '試験やり直し（水位を直して再試験）' : sim.holdDone ? '合格' : '判定できない（1 分間の加圧をしていない）';
+  const verdict = sim.verdict = bad ? '不合格（使用禁止・廃棄）' : redo ? '試験やり直し（水位を直して再試験）' : sim.holdDone ? '合格' : '判定できない（1 分間の加圧をしていない）';
   const notes = log.filter((x) => x.startsWith('注意'));
   $('#result').innerHTML = `<h3>記録</h3><table><tr><th>検査日</th><td>${new Date().toLocaleDateString('ja-JP')}</td></tr>
     <tr><th>品名</th><td>絶縁用ゴム長靴（高圧用）1 足</td></tr><tr><th>試験方法</th><td>水中試験（JIS T 8010）</td></tr>

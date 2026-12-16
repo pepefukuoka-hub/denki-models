@@ -8,6 +8,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createWorker, CHARACTERS } from './character.js';
 import { createQuest } from './quest.js';
 import { createRig } from './rig.js';
+import { createBootsArea } from './boots-area.js';
 
 const WALK = 1.6;    // 歩く速さ [m/s]
 const RUN = 4.8;     // 走る速さ [m/s]
@@ -202,6 +203,10 @@ const DESK = { x: 11.5, z: -8.4 };
     fallback: fallbackBox(0.43, 0.15, 0.4, DESK.x, h, DESK.z, 0x9aa3ad) });
 }
 
+// 絶縁用ゴム長靴の耐電圧試験の作業場所（マルチリレーテスタ・耐圧トランス・試験用水槽）
+const BOOTS_AT = { x: 11.5, z: 1.2 };
+const bootsArea = createBootsArea({ scene, renderer, obstacles, at: BOOTS_AT });
+
 // 作業場所の一覧：ここに近づくと「作業する」が出る
 const SPOTS = [
   {
@@ -214,6 +219,7 @@ const SPOTS = [
     stand: new THREE.Vector3(DESK.x, 0, DESK.z + 0.85), lookAt: new THREE.Vector3(DESK.x, 0, DESK.z),
     url: '../../simulators/2558a/index.html', helmet: false,
   },
+  bootsArea.spot,
 ];
 // 地面に作業場所の印（黄色い丸）
 for (const sp of SPOTS) {
@@ -285,6 +291,7 @@ function groundHeight(x, z) {
 }
 
 // ---------- キャラクター ----------
+let bootsGuard = null, bootsLive = false;   // 長靴の試験の見張りの人・高圧が出ているか
 const workers = CHARACTERS.map((def, i) => {
   const w = createWorker(def);
   const a = (i / CHARACTERS.length) * Math.PI * 2;
@@ -381,6 +388,7 @@ function selectWorker(i) {
   if (working) stopWork();
   player = workers[i];
   player.ai.target = null;
+  if (bootsGuard === player) bootsGuard = null;
   [...charBar.children].forEach((b, j) => b.classList.toggle('on', j === i));
   document.getElementById('who').textContent = CHARACTERS[i].name;
 }
@@ -507,10 +515,34 @@ function controlPlayer(dt) {
   physics(player, dt, dir, speed);
 }
 
+// 長靴の試験の間のほかの人の動き：見張りの人はロープの外に立つ。高圧が出ている間は、近くの人は止まって見守る
+function faceTo(w, target, dt) {
+  const p = w.root.position;
+  const yaw = Math.atan2(target.x - p.x, target.z - p.z);
+  const d = Math.atan2(Math.sin(yaw - w.root.rotation.y), Math.cos(yaw - w.root.rotation.y));
+  w.root.rotation.y += d * Math.min(1, dt * 6);
+}
 function controlNpc(w, dt) {
   const ai = w.ai;
   const pos = w.root.position;
   let dir = new THREE.Vector3(), speed = 0;
+  if (w === bootsGuard) {
+    const g = bootsArea.guard;
+    dir.set(g.stand.x - pos.x, 0, g.stand.z - pos.z);
+    const d = dir.length();
+    if (d > 0.25) { dir.divideScalar(d); speed = d > 3 ? RUN * 0.8 : WALK; physics(w, dt, dir, speed); }
+    else { physics(w, dt, new THREE.Vector3(), 0); faceTo(w, g.lookAt, dt); }
+    return;
+  }
+  // ロープの内側には入らない（入っていたら外へ出る）
+  if (bootsArea.inArea(pos.x, pos.z) && !(ai.target && !bootsArea.inArea(ai.target.x, ai.target.z))) {
+    ai.target = new THREE.Vector3(pos.x, 0, BOOTS_AT.z + 2.4); ai.run = false; ai.stuck = 0;
+  }
+  if (bootsLive && !ai.target && Math.hypot(pos.x - BOOTS_AT.x, pos.z - BOOTS_AT.z) < 6) {
+    physics(w, dt, dir, 0);
+    faceTo(w, new THREE.Vector3(BOOTS_AT.x + 1.45, 0, BOOTS_AT.z), dt);
+    return;
+  }
   if (ai.target) {
     dir.set(ai.target.x - pos.x, 0, ai.target.z - pos.z);
     const d = dir.length();
@@ -531,6 +563,7 @@ function controlNpc(w, dt) {
       ai.target = new THREE.Vector3(base.x + (Math.random() - 0.5) * 10, 0, base.z + (Math.random() - 0.5) * 10);
       ai.target.x = Math.max(-WORLD + 2, Math.min(WORLD - 2, ai.target.x));
       ai.target.z = Math.max(-WORLD + 2, Math.min(WORLD - 2, ai.target.z));
+      if (bootsArea.inArea(ai.target.x, ai.target.z)) ai.target.z = BOOTS_AT.z + 2.4 + Math.random() * 2;
       ai.run = Math.random() < 0.2;
       ai.stuck = 0;
     }
@@ -568,6 +601,7 @@ function startWork(sp) {
   working = sp;
   player.working = true;
   player.ai.target = null;
+  if (sp.id === 'boots') pickGuard();
   document.getElementById('workTitle').textContent = `${sp.name}（${sp.sub}）`;
   document.getElementById('workWho').src = `./faces/${player.def.id}.png`;
   for (const [id, f] of Object.entries(frames)) f.hidden = id !== sp.id;
@@ -593,8 +627,21 @@ function startWork(sp) {
   }, 700);
   keys.clear();
 }
+// 長靴の試験を始めたら、近くのもう 1 人を見張りにつける（区画に人を入れない）
+function pickGuard() {
+  if (bootsGuard && bootsGuard !== player) return;
+  let best = null, bd = Infinity;
+  for (const w of workers) {
+    if (w === player) continue;
+    const d = w.root.position.distanceTo(bootsArea.guard.stand);
+    if (d < bd) { bd = d; best = w; }
+  }
+  bootsGuard = best;
+  if (best) { best.ai.target = null; toast(`${best.def.name}さんが見張りにつきます。区画に人を入れません`); }
+}
 function stopWork() {
   if (!working || working.quest) return;
+  if (working.id === 'boots' && !bootsLive) bootsGuard = null;
   working = null;
   player.working = false;
   panel.classList.remove('show');
@@ -775,7 +822,7 @@ resize();
 const clock = new THREE.Clock();
 const lastTarget = new THREE.Vector3().copy(controls.target);
 const speedEl = document.getElementById('speed');
-let camSaved = null, camBack = 0, sogT = 0;
+let camSaved = null, camBack = 0, sogT = 0, lastVerdict = null;
 function tick() {
   const dt = Math.min(clock.getDelta(), 1 / 20);
   controlPlayer(dt);
@@ -783,6 +830,20 @@ function tick() {
   separateWorkers();
 
   rig.update(dt);
+  // 長靴の試験：練習ページの状態を 3D に映す。合格したらみんなでバンザイ
+  {
+    let B = null;
+    try { B = frames.boots?.contentWindow?.BOOTS ?? null; } catch { B = null; }
+    const r = bootsArea.update(dt, B);
+    bootsLive = r.live;
+    if (!bootsLive && bootsGuard && !(working && working.id === 'boots')) bootsGuard = null;
+    const v = B?.sim?.verdict ?? null;
+    if (v !== lastVerdict) {
+      lastVerdict = v;
+      if (v === '合格') { toast('長靴の耐電圧試験：合格！'); allBanzai(); }
+      else if (v) toast(`長靴の耐電圧試験：${v}`);
+    }
+  }
   if (quest.active) quest.syncTerm();
   // 試験器シミュレータの PAS・動作表示を 3D に映す。電柱の近くでは SOG の試験スイッチを出す
   {
@@ -849,4 +910,4 @@ function tick() {
 tick();
 
 // デバッグ・テスト用
-window.GAME = { quest, rig, qsim, sogEnsure, PLACES, SPOTS, startWork, stopWork, get working() { return working; }, workers, get player() { return player; }, selectWorker, keys, stick, scene, camera };
+window.GAME = { bootsArea, get bootsGuard() { return bootsGuard; }, frames, quest, rig, qsim, sogEnsure, PLACES, SPOTS, startWork, stopWork, get working() { return working; }, workers, get player() { return player; }, selectWorker, keys, stick, scene, camera };

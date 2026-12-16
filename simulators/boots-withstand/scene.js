@@ -18,44 +18,29 @@ const rbox = (w, h, d, r, mat) => new T.Mesh(new RoundedBoxGeometry(w, h, d, 3, 
 const cyl = (r1, r2, h, mat, seg = 28, open = false) => new T.Mesh(new T.CylinderGeometry(r1, r2, h, seg, 1, open), mat);
 const V = (x, y, z) => new T.Vector3(x, y, z);
 
-export function createScene(host) {
-  const renderer = new T.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
-  renderer.outputColorSpace = T.SRGBColorSpace;
-  renderer.toneMapping = T.ACESFilmicToneMapping;
-  host.append(renderer.domElement);
-  const scene = new T.Scene();
-  scene.background = new T.Color(0x2c343b);
-  scene.environment = new T.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.add(new T.HemisphereLight('#eef6ff', '#59646a', 1.1));
-  const sun = new T.DirectionalLight('#ffffff', 2); sun.position.set(2, 5, 4); scene.add(sun);
-  const camera = new T.PerspectiveCamera(38, 16 / 9, 0.02, 40);
-  const controls = new OrbitControls(camera, renderer.domElement);
-  controls.enableDamping = true; controls.maxPolarAngle = Math.PI * 0.49; controls.minDistance = 0.3; controls.maxDistance = 7;
-
-  // 床（作業場のコンクリート）
-  const floor = new T.Mesh(new T.PlaneGeometry(8, 5), M(0x8d9293, 0.95)); floor.rotation.x = -Math.PI / 2; scene.add(floor);
-
+// buildRig(root)：机・試験器・耐圧トランス・水槽・接地端子・コンセント・表示・コードを root（Group か Scene）の中に組む。
+//   → { set(state), tick(), root }。作業員さんのゲーム（games/sagyouin）からも使う。
+export function buildRig(root) {
   // ---------- マルチリレーテスタ（机の上） ----------
   const tableTop = 0.7;
-  const table = new T.Group(); table.position.set(-1.25, 0, -0.05); scene.add(table);
+  const table = new T.Group(); table.position.set(-1.25, 0, -0.05); root.add(table);
   { const top = rbox(1.15, 0.03, 0.55, 0.01, M(0x9b7b55, 0.7)); top.position.y = tableTop - 0.015; table.add(top);
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const leg = cyl(0.018, 0.018, tableTop - 0.03, M(0x555b60, 0.4, 0.6)); leg.position.set(sx * 0.52, (tableTop - 0.03) / 2, sz * 0.22); table.add(leg); } }
   const ip = createIP3D();
-  const ipHolder = new T.Group(); ipHolder.position.copy(table.position); ipHolder.rotation.y = -Math.PI / 2; scene.add(ipHolder);
+  const ipHolder = new T.Group(); ipHolder.position.copy(table.position); ipHolder.rotation.y = -Math.PI / 2; root.add(ipHolder);
   ipHolder.add(ip.group);
   ip.group.updateMatrixWorld(true);
   { const b = new T.Box3().setFromObject(ip.group); ipHolder.position.y = tableTop - b.min.y; }
-  const ipAt = (which, x, y) => { ipHolder.updateMatrixWorld(true); return ip.group.localToWorld(ip.at(which, x, y)); };
+  const ipAt = (which, x, y) => { root.updateMatrixWorld(true); return ip.group.localToWorld(ip.at(which, x, y)); };
 
   // ---------- 耐圧トランス（絶縁シートの上） ----------
-  const sheet = new T.Mesh(new T.BoxGeometry(0.9, 0.006, 0.6), M(0x1c1e20, 0.9)); sheet.position.set(0.15, 0.003, 0); scene.add(sheet);
+  const sheet = new T.Mesh(new T.BoxGeometry(0.9, 0.006, 0.6), M(0x1c1e20, 0.9)); sheet.position.set(0.15, 0.003, 0); root.add(sheet);
   const hv = createHVT();
-  const hvHolder = new T.Group(); hvHolder.position.set(0.15, 0.006, 0); scene.add(hvHolder); hvHolder.add(hv.root);
-  const hvAt = (k) => { hvHolder.updateMatrixWorld(true); return hv.root.localToWorld(hv.mount[k].clone()); };
+  const hvHolder = new T.Group(); hvHolder.position.set(0.15, 0.006, 0); root.add(hvHolder); hvHolder.add(hv.root);
+  const hvAt = (k) => { root.updateMatrixWorld(true); return hv.root.localToWorld(hv.mount[k].clone()); };
 
   // ---------- 試験用水槽 ----------
-  const tank = new T.Group(); tank.position.set(1.45, 0, -0.05); scene.add(tank);
+  const tank = new T.Group(); tank.position.set(1.45, 0, -0.05); root.add(tank);
   const SS = M(0xc3c8cb, 0.28, 0.9), PORC = M(0xf0eee6, 0.25, 0.05), RUB = M(0x151617, 0.75);
   const TW = 0.61, TD = 0.41, TH = 0.6, CAS = 0.08, TOP = CAS + TH;
   { const wallMat = M(0xc3c8cb, 0.3, 0.9, { side: T.DoubleSide });
@@ -105,19 +90,19 @@ export function createScene(host) {
       const p = rbox(0.03, 0.04, 0.004, 0.002, SS); p.position.set(sx * 0.1, BOOT_TOP - 0.18, 0); elec.add(p); } }
   const elecTop = () => tank.localToWorld(V(0, BOOT_TOP + 0.08, 0));
   // 光（閃絡・絶縁破壊）
-  const spark = new T.PointLight('#9fd0ff', 0, 1.6); scene.add(spark);
-  const sparkBall = new T.Mesh(new T.SphereGeometry(0.03, 12, 10), new T.MeshBasicMaterial({ color: 0xd9f0ff, transparent: true, opacity: 0.9 })); sparkBall.visible = false; scene.add(sparkBall);
+  const spark = new T.PointLight('#9fd0ff', 0, 1.6); root.add(spark);
+  const sparkBall = new T.Mesh(new T.SphereGeometry(0.03, 12, 10), new T.MeshBasicMaterial({ color: 0xd9f0ff, transparent: true, opacity: 0.9 })); sparkBall.visible = false; root.add(sparkBall);
 
   // ---------- 接地端子・コンセント・表示 ----------
-  const gnd = new T.Group(); gnd.position.set(0.75, 0, 0.62); scene.add(gnd);
+  const gnd = new T.Group(); gnd.position.set(0.75, 0, 0.62); root.add(gnd);
   { const post = cyl(0.03, 0.035, 0.12, M(0x2f8a4a, 0.5)); post.position.y = 0.06; gnd.add(post);
     const cap = cyl(0.012, 0.012, 0.02, M(0xb9bec2, 0.3, 0.85)); cap.position.y = 0.13; gnd.add(cap); }
   const gndPt = () => gnd.localToWorld(V(0, 0.13, 0));
-  const outlet = new T.Group(); outlet.position.set(-2.15, 0, -0.35); scene.add(outlet);
+  const outlet = new T.Group(); outlet.position.set(-2.15, 0, -0.35); root.add(outlet);
   { const pole = rbox(0.1, 1.0, 0.1, 0.01, M(0xb7bcbf, 0.5)); pole.position.y = 0.5; outlet.add(pole);
     const box = rbox(0.14, 0.18, 0.06, 0.01, M(0xe9ebe7, 0.5)); box.position.set(0, 0.8, 0.07); outlet.add(box); }
   const outletPt = () => outlet.localToWorld(V(0, 0.76, 0.11));
-  const sign = new T.Group(); sign.position.set(0.3, 0, 1.0); scene.add(sign);
+  const sign = new T.Group(); sign.position.set(0.3, 0, 1.0); root.add(sign);
   { const cv = document.createElement('canvas'); cv.width = 512; cv.height = 256; const g = cv.getContext('2d');
     g.fillStyle = '#f3c44e'; g.fillRect(0, 0, 512, 256); g.fillStyle = '#c0261b'; g.fillRect(0, 0, 512, 80);
     g.fillStyle = '#fff'; g.font = 'bold 60px sans-serif'; g.textAlign = 'center'; g.fillText('危 険', 256, 62);
@@ -129,9 +114,9 @@ export function createScene(host) {
     const rope = new T.Mesh(new T.CylinderGeometry(0.006, 0.006, 3.8, 6), M(0xe8c22c, 0.6)); rope.rotation.z = Math.PI / 2; rope.position.y = 0.31; sign.add(rope); }
 
   // ---------- コード ----------
-  const cordsGroup = new T.Group(); scene.add(cordsGroup);
+  const cordsGroup = new T.Group(); root.add(cordsGroup);
   const cordMat = (c) => M(c, 0.55);
-  function tube(points, r, mat) { const m = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(points), 48, r, 8), mat); cordsGroup.add(m); return m; }
+  function tube(points, r, mat) { const m = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(points.map((q) => root.worldToLocal(q.clone()))), 48, r, 8), mat); cordsGroup.add(m); return m; }
   function sagCord(a, b, color, sag = 0.12, r = 0.005, lift = 0.05) {
     const m1 = a.clone().lerp(b, 0.33), m2 = a.clone().lerp(b, 0.66);
     const low = Math.max(0.01, Math.min(a.y, b.y) - sag);
@@ -153,6 +138,7 @@ export function createScene(host) {
   function buildCords(st) {
     const key = JSON.stringify([st.cords, st.hvLead]);
     if (key === built) return; built = key;
+    root.updateMatrixWorld(true);
     for (const c of [...cordsGroup.children]) { cordsGroup.remove(c); c.geometry.dispose(); }
     for (const [k, on] of Object.entries(st.cords || {})) if (on && CORDS[k]) CORDS[k]();
     if (st.hvLead) {   // 高圧の導線は架空で、短く、まわりにふれないように
@@ -160,6 +146,56 @@ export function createScene(host) {
       tube([a, a.clone().add(V(0, 0.25, 0)), V((a.x + b.x) / 2, Math.max(a.y, b.y) + 0.35, (a.z + b.z) / 2), b.clone().add(V(0, 0.15, 0)), b], 0.0045, M(0xc0261b, 0.45));
     }
   }
+
+  let S = {}, flashT = 0;
+  function set(st) {
+    S = st;
+    sheet.visible = !!st.sheet;
+    boots.visible = st.boots !== false;
+    const lv = st.water === 'high' ? BOOT_TOP - 0.004 : st.water === 'ok' ? BOOT_TOP - 0.075 : null;   // 'ok' の高さは見た目の目安（数値の根拠ではない）
+    outer.visible = lv !== null; for (const iw of innerWater) iw.visible = lv !== null && boots.visible;
+    if (lv !== null) {
+      const h = lv - CAS - 0.01; outer.scale.y = h; outer.position.y = CAS + 0.01 + h / 2;
+      const ih = lv - (BOOT.bottom + 0.06); for (const iw of innerWater) { iw.scale.y = ih; iw.position.y = BOOT.bottom + 0.06 + ih / 2; }
+    }
+    elec.visible = !!st.hvLead && boots.visible;
+    sign.visible = !!st.sign;
+    buildCords(st);
+    ip.update(st.ipr, 1);
+    hv.set({ needle: (st.mA || 0) / ((st.hvt?.range === '50') ? 50 : 500), range: st.hvt?.range ?? '500', adj: st.hvt?.adj ?? 1 });
+    waterMat.emissive = new T.Color(0x3a8fd0); waterMat.emissiveIntensity = (st.glow || 0) * 0.35;
+    if (st.flash) flashT = performance.now();
+  }
+  function tick() {
+    const since = performance.now() - flashT;
+    if (S.flash && since < 900) {
+      const p = tank.localToWorld(S.flash === 'rim' ? V(0.1 + BOOT.r, BOOT_TOP, 0) : V(-0.1, BOOT.bottom + 0.2, BOOT.r));
+      root.worldToLocal(p); sparkBall.position.copy(p); sparkBall.visible = Math.random() > 0.3; spark.position.copy(p); spark.intensity = Math.random() * 6;
+    } else { sparkBall.visible = false; spark.intensity = 0; }
+  }
+  return { set, tick, root };
+}
+
+export function createScene(host) {
+  const renderer = new T.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+  renderer.outputColorSpace = T.SRGBColorSpace;
+  renderer.toneMapping = T.ACESFilmicToneMapping;
+  host.append(renderer.domElement);
+  const scene = new T.Scene();
+  scene.background = new T.Color(0x2c343b);
+  scene.environment = new T.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.add(new T.HemisphereLight('#eef6ff', '#59646a', 1.1));
+  const sun = new T.DirectionalLight('#ffffff', 2); sun.position.set(2, 5, 4); scene.add(sun);
+  const camera = new T.PerspectiveCamera(38, 16 / 9, 0.02, 40);
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true; controls.maxPolarAngle = Math.PI * 0.49; controls.minDistance = 0.3; controls.maxDistance = 7;
+
+  // 床（作業場のコンクリート）
+  const floor = new T.Mesh(new T.PlaneGeometry(8, 5), M(0x8d9293, 0.95)); floor.rotation.x = -Math.PI / 2; scene.add(floor);
+
+  const rig = buildRig(scene);
+  const set = rig.set;
 
   // ---------- 視点 ----------
   const VIEWS = {
@@ -182,32 +218,9 @@ export function createScene(host) {
   }
   new ResizeObserver(resize).observe(host); resize();
 
-  let S = {}, flashT = 0;
-  function set(st) {
-    S = st;
-    sheet.visible = !!st.sheet;
-    boots.visible = st.boots !== false;
-    const lv = st.water === 'high' ? BOOT_TOP - 0.004 : st.water === 'ok' ? BOOT_TOP - 0.075 : null;   // 'ok' の高さは見た目の目安（数値の根拠ではない）
-    outer.visible = lv !== null; for (const iw of innerWater) iw.visible = lv !== null && boots.visible;
-    if (lv !== null) {
-      const h = lv - CAS - 0.01; outer.scale.y = h; outer.position.y = CAS + 0.01 + h / 2;
-      const ih = lv - (BOOT.bottom + 0.06); for (const iw of innerWater) { iw.scale.y = ih; iw.position.y = BOOT.bottom + 0.06 + ih / 2; }
-    }
-    elec.visible = !!st.hvLead && boots.visible;
-    sign.visible = !!st.sign;
-    buildCords(st);
-    ip.update(st.ipr, 1);
-    hv.set({ needle: (st.mA || 0) / ((st.hvt?.range === '50') ? 50 : 500), range: st.hvt?.range ?? '500', adj: st.hvt?.adj ?? 1 });
-    waterMat.emissive = new T.Color(0x3a8fd0); waterMat.emissiveIntensity = (st.glow || 0) * 0.35;
-    if (st.flash) flashT = performance.now();
-  }
   renderer.setAnimationLoop(() => {
     if (fly) { const u = Math.min(1, (performance.now() - fly.t0) / 700), e = 1 - (1 - u) ** 3; camera.position.lerpVectors(fly.fp, fly.tp, e); controls.target.lerpVectors(fly.ft, fly.tt, e); if (u >= 1) fly = null; }
-    const since = performance.now() - flashT;
-    if (S.flash && since < 900) {
-      const p = tank.localToWorld(S.flash === 'rim' ? V(0.1 + BOOT.r, BOOT_TOP, 0) : V(-0.1, BOOT.bottom + 0.2, BOOT.r));
-      sparkBall.position.copy(p); sparkBall.visible = Math.random() > 0.3; spark.position.copy(p); spark.intensity = Math.random() * 6;
-    } else { sparkBall.visible = false; spark.intensity = 0; }
+    rig.tick();
     controls.update(); renderer.render(scene, camera);
   });
   return { set, go, ok: true };
