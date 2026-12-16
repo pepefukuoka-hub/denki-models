@@ -1,0 +1,1004 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>シーケンス制御 学習シミュレータ</title>
+<style>
+:root{--bg:#0e1621;--panel:#172233;--panel2:#1f2e45;--line:#2c3e5a;--tx:#e8eef6;--mut:#a3b0c2;--on:#ff9500;--off:#6f7b8c;--ok:#4ade80;--warn:#facc15;--bad:#f87171;--focus:#38bdf8}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--tx);font-family:-apple-system,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic",sans-serif;font-size:15px;line-height:1.5}
+button{font:inherit;color:inherit;border:1px solid var(--line);background:var(--panel2);border-radius:10px;min-height:46px;padding:6px 10px;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+button:disabled{opacity:.4;cursor:default}
+button.sel{background:var(--on);color:#1b1100;border-color:var(--on);font-weight:700}
+button.pri{background:#2563eb;border-color:#3b82f6;font-weight:700}
+header{padding:10px 12px 0;max-width:1180px;margin:0 auto}
+h1{font-size:17px;margin:0 0 8px}
+h1 small{font-weight:400;color:var(--mut);font-size:12px;margin-left:6px}
+@media(max-width:600px){h1 small{display:none}.intro{font-size:12.5px}}
+body.m-trace .cb span,body.m-trace .lockrow{display:none}
+body.m-trace .cb{min-height:40px;padding:3px 4px}
+body.m-trace .cb b{font-size:13px}
+body.m-trace .ctrl{grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:6px}
+body.m-trace .tstep{min-height:70px;padding:6px 9px}
+body.m-trace .chips{margin-bottom:4px}
+body.m-trace .chips button{min-height:36px}
+body.m-trace .row3{margin-top:4px}
+body.m-trace .row3 button{min-height:44px}
+body.m-trace .note{padding:3px 8px;margin-bottom:6px}
+.tabs,.modes{display:grid;gap:6px;margin-bottom:6px}
+.tabs{grid-template-columns:repeat(4,1fr)}
+.tabs button{font-size:13px;padding:4px 2px;line-height:1.25}
+.modes{grid-template-columns:repeat(3,1fr) 0.9fr 0.9fr}
+.modes button{font-size:14px;padding:4px 2px}
+.wrap{display:grid;gap:10px;padding:6px 12px 12px;max-width:1180px;margin:0 auto;grid-template-columns:minmax(0,1fr);grid-template-areas:"main" "side" "dock"}
+#main{grid-area:main;min-width:0}
+#side{grid-area:side;min-width:0}
+#dock{grid-area:dock;position:sticky;bottom:0;z-index:5;background:#101b2bf2;border-top:2px solid var(--line);margin:0 -12px;padding:8px 12px calc(8px + env(safe-area-inset-bottom));backdrop-filter:blur(6px)}
+@media(min-width:900px){
+  .wrap{grid-template-columns:minmax(0,600px) minmax(320px,1fr);grid-template-areas:"main dock" "main side";align-items:start}
+  #dock{position:sticky;top:8px;bottom:auto;margin:0;border:1px solid var(--line);border-radius:14px;backdrop-filter:none;background:var(--panel)}
+}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:10px}
+.intro{color:var(--mut);font-size:13px;margin:0 0 8px}
+#diagram{position:relative;background:#0b121c;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+#diagram svg{display:block;width:100%;height:auto}
+#hit{position:absolute;left:0;top:0}
+#hit rect{fill:transparent;cursor:pointer;touch-action:manipulation}
+#dyn{pointer-events:none}
+/* 図 */
+svg text{font-family:inherit}
+.w{fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-width:2.4}
+.w.on{stroke:var(--on);stroke-width:3.6;filter:url(#glow)}
+.w.off{stroke:var(--off)}
+.bus{stroke-width:5;fill:none;stroke-linecap:butt}
+.bus.on{stroke:var(--on);filter:url(#glow)}
+.bus.off{stroke:#3d4757}
+.bus.dim{stroke:#7a4a10}
+.dot.on{fill:var(--on)}.dot.off{fill:var(--off)}
+.lb{fill:var(--tx);font-size:13px;font-weight:700;text-anchor:middle}
+.sb{fill:var(--mut);font-size:10.5px;text-anchor:middle}
+.chk{fill:var(--warn);font-size:9px;text-anchor:end;font-weight:700}
+.rt{fill:var(--mut);font-size:13px;font-weight:700}
+.rt .on{fill:var(--on)}.rt .off{fill:#8b97a8}
+.pn{font-size:14px;font-weight:800;text-anchor:middle}
+.op{fill:#15233a;stroke:#2d4a74;stroke-width:1.2}
+.op.act{fill:#3b2705;stroke:var(--on)}
+.focus{fill:rgba(56,189,248,.10);stroke:var(--focus);stroke-width:2.2;stroke-dasharray:6 3}
+.coilb{stroke-width:2.6;fill:#0f1826}
+.coilb.on{stroke:var(--on);fill:rgba(255,149,0,.38);filter:url(#glow)}
+.coilb.off{stroke:var(--off)}
+.lampb{stroke-width:2.6}
+.lampx{stroke-width:2;fill:none}
+.stem{stroke:#9fb0c7;stroke-width:2;stroke-dasharray:3 3;fill:none}
+.bar{stroke:#cfd8e6;stroke-width:3.5;stroke-linecap:round}
+.rungdim{opacity:.32}
+.tm{fill:var(--tx);font-size:12px;text-anchor:middle;font-weight:700}
+/* 操作 */
+.grid{display:grid;gap:8px}
+.ctrl{grid-template-columns:repeat(auto-fit,minmax(104px,1fr))}
+.cb{display:flex;flex-direction:column;justify-content:center;align-items:center;min-height:58px;line-height:1.25;padding:6px}
+.cb b{font-size:14px}.cb span{font-size:11px;color:var(--mut)}
+.cb.act{background:#3b2705;border-color:var(--on)}
+.cb.act span{color:#ffd9a0}
+.optrow{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.optrow .lbl{font-size:13px;color:var(--mut)}
+.optrow button{min-height:42px;min-width:54px}
+.lockrow{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px;color:var(--mut)}
+.lockrow input{width:22px;height:22px}
+.note{font-size:13px;color:#ffe3b0;background:#2a1d08;border:1px solid #5a3d10;border-radius:8px;padding:5px 9px;margin-bottom:8px}
+.note.frozen{color:#bde7ff;background:#0b2233;border-color:#1c4a6b}
+.note:empty{display:none}
+.tstep{background:#0b2233;border:1px solid #1c4a6b;border-radius:10px;padding:8px 10px;min-height:76px;font-size:14px}
+.tstep b{color:#ffd9a0}
+.tstep .c2{color:var(--mut);font-size:13px}
+.tstep .stop{color:var(--bad);font-weight:700}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+.chips button{min-height:40px;min-width:48px;padding:2px 8px;font-size:13px}
+.row3{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:6px;margin-top:6px}
+.qq{font-size:14px;margin-bottom:6px}
+.qq small{color:var(--mut);display:block}
+.opts{grid-template-columns:1fr 1fr}
+.opts button{min-height:50px;font-size:14px}
+.opts button.ok{background:#14532d;border-color:var(--ok)}
+.opts button.ng{background:#5b1d1d;border-color:var(--bad)}
+.res{margin-top:8px;font-size:13px;border-radius:10px;padding:8px 10px;background:var(--panel2)}
+.res.good{border-left:5px solid var(--ok)}.res.bad{border-left:5px solid var(--bad)}
+.res p{margin:3px 0}
+/* パネル（図の上） */
+.pn-box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px 12px;margin-bottom:8px}
+.big{font-size:34px;font-weight:800;color:var(--on);font-variant-numeric:tabular-nums}
+.bar-o{height:12px;background:#243449;border-radius:6px;overflow:hidden;margin-top:6px}
+.bar-i{height:100%;background:var(--on)}
+.vcb{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;align-items:center}
+.lampd{display:inline-block;width:20px;height:20px;border-radius:50%;vertical-align:-4px;margin-right:6px;border:2px solid #556}
+.flagd{display:inline-block;width:18px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:6px;border:2px solid #556;background:#e5e7eb}
+.flagd.on{background:#dc2626;border-color:#fca5a5}
+.pair{font-size:13px;color:var(--mut)}
+.pair b{color:var(--tx)}
+.pair .hl{color:var(--on);font-weight:700}
+/* チェック・凡例 */
+.cp{display:grid;grid-template-columns:28px 1fr;gap:6px 8px;align-items:start;padding:7px 0;border-bottom:1px solid var(--line)}
+.cp:last-child{border-bottom:0}
+.cp i{font-style:normal;width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;background:#2b3648;color:#9aa8bb}
+.cp.on i{background:var(--on);color:#1b1100;font-weight:800}
+.cp div{font-size:14px}.cp small{display:block;color:var(--mut);font-size:12.5px}
+.cp.on small{color:#ffd9a0}
+h2{font-size:15px;margin:0 0 6px}
+details{margin-bottom:10px}
+details summary{cursor:pointer;min-height:40px;display:flex;align-items:center;font-weight:700}
+table{border-collapse:collapse;width:100%;font-size:12.5px}
+td,th{border-bottom:1px solid var(--line);padding:4px 6px;text-align:left;vertical-align:top}
+th{color:var(--mut);font-weight:600}
+.y{color:var(--warn);font-weight:700}.g{color:var(--ok)}
+.foot{color:var(--mut);font-size:12px;margin:6px 2px 14px}
+</style>
+</head>
+<body>
+<header>
+  <h1>シーケンス制御 学習シミュレータ<small>電源から出力まで、1本ずつ追う</small></h1>
+  <div class="tabs" id="tabs"></div>
+  <div class="modes" id="modes">
+    <button data-mode="free">通常</button>
+    <button data-mode="trace">なぞる</button>
+    <button data-mode="quiz">問題</button>
+    <button id="btnReset">リセット</button>
+    <button id="btnSound">音:切</button>
+  </div>
+</header>
+<div class="wrap">
+  <main id="main">
+    <p class="intro" id="intro"></p>
+    <div id="panel"></div>
+    <div id="diagram"><svg id="dyn" xmlns="http://www.w3.org/2000/svg"></svg><svg id="hit" xmlns="http://www.w3.org/2000/svg"></svg></div>
+  </main>
+  <aside id="side">
+    <div class="card"><h2>チェックポイント</h2><div id="checks"></div></div>
+    <details class="card"><summary>図記号・器具番号と「要確認」一覧</summary><div id="legend"></div></details>
+    <p class="foot">操作：押しボタンは押している間だけ有効（「ロック」で押したままにできます）。通電＝オレンジ、非通電＝グレー。</p>
+  </aside>
+  <section id="dock">
+    <div class="note" id="note"></div>
+    <div id="ctrlbox">
+      <div class="grid ctrl" id="ctrl"></div>
+      <div id="opts"></div>
+      <label class="lockrow"><input type="checkbox" id="lock"> 押しボタンを押したままにする（ロック）</label>
+    </div>
+    <div id="tracebox" hidden>
+      <div class="chips" id="chips"></div>
+      <div class="tstep" id="tstep"></div>
+      <div class="row3"><button id="tPrev">◀ 戻る</button><button id="tNext" class="pri">次へ ▶</button><button id="tFirst">最初から</button></div>
+    </div>
+    <div id="quizbox" hidden></div>
+  </section>
+</div>
+
+<script>
+'use strict';
+/* ===== 定数 ===== */
+const W=480,BUSL=20,BUSR=460,SLOT=80,ROW=84,TOP=30,HEAD=26;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const CIRCUITS=[];
+/* 素子：t=種類 dev=機器名 label=図の上 sub=図の下 name=解説用 src=接点を動かす機器名 role=役割の一言 */
+const L=(t,dev,label,sub,name,role,o)=>Object.assign({t,dev,label,sub,name,role},o||{});
+const PAR=(...br)=>({par:br});
+const isSwitch=n=>/^(pb|sw)_/.test(n.t);
+const isOut=n=>n.t==='coil'||n.t==='tcoil'||n.t==='lamp'||n.t==='buz';
+
+/* ===== 状態と論理 ===== */
+function fresh(C){
+  const S={in:{},co:{},lit:{},d:{},x:{},tm:{el:0},msg:''};
+  C.rungs.forEach(r=>{ if(r.out.t==='coil'||r.out.t==='tcoil')S.co[r.out.dev]=false; });
+  C.ctrl.forEach(c=>{ if(c.type==='pb'||c.type==='sw')S.in[c.id]=false; });
+  if(C.init)C.init(S);
+  solve(C,S);
+  return S;
+}
+function leafCond(n,S){
+  switch(n.t){
+    case 'pb_a':case 'sw_a':return !!S.in[n.dev];
+    case 'pb_b':case 'sw_b':return !S.in[n.dev];
+    case 'ct_a':return !!S.d[n.dev];
+    case 'ct_b':return !S.d[n.dev];
+    default:return true;
+  }
+}
+function evalNode(n,pin,S,rec){
+  if(n.par){let o=false;for(const br of n.par){if(evalSeries(br,pin,S,rec))o=true;}if(rec)rec[n.uid]={in:pin,out:o};return o;}
+  const c=leafCond(n,S),o=pin&&c;if(rec)rec[n.uid]={in:pin,c,pass:o};return o;
+}
+function evalSeries(list,pin,S,rec){let p=pin;for(const n of list)p=evalNode(n,p,S,rec);return p;}
+function mkDrive(C,S){S.d=Object.assign({},S.co);if(C.extraDrive)C.extraDrive(S,S.d);}
+function solve(C,S){
+  for(let it=0;it<40;it++){
+    let ch=false;mkDrive(C,S);
+    for(const r of C.rungs){
+      const o=r.out;if(o.t!=='coil'&&o.t!=='tcoil')continue;
+      const p=evalSeries(r.net,true,S,null);
+      if(S.co[o.dev]!==p){S.co[o.dev]=p;S.d[o.dev]=p;ch=true;}
+    }
+    if(!ch)break;
+  }
+  mkDrive(C,S);
+  S.lit={};
+  for(const r of C.rungs){const o=r.out;if(o.t==='lamp'||o.t==='buz')S.lit[o.dev]=evalSeries(r.net,true,S,null);}
+  if(C.post)C.post(S);
+}
+function advance(C,S,dt){
+  const n=Math.max(1,Math.ceil(dt/0.05)),h=dt/n;
+  for(let i=0;i<n;i++){if(C.step)C.step(S,h);solve(C,S);}
+}
+/* 通電経路をたどる（なぞり・状態表示・問題の理由で共通） */
+function walk(r,S){
+  const steps=[];
+  const series=list=>{
+    for(const n of list){
+      if(n.par){
+        const bc=n.par.map(br=>br.every(l=>leafCond(l,S)));
+        const i=bc.indexOf(true);
+        if(i<0){
+          let best=0,bl=-1;
+          n.par.forEach((br,k)=>{let l=0;for(const lf of br){if(leafCond(lf,S))l++;else break;}if(l>bl){bl=l;best=k;}});
+          const names=n.par.map(b=>b[0].name),labs=n.par.map(b=>b[0].label);
+          for(const lf of n.par[best]){const c=leafCond(lf,S);steps.push({leaf:lf,c,grp:n,parBlocked:true,parAll:names,parLab:labs});if(!c)return false;}
+          return false;
+        }
+        const alts=n.par.filter((b,k)=>k!==i&&bc[k]).map(b=>b[0].name);
+        n.par[i].forEach((lf,j)=>steps.push({leaf:lf,c:true,grp:n,alts:j===0?alts:null}));
+      }else{const c=leafCond(n,S);steps.push({leaf:n,c});if(!c)return false;}
+    }
+    return true;
+  };
+  const ok=series(r.net);
+  return {steps,ok};
+}
+function stateWord(st){
+  const n=st.leaf,c=st.c;
+  if(n.words)return c?n.words[0]:n.words[1];
+  switch(n.t){
+    case 'pb_a':return c?'押されて閉じている':'押されていないので開いている';
+    case 'pb_b':return c?'押されていないので閉じている':'押されて開いている';
+    case 'sw_a':return c?'ON なので閉じている':'OFF なので開いている';
+    case 'sw_b':return c?'OFF なので閉じている':'ON なので開いている';
+    case 'ct_a':return c?`${n.src}が動作中なので閉じている`:`${n.src}が動作していないので開いている`;
+    case 'ct_b':return c?`${n.src}が動作していないので閉じている`:`${n.src}が動作中なので開いている`;
+    case 'coil':case 'tcoil':return '通電して励磁';
+    case 'lamp':return '通電して点灯';
+    case 'buz':return '通電して鳴動';
+  }
+  return '';
+}
+function stepHtml(st){
+  const n=st.leaf;
+  let l1=`<b>${esc(n.name)}</b>：${esc(stateWord(st))}`;
+  let l2=esc(n.role||'');
+  if(!st.c)l1+=` <span class="stop">→ ここで電流が止まる</span>`;
+  if(st.alts&&st.alts.length)l2+=`（並列の ${esc(st.alts.join('・'))} も閉じている）`;
+  if(st.parBlocked)l2+=`（並列の ${esc(st.parAll.join('・'))} がどれも閉じていない）`;
+  return `${l1}<div class="c2">${l2}</div>`;
+}
+function rungStatus(r,S){
+  const w=walk(r,S),o=r.out;
+  if(w.ok){
+    const t=o.t==='lamp'?`${o.name} 点灯`:o.t==='buz'?`${o.name} 鳴動`:o.t==='tcoil'?`${o.name} 通電（計時）`:`${o.name} 励磁`;
+    return {ok:true,text:`通電中：${t}`};
+  }
+  const last=w.steps[w.steps.length-1];
+  const t=last.parBlocked?`並列（${last.parLab.join('・')}）が全部開`:`${last.leaf.name}が開`;
+  return {ok:false,text:`非通電：${t}`};
+}
+function pathText(r,S){
+  const w=walk(r,S);
+  const seg=w.steps.map(s=>{const n=s.leaf;return isOut(n)?`<b>${esc(n.name)}</b>`:`${esc(n.name)}（${s.c?'閉':'開'}）`;});
+  if(w.ok)return `P → ${seg.join(' → ')} → N ：通電する`;
+  return `P → ${seg.join(' → ')} ✕ ：ここで止まるので通電しない`;
+}
+
+/* ===== レイアウト ===== */
+let UID=0;
+function lay(list,x,cy){
+  let cx=x,rows=1;
+  for(const n of list){
+    if(!n.uid)n.uid=++UID;
+    if(n.par){
+      let gw=0;
+      n.par.forEach(br=>{let w=0;br.forEach(l=>{if(!l.uid)l.uid=++UID;w+=SLOT;});br._w=w;gw=Math.max(gw,w);});
+      n._x=cx;n._w=gw;n._cy=cy;
+      n.par.forEach((br,k)=>{let bx=cx;br.forEach((l,j)=>{l._x=bx;l._cy=cy+k*ROW;bx+=SLOT;if(j===br.length-1)l._outExt=gw-br._w;});});
+      cx+=gw;rows=Math.max(rows,n.par.length);
+    }else{n._x=cx;n._cy=cy;cx+=SLOT;}
+  }
+  return {w:cx-x,rows};
+}
+function prep(C){
+  let top=HEAD;
+  C.rungs.forEach((r,i)=>{
+    r.i=i;r.top=top;r.out=r.net[r.net.length-1];
+    const cy=top+TOP+44;
+    const pre=r.net.slice(0,-1);
+    const m=lay(pre,BUSL,cy);
+    const o=r.out;if(!o.uid)o.uid=++UID;
+    o._x=BUSR-SLOT;o._cy=cy;o._inExt=Math.max(0,(BUSR-SLOT)-(BUSL+m.w));
+    if(BUSL+m.w>BUSR-SLOT)console.warn('rung too wide',C.id,i);
+    r.rows=m.rows;r.h=TOP+m.rows*ROW+8;top+=r.h;
+  });
+  C.H=top+6;
+  C.hideSet=new Set([...Object.keys(fresh0(C)),...(C.hide||[])]);
+}
+function fresh0(C){const o={};C.rungs.forEach(r=>{if(r.out.t==='coil'||r.out.t==='tcoil')o[r.out.dev]=1;});return o;}
+const leavesOf=list=>{const a=[];list.forEach(n=>{if(n.par)n.par.forEach(b=>b.forEach(l=>a.push(l)));else a.push(n);});return a;};
+
+/* ===== 描画 ===== */
+function drawLeaf(n,g){
+  const inC=g.inLit?'on':'off',outC=g.outLit?'on':'off',bC=g.bodyLit?'on':'off';
+  let s=`<g transform="translate(${n._x},${n._cy})">`;
+  if(g.focus)s+=`<rect class="focus" x="3" y="-40" width="74" height="74" rx="9"/>`;
+  if(g.op)s+=`<rect class="op${g.pressed?' act':''}" x="9" y="-26" width="62" height="50" rx="9"/>`;
+  s+=`<line class="w ${inC}" x1="${-(n._inExt||0)}" y1="0" x2="22" y2="0"/>`;
+  s+=`<line class="w ${outC}" x1="58" y1="0" x2="${80+(n._outExt||0)}" y2="0"/>`;
+  const t=n.t;
+  if(t==='coil'||t==='tcoil'){
+    s+=`<rect class="coilb ${bC}" x="22" y="-15" width="36" height="30" rx="3"/>`;
+    if(t==='tcoil')s+=`<text class="tm" x="40" y="4">限時</text>`;
+  }else if(t==='lamp'){
+    const col=n.color||'#ffb020';
+    s+=`<circle class="lampb" cx="40" cy="0" r="16" stroke="${g.bodyLit?col:'#6f7b8c'}" fill="${g.bodyLit?col:'#0f1826'}" ${g.bodyLit?'style="filter:url(#glow)"':''}/>`;
+    s+=`<path class="lampx" d="M29 -11 L51 11 M51 -11 L29 11" stroke="${g.bodyLit?'#1b1100':'#6f7b8c'}"/>`;
+  }else if(t==='buz'){
+    const col=g.bodyLit?'var(--on)':'#6f7b8c';
+    s+=`<path d="M24 12 L24 2 A16 16 0 0 1 56 2 L56 12 Z" fill="${g.bodyLit?'rgba(255,149,0,.4)':'#0f1826'}" stroke="${col}" stroke-width="2.6" ${g.bodyLit?'style="filter:url(#glow)"':''}/>`;
+    if(g.bodyLit)s+=`<path d="M62 -8 q6 8 0 16 M68 -13 q9 13 0 26" fill="none" stroke="var(--on)" stroke-width="2"/>`;
+  }else{
+    const isB=t.endsWith('_b');
+    const blade=g.closed?'M22 0 L58 0':'M22 0 L54 -17';
+    s+=`<path class="w ${inC}" d="${blade}"/>`;
+    s+=`<circle class="dot ${inC}" cx="22" cy="0" r="3"/><circle class="dot ${outC}" cx="58" cy="0" r="3"/>`;
+    if(isB)s+=`<line class="w ${outC}" x1="58" y1="-10" x2="58" y2="10"/>`;
+    if(n.timed)s+=`<path d="M34 7 A6 6 0 0 0 46 7" fill="none" stroke="#cfd8e6" stroke-width="2"/>`;
+    if(isSwitch(n)||n.op){
+      const midY=g.closed?0:-9,barY=g.pressed?-17:-25;
+      s+=`<path class="stem" d="M40 ${midY} L40 ${barY}"/><line class="bar" x1="30" y1="${barY}" x2="50" y2="${barY}"/>`;
+      if(t.startsWith('sw'))s+=`<circle cx="40" cy="${barY-5}" r="3.5" fill="#cfd8e6"/>`;
+    }
+  }
+  s+=`<text class="lb" x="40" y="-32">${esc(n.label)}</text>`;
+  s+=`<text class="sb" x="${n.chk?30:40}" y="30">${esc(n.sub||'')}</text>`;
+  if(n.chk)s+=`<text class="chk" x="78" y="30">要確認</text>`;
+  s+='</g>';
+  return s;
+}
+function paintSvg(){
+  const C=cur(),view=viewOf();
+  const rec={};
+  const rOut=C.rungs.map(r=>evalSeries(r.net,true,S,rec));
+  let tr=null;
+  if(mode==='trace'){
+    const r=C.rungs[T.ri],w=walk(r,S);
+    const idx={};w.steps.forEach((st,i)=>idx[st.leaf.uid]=i);
+    tr={w,idx,step:T.step,total:w.steps.length+(w.ok?1:0),ri:T.ri};
+  }
+  let out='';
+  out+=`<defs><filter id="glow" filterUnits="userSpaceOnUse" x="-800" y="-800" width="2400" height="2400"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`;
+  out+=`<text class="pn" x="${BUSL}" y="16" fill="#ff9500">P</text><text class="pn" x="${BUSR}" y="16" fill="#9fb0c7">N</text>`;
+  out+=`<text class="sb" x="${W/2}" y="16">制御電源（P：電圧側　N：戻り側）</text>`;
+  C.rungs.forEach(r=>{
+    const dim=tr&&tr.ri!==r.i;
+    let g=`<g class="${dim?'rungdim':''}">`;
+    const y0=r.top,y1=r.top+r.h;
+    // 母線
+    g+=`<line class="bus on" x1="${BUSL}" y1="${y0}" x2="${BUSL}" y2="${y1}"/>`;
+    let rbus=rOut[r.i];
+    if(tr&&tr.ri===r.i)rbus=tr.w.ok&&tr.step>=tr.total;
+    if(view.nocolor)rbus=false;
+    g+=`<line class="bus ${rbus?'on':'off'}" x1="${BUSR}" y1="${y0}" x2="${BUSR}" y2="${y1}"/>`;
+    // 見出し
+    let st=rungStatus(r,S);
+    let ttl=`<tspan>${esc(r.id)}　${esc(r.title)}</tspan>`;
+    if(!view.nocolor){
+      let ex=r.extra?r.extra(S):'';
+      ttl+=`<tspan class="${st.ok?'on':'off'}" dx="8">${esc(st.text)}${esc(ex?'　'+ex:'')}</tspan>`;
+    }else ttl+=`<tspan class="off" dx="8">（状態は伏せています）</tspan>`;
+    g+=`<text class="rt" x="${BUSL+10}" y="${r.top+19}">${ttl}</text>`;
+    // 素子
+    const paintList=(list,ctxOut)=>{
+      list.forEach((n,i)=>{
+        const nextIn=i<list.length-1?rec[list[i+1].uid].in:ctxOut;
+        if(n.par){
+          const gr=rec[n.uid];
+          let lL=gr.in,lR=gr.out;
+          if(tr&&tr.ri===r.i){
+            const sts=tr.w.steps.filter(s=>s.grp===n);
+            if(sts.length){const i0=tr.idx[sts[0].leaf.uid];lL=gr.in&&tr.step>=i0+1;const il=tr.idx[sts[sts.length-1].leaf.uid];lR=!sts[0].parBlocked&&gr.out&&outLitTr(tr,il);}else{lL=false;lR=false;}
+          }
+          if(view.nocolor){lL=false;lR=false;}
+          const ys=n.par.map((b,k)=>n._cy+k*ROW);
+          g+=`<line class="w ${lL?'on':'off'}" x1="${n._x}" y1="${ys[0]}" x2="${n._x}" y2="${ys[ys.length-1]}"/>`;
+          g+=`<line class="w ${lR?'on':'off'}" x1="${n._x+n._w}" y1="${ys[0]}" x2="${n._x+n._w}" y2="${ys[ys.length-1]}"/>`;
+          n.par.forEach(br=>paintList(br,gr.out));
+        }else{
+          const rc=rec[n.uid];
+          const lastInBr=false;
+          let inLit=rc.in,outLit=(nextIn===true?true:!!nextIn),bodyLit=rc.pass;
+          if(isOut(n)){outLit=rc.pass;}
+          let focus=false;
+          if(tr&&tr.ri===r.i){
+            const p=tr.idx[n.uid];
+            if(p===undefined){inLit=false;outLit=false;bodyLit=false;}
+            else{inLit=rc.in&&tr.step>=p+1;bodyLit=tr.step>=p+1&&tr.w.steps[p].c;outLit=outLitTr(tr,p)&&tr.w.steps[p].c;focus=tr.step===p+1;}
+          }
+          if(view.nocolor){inLit=false;outLit=false;bodyLit=false;}
+          let closed=leafCond(n,S);
+          if(view.hideRelay&&(n.t==='ct_a'||n.t==='ct_b')&&C.hideSet.has(n.dev))closed=(n.t==='ct_b');
+          const pressed=isSwitch(n)&&!!S.in[n.dev];
+          g+=drawLeaf(n,{inLit,outLit,bodyLit,focus,closed,pressed,op:isSwitch(n)||!!n.op});
+        }
+      });
+    };
+    paintList(r.net,rOut[r.i]);
+    g+='</g>';
+    out+=g;
+  });
+  $('#dyn').setAttribute('viewBox',`0 0 ${W} ${C.H}`);
+  $('#dyn').innerHTML=out;
+}
+function outLitTr(tr,p){
+  const n=tr.w.steps.length;
+  if(p+1<n)return tr.step>=p+2;
+  return tr.w.ok&&tr.step>=n+1;
+}
+function buildHit(){
+  const C=cur();
+  let h='';
+  C.rungs.forEach(r=>{
+    h+=`<rect data-rung="${r.i}" x="${BUSL+4}" y="${r.top}" width="${BUSR-BUSL-8}" height="${TOP-2}"/>`;
+    leavesOf(r.net).forEach(n=>{
+      const op=isSwitch(n)?n.dev:n.op;
+      if(op)h+=`<rect data-op="${op}" x="${n._x}" y="${n._cy-42}" width="${SLOT}" height="${ROW-4}" rx="8"/>`;
+    });
+  });
+  $('#hit').setAttribute('viewBox',`0 0 ${W} ${C.H}`);
+  $('#hit').setAttribute('width','100%');
+  $('#hit').innerHTML=h;
+}
+
+/* ===== アプリ状態 ===== */
+let ci=0,S=null,mode='free',T={ri:0,step:0},lock=false,soundOn=false,held=new Set(),Q=null,lastSig='';
+const cur=()=>CIRCUITS[ci];
+function viewOf(){
+  if(mode==='quiz'&&Q&&!Q.answered)return {nocolor:true,hideRelay:!Q.hint};
+  return {nocolor:false,hideRelay:false};
+}
+function loadCircuit(i){
+  ci=i;const C=cur();
+  S=fresh(C);held.clear();T={ri:0,step:0};Q=null;
+  $('#intro').textContent=C.intro;
+  $('#hit').style.height='';
+  buildHit();buildCtrl();buildLegend();
+  document.querySelectorAll('#tabs button').forEach((b,k)=>b.classList.toggle('sel',k===i));
+  chips();
+  if(mode==='quiz')newQuestion();
+  paint(true);
+}
+function resetAll(){
+  const C=cur();
+  S=fresh(C);held.clear();T.step=0;
+  if(mode==='quiz'&&Q){Q.answered=false;Q.picked=null;Q.hint=false;applyScenario();}
+  paint(true);
+}
+function kindOf(id){const c=cur().ctrl.find(c=>c.id===id);return c?c.type:null;}
+function changed(){
+  solve(cur(),S);
+  if(mode==='trace')T.step=0;
+  paint(true);
+}
+function press(id){
+  if(mode==='quiz')return;
+  const k=kindOf(id);
+  if(k!=='opt')S.msg='';
+  if(k==='sw'){S.in[id]=!S.in[id];changed();}
+  else if(k==='pb'){
+    if(lock){S.in[id]=!S.in[id];}
+    else{S.in[id]=true;held.add(id);}
+    changed();
+  }else if(k==='act'){
+    const m=cur().acts[id](S);S.msg=m||'';changed();
+  }
+}
+function releaseAll(){
+  if(!held.size)return;
+  held.forEach(id=>{S.in[id]=false;});held.clear();changed();
+}
+function setOpt(id,v){S.x[id]=v;changed();}
+
+/* ===== UI 構築 ===== */
+function buildTabs(){
+  $('#tabs').innerHTML=CIRCUITS.map((c,i)=>`<button data-tab="${i}">${c.tab}</button>`).join('');
+}
+function buildCtrl(){
+  const C=cur();
+  $('#ctrl').innerHTML=C.ctrl.filter(c=>c.type!=='opt').map(c=>`<button class="cb" data-c="${c.id}"><b>${esc(c.label)}</b><span></span></button>`).join('');
+  const o=C.ctrl.filter(c=>c.type==='opt');
+  $('#opts').innerHTML=o.map(c=>`<div class="optrow"><span class="lbl">${esc(c.label)}</span>${c.options.map(v=>`<button data-opt="${c.id}" data-v="${v}">${v}${esc(c.unit||'')}</button>`).join('')}</div>`).join('');
+  $('#lock').parentElement.style.display=C.ctrl.some(c=>c.type==='pb')?'':'none';
+}
+function updateCtrl(){
+  const C=cur();
+  document.querySelectorAll('#ctrl .cb').forEach(b=>{
+    const c=C.ctrl.find(c=>c.id===b.dataset.c);
+    let on=false,txt=c.sub||'';
+    if(c.type==='pb'){on=!!S.in[c.id];txt=(on?'押している':'離している')+(c.sub?'　'+c.sub:'');}
+    else if(c.type==='sw'){on=!!S.in[c.id];txt=on?'ON':'OFF';}
+    b.classList.toggle('act',on);b.querySelector('span').textContent=txt;
+    b.disabled=(mode==='quiz');
+  });
+  document.querySelectorAll('#opts button').forEach(b=>{
+    b.classList.toggle('sel',String(S.x[b.dataset.opt])===b.dataset.v);b.disabled=(mode==='quiz');
+  });
+}
+function buildLegend(){
+  const C=cur();
+  const rows=(window.LEGEND||[]).concat(C.legend||[]);
+  $('#legend').innerHTML=`<table><tr><th>項目</th><th>内容</th><th>確認状況</th></tr>${rows.map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td class="${r[2]==='要確認'?'y':'g'}">${esc(r[2])}</td></tr>`).join('')}</table><p class="foot">「自信あり」は私の知識によるもので、規格原文との照合は未実施です。受電設備の実際の図面・仕様書で確認してください。</p>`;
+}
+window.LEGEND=[
+  ['a接点／b接点','a＝常時開（メーク）、b＝常時閉（ブレーク）。JIS C 0617 の接点記号に相当（横向きに描画、b は固定側に短い線）','自信あり'],
+  ['押しボタン・切替の操作部','点線の軸＋横線で簡略表現。JIS の操作部記号とは細部が異なる可能性','要確認'],
+  ['コイル（長方形）','電磁操作の機器を長方形で表現','自信あり'],
+  ['表示灯（円に×）','円に×。色の文字記号（RD／GN 等）の付け方は未反映','要確認'],
+  ['ブザー','半円形で簡略表現。JIS 記号との一致は未確認','要確認'],
+  ['限時動作a接点','a接点に半円を付けて表現。向き・形は規格で要確認','要確認'],
+  ['展開接続図の向き','本図は左右母線＋横向き回路（依頼の指定）。JIS 図記号は縦書き前提のものを 90°回転して使用','要確認'],
+];
+function paintPanel(){const C=cur();$('#panel').innerHTML=C.panel?C.panel(S,viewOf()):'';}
+function paintChecks(){
+  const C=cur();
+  $('#checks').innerHTML=C.checks.map((c,i)=>{const r=c.f(S);return `<div class="cp ${r.on?'on':''}"><i>${r.on?'✔':'—'}</i><div>${i+1}. ${esc(c.q)}<small>${esc(r.text)}</small></div></div>`;}).join('');
+}
+function paint(force){
+  const sig=JSON.stringify([ci,S,mode,T,Q&&[Q.si,Q.answered,Q.picked,Q.hint]]);
+  if(!force&&sig===lastSig)return;lastSig=sig;
+  paintSvg();paintPanel();paintChecks();updateCtrl();paintDock();
+  buzzCheck();
+}
+function paintDock(){
+  const note=$('#note');
+  const frozen=(mode==='trace')?'時間停止中。':'';
+  note.className='note'+(mode==='trace'?' frozen':'');
+  note.textContent=mode==='quiz'?'':(frozen+(S.msg||''));
+  $('#ctrlbox').hidden=(mode==='quiz');
+  $('#tracebox').hidden=(mode!=='trace');
+  $('#quizbox').hidden=(mode!=='quiz');
+  document.body.className='m-'+mode;
+  document.querySelectorAll('#modes button[data-mode]').forEach(b=>b.classList.toggle('sel',b.dataset.mode===mode));
+  if(mode==='trace')paintTrace();
+  if(mode==='quiz')paintQuiz();
+}
+
+/* ===== なぞるモード ===== */
+function chips(){
+  $('#chips').innerHTML=cur().rungs.map(r=>`<button data-chip="${r.i}">${esc(r.id)}</button>`).join('');
+}
+function traceInfo(){
+  const r=cur().rungs[T.ri],w=walk(r,S);
+  return {r,w,total:w.steps.length+(w.ok?1:0)};
+}
+function paintTrace(){
+  const C=cur(),{r,w,total}=traceInfo();
+  document.querySelectorAll('#chips button').forEach(b=>b.classList.toggle('sel',+b.dataset.chip===T.ri));
+  T.step=Math.min(T.step,total);
+  let h;
+  if(T.step===0)h=`<b>手順 0/${total}</b>　制御電源 P（左母線）から出発<div class="c2">左母線には常に電圧がかかっています。「次へ」で素子を1つずつ追います。（${esc(r.id)} ${esc(r.title)}）</div>`;
+  else if(T.step<=w.steps.length)h=`<b>手順 ${T.step}/${total}</b>　`+stepHtml(w.steps[T.step-1]);
+  else{const o=r.out;h=`<b>手順 ${T.step}/${total}</b>　右母線 N へ戻る<div class="c2">回路が成立し、${esc(o.name)}が動作します。（この回路は通電）</div>`;}
+  $('#tstep').innerHTML=h;
+  $('#tPrev').disabled=T.step<=0;
+  $('#tNext').textContent=T.step>=total?'もう一度 ↺':'次へ ▶';
+}
+
+/* なぞっている回路が、下の操作部に隠れないように位置を合わせる（スマホ） */
+function scrollRung(){
+  if(window.innerWidth>=900)return;
+  const r=cur().rungs[T.ri],d=$('#diagram').getBoundingClientRect(),k=d.width/W;
+  const avail=window.innerHeight-$('#dock').offsetHeight;
+  const top=d.top+r.top*k,h=r.h*k;
+  if(top>=6&&top+h<=avail-4)return;
+  window.scrollBy({top:top-Math.max(8,(avail-h)/2),behavior:'smooth'});
+}
+
+/* ===== 問題モード ===== */
+function applyScenario(){
+  const C=cur(),sc=C.scenarios[Q.si];
+  S=fresh(C);held.clear();
+  for(const op of sc.ops){
+    const [k,a,b]=op;
+    if(k==='press'){S.in[a]=true;solve(C,S);}
+    else if(k==='release'){S.in[a]=false;solve(C,S);}
+    else if(k==='tap'){S.in[a]=true;solve(C,S);advance(C,S,0.15);S.in[a]=false;solve(C,S);advance(C,S,0.05);}
+    else if(k==='set'){S.in[a]=b;solve(C,S);}
+    else if(k==='wait'){advance(C,S,a);}
+    else if(k==='act'){C.acts[a](S);solve(C,S);}
+    else if(k==='opt'){S.x[a]=b;solve(C,S);}
+  }
+  S.msg='';
+  const act=new Set(C.qItems.filter(d=>S.co[d]||S.lit[d]));
+  Q.truth=act;
+  const sets=[];
+  const items=C.qItems,n=items.length;
+  for(let m=0;m<(1<<n);m++)sets.push(items.filter((_,i)=>m>>i&1));
+  const key=a=>a.join('+');
+  const correct=items.filter(d=>act.has(d));
+  let others=sets.filter(s=>key(s)!==key(correct));
+  for(let i=others.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[others[i],others[j]]=[others[j],others[i]];}
+  let opts=[correct].concat(others.slice(0,3));
+  for(let i=opts.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[opts[i],opts[j]]=[opts[j],opts[i]];}
+  Q.opts=opts;Q.correct=key(correct);
+}
+function newQuestion(){
+  const C=cur();
+  let si;do{si=Math.floor(Math.random()*C.scenarios.length);}while(C.scenarios.length>1&&Q&&Q.si===si);
+  const prev=Q;
+  Q={si,answered:false,picked:null,hint:false,score:prev?prev.score:0,count:prev?prev.count:0};
+  applyScenario();
+}
+function optLabel(C,set){
+  if(!set.length)return 'どれも動作していない';
+  return set.map(d=>C.qNames[d]||d).join(' と ')+(set.length>1?' の両方':'')+(set.length===1?' だけ':'');
+}
+function paintQuiz(){
+  const C=cur(),sc=C.scenarios[Q.si];
+  let h=`<div class="qq"><b>問${Q.count+(Q.answered?0:1)}</b>：このとき、通電（励磁・点灯）しているのはどれ？<small>${esc(sc.hist)}</small></div>`;
+  h+=`<div class="grid opts">${Q.opts.map((o,i)=>{
+    let cls='';const k=o.join('+');
+    if(Q.answered){if(k===Q.correct)cls='ok';else if(Q.picked===k)cls='ng';}
+    return `<button class="${cls}" data-ans="${esc(k)}" ${Q.answered?'disabled':''}>${esc(optLabel(C,o))}</button>`;}).join('')}</div>`;
+  if(!Q.answered){
+    h+=`<div class="row3" style="grid-template-columns:1fr 1fr"><button data-q="hint" ${Q.hint?'disabled':''}>ヒント：接点の位置を見る</button><button data-q="skip">別の問題</button></div>`;
+  }else{
+    const good=Q.picked===Q.correct;
+    h+=`<div class="res ${good?'good':'bad'}"><p><b>${good?'正解':'不正解'}</b>　正しくは「${esc(optLabel(C,Q.opts.find(o=>o.join('+')===Q.correct)))}」</p>`;
+    h+=`<p>${esc(sc.why)}</p>`;
+    C.rungs.filter(r=>C.qItems.includes(r.out.dev)).forEach(r=>{h+=`<p>${esc(r.id)}：${pathText(r,S)}</p>`;});
+    h+=`<p style="color:var(--mut)">成績：${Q.score}/${Q.count}</p></div>`;
+    h+=`<div class="row3" style="grid-template-columns:1fr"><button class="pri" data-q="next">次の問題 ▶</button></div>`;
+  }
+  $('#quizbox').innerHTML=h;
+}
+function answer(k){
+  if(Q.answered)return;
+  Q.answered=true;Q.picked=k;Q.count++;if(k===Q.correct)Q.score++;
+  paint(true);
+}
+
+/* ===== 音（ブザー） ===== */
+let actx=null,beepT=0;
+function buzzCheck(){}
+function beepTick(){
+  if(!soundOn)return;
+  const on=Object.entries(S.lit||{}).some(([d,v])=>v&&cur().buzzers&&cur().buzzers.includes(d));
+  if(!on||(mode==='quiz'&&!(Q&&Q.answered)))return;
+  const now=performance.now();if(now-beepT<700)return;beepT=now;
+  try{
+    const o=actx.createOscillator(),g=actx.createGain();
+    o.type='square';o.frequency.value=880;g.gain.value=0.04;
+    o.connect(g);g.connect(actx.destination);o.start();o.stop(actx.currentTime+0.25);
+  }catch(e){}
+}
+
+/* ===== イベント ===== */
+function wire(){
+  $('#tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)loadCircuit(+b.dataset.tab);});
+  $('#modes').addEventListener('click',e=>{
+    const b=e.target.closest('[data-mode]');if(!b)return;
+    const m=b.dataset.mode;if(m===mode)return;
+    mode=m;
+    if(mode==='trace'){T.step=0;const C=cur();let k=C.rungs.findIndex(r=>walk(r,S).ok);T.ri=k<0?0:k;}
+    if(mode==='quiz'){Q=null;newQuestion();}
+    else if(Q){Q=null;S=fresh(cur());}
+    if(mode!=='quiz')S.msg='';
+    paint(true);
+    if(mode==='trace')scrollRung();
+  });
+  $('#btnReset').addEventListener('click',resetAll);
+  $('#btnSound').addEventListener('click',()=>{
+    soundOn=!soundOn;$('#btnSound').textContent='音:'+(soundOn?'入':'切');
+    if(soundOn&&!actx){try{actx=new (window.AudioContext||window.webkitAudioContext)();}catch(e){soundOn=false;}}
+    if(actx&&actx.state==='suspended')actx.resume();
+  });
+  $('#lock').addEventListener('change',e=>{lock=e.target.checked;});
+  // 操作ボタン（押している間）
+  const down=id=>e=>{};
+  $('#ctrl').addEventListener('pointerdown',e=>{const b=e.target.closest('[data-c]');if(!b)return;e.preventDefault();press(b.dataset.c);});
+  $('#hit').addEventListener('pointerdown',e=>{
+    const t=e.target;
+    if(t.dataset.op){e.preventDefault();press(t.dataset.op);}
+    else if(t.dataset.rung!==undefined&&mode==='trace'){T.ri=+t.dataset.rung;T.step=0;paint(true);scrollRung();}
+  });
+  ['pointerup','pointercancel'].forEach(ev=>window.addEventListener(ev,releaseAll));
+  window.addEventListener('blur',releaseAll);
+  $('#ctrl').addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat){const b=e.target.closest('[data-c]');if(b){e.preventDefault();press(b.dataset.c);}}});
+  $('#ctrl').addEventListener('keyup',e=>{if(e.key===' '||e.key==='Enter')releaseAll();});
+  $('#opts').addEventListener('click',e=>{const b=e.target.closest('[data-opt]');if(b)setOpt(b.dataset.opt,+b.dataset.v);});
+  // なぞる
+  $('#chips').addEventListener('click',e=>{const b=e.target.closest('[data-chip]');if(b){T.ri=+b.dataset.chip;T.step=0;paint(true);scrollRung();}});
+  $('#tNext').addEventListener('click',()=>{const{total}=traceInfo();T.step=T.step>=total?0:T.step+1;paint(true);scrollRung();});
+  $('#tPrev').addEventListener('click',()=>{T.step=Math.max(0,T.step-1);paint(true);});
+  $('#tFirst').addEventListener('click',()=>{T.step=0;paint(true);});
+  // 問題
+  $('#quizbox').addEventListener('click',e=>{
+    const a=e.target.closest('[data-ans]');if(a){answer(a.dataset.ans);return;}
+    const q=e.target.closest('[data-q]');if(!q)return;
+    if(q.dataset.q==='hint'){Q.hint=true;paint(true);}
+    else{Q.count-=0;newQuestion();paint(true);}
+  });
+}
+let lastT=performance.now();
+setInterval(()=>{
+  const now=performance.now();let dt=(now-lastT)/1000;lastT=now;dt=Math.min(dt,0.3);
+  if(mode==='free'){advance(cur(),S,dt);paint(false);}
+  beepTick();
+},100);
+
+/* ===== 回路定義 ===== */
+/* ---------- ① 自己保持回路 ---------- */
+CIRCUITS.push({
+  id:'c1',tab:'① 自己保持',
+  intro:'起動ボタンで MC が励磁 → 自己保持接点 MC-a が閉じ、ボタンを離しても通電が続く。停止ボタン（b接点）を押すと自己保持ごと切れる。',
+  ctrl:[
+    {id:'PBS',type:'pb',label:'起動 PB-ON'},
+    {id:'PBP',type:'pb',label:'停止 PB-OFF'}
+  ],
+  rungs:[
+    {id:'R1',title:'起動・保持',net:[
+      L('pb_b','PBP','PB-OFF','停止','PB-OFF(b)','停止ボタン。常時閉で、押している間だけ回路を切る'),
+      PAR([L('pb_a','PBS','PB-ON','起動','PB-ON(a)','起動ボタン。常時開で、押している間だけ閉じる')],
+          [L('ct_a','MC','MC-a','自己保持','MC-a','自己保持接点。MC が励磁すると閉じ、ボタンを離しても通電を続ける',{src:'MC'})]),
+      L('coil','MC','MC','電磁接触器','MC','励磁すると同名の接点（a・b）がその場で切り替わる')
+    ]},
+    {id:'R2',title:'出力',net:[
+      L('ct_a','MC','MC-a','出力用','MC-a','MC の励磁と同時に閉じて、出力側へ通電する',{src:'MC'}),
+      L('lamp','PL','PL','出力ランプ','PL','出力。点灯＝MC が動作している')
+    ]}
+  ],
+  checks:[
+    {q:'停止ボタン PB-OFF（b接点）は閉じているか',f:S=>({on:!S.in.PBP,text:!S.in.PBP?'閉じている（通電できる状態）':'開いている（押しているので回路が切れる）'})},
+    {q:'自己保持接点 MC-a は閉じているか',f:S=>({on:!!S.d.MC,text:S.d.MC?'閉じている（ボタンを離しても通電が続く）':'開いている（MC が励磁していない）'})},
+    {q:'起動ボタンを離しても出力ランプは点いたままか',f:S=>{const on=!!S.lit.PL&&!S.in.PBS;return {on,text:on?'はい：自己保持で点灯を続けている':(S.in.PBS?'ボタンを押している間は判定できません（離して確認）':'いいえ：未起動、または停止済み')};}}
+  ],
+  qItems:['MC','PL'],qNames:{MC:'MC コイル',PL:'ランプ PL'},
+  scenarios:[
+    {hist:'操作：起動ボタンを押している最中（まだ離していない）',ops:[['press','PBS']],why:'押している間は、起動ボタンの経路で MC が励磁します。励磁すると MC-a が閉じるので、出力ランプも点灯します。'},
+    {hist:'操作：起動ボタンを押して、離した',ops:[['tap','PBS']],why:'離しても、閉じた自己保持接点 MC-a が起動ボタンと並列に通電を続けるので、MC は励磁したままです。'},
+    {hist:'操作：起動ボタンを押して離し、その後、停止ボタンを押している',ops:[['tap','PBS'],['press','PBP']],why:'停止ボタン（b接点）が開いて回路が切れ、MC が復帰します。MC-a も開くので、ランプも消えます。'},
+    {hist:'操作：起動 → 離す → 停止を押して離した',ops:[['tap','PBS'],['tap','PBP']],why:'停止で一度 MC が落ちると自己保持接点も開きます。停止ボタンを離しても、起動ボタンを押し直すまで復帰しません。'},
+    {hist:'操作：まだ何も押していない',ops:[],why:'起動ボタンも自己保持接点も開いているので、MC に通電する経路がありません。'},
+    {hist:'操作：停止ボタンを押したまま、起動ボタンも押している',ops:[['press','PBP'],['press','PBS']],why:'停止ボタン（b接点）が直列に入っているので、起動ボタンを押しても回路が切れたままです。停止が優先されます。'}
+  ],
+  legend:[['MC（電磁接触器）','慣用記号として表示。JEM 1090 の器具番号の割当（42 など）は未表示','要確認']]
+});
+/* ---------- ② インターロック回路（正転・逆転） ---------- */
+CIRCUITS.push({
+  id:'c2',tab:'② インターロック',
+  intro:'正転側の回路に逆転の b接点（MCR-b）、逆転側に正転の b接点（MCF-b）を直列に入れ、相手が動作中は自分が入らないようにする。※同時押しは実機では速い方が勝つが、本シミュレータは R1（正転）を先に判定する。',
+  ctrl:[
+    {id:'PBF',type:'pb',label:'正転 PB-F'},
+    {id:'PBR',type:'pb',label:'逆転 PB-R'},
+    {id:'PBP',type:'pb',label:'停止 PB-OFF'}
+  ],
+  rungs:[
+    {id:'R1',title:'正転',net:[
+      L('pb_b','PBP','PB-OFF','停止','PB-OFF(b)','停止ボタン（2段接点の1段目）。押すと正転側を切る'),
+      PAR([L('pb_a','PBF','PB-F','正転','PB-F(a)','正転ボタン。押している間だけ閉じる')],
+          [L('ct_a','MCF','MCF-a','自己保持','MCF-a','正転の自己保持接点。MCF が励磁すると閉じて保持する',{src:'MCF'})]),
+      L('ct_b','MCR','MCR-b','インターロック','MCR-b','インターロック接点。逆転 MCR が動作中は開いて、正転が入らないようにする',{src:'MCR'}),
+      L('coil','MCF','MCF','正転','MCF','正転用の電磁接触器。励磁すると MCF-a が閉じ、MCF-b が開く')
+    ]},
+    {id:'R2',title:'逆転',net:[
+      L('pb_b','PBP','PB-OFF','停止','PB-OFF(b)','停止ボタン（2段接点の2段目）。押すと逆転側を切る'),
+      PAR([L('pb_a','PBR','PB-R','逆転','PB-R(a)','逆転ボタン。押している間だけ閉じる')],
+          [L('ct_a','MCR','MCR-a','自己保持','MCR-a','逆転の自己保持接点。MCR が励磁すると閉じて保持する',{src:'MCR'})]),
+      L('ct_b','MCF','MCF-b','インターロック','MCF-b','インターロック接点。正転 MCF が動作中は開いて、逆転が入らないようにする',{src:'MCF'}),
+      L('coil','MCR','MCR','逆転','MCR','逆転用の電磁接触器。励磁すると MCR-a が閉じ、MCR-b が開く')
+    ]},
+    {id:'R3',title:'正転表示',net:[
+      L('ct_a','MCF','MCF-a','表示用','MCF-a','MCF の励磁と同時に閉じる',{src:'MCF'}),
+      L('lamp','PLF','PL-F','正転灯','PL-F','正転中に点灯')
+    ]},
+    {id:'R4',title:'逆転表示',net:[
+      L('ct_a','MCR','MCR-a','表示用','MCR-a','MCR の励磁と同時に閉じる',{src:'MCR'}),
+      L('lamp','PLR','PL-R','逆転灯','PL-R','逆転中に点灯')
+    ]}
+  ],
+  checks:[
+    {q:'逆転側の b接点 MCR-b は、いま開いているか（逆転中なら開く）',f:S=>({on:!!S.d.MCR,text:S.d.MCR?'開いている：逆転中なので、正転回路は入らない':'閉じている：逆転していないので、正転回路は入れる'})},
+    {q:'MCF と MCR が同時に励磁していないか',f:S=>{const both=S.co.MCF&&S.co.MCR;return {on:!both,text:both?'同時励磁（本来起きてはいけない）':'同時励磁なし（インターロックが効いている）'};}},
+    {q:'動作中に反対側のボタンを押しても、切り替わらないか',f:S=>{
+      const f=S.co.MCF&&S.in.PBR,r=S.co.MCR&&S.in.PBF;
+      return {on:f||r,text:(f||r)?'押しても無視されている：相手側の b接点が開いている':'正転（または逆転）で運転してから、反対側のボタンを押して確認'};}}
+  ],
+  qItems:['MCF','MCR'],qNames:{MCF:'MCF（正転）',MCR:'MCR（逆転）'},
+  scenarios:[
+    {hist:'操作：正転ボタンを押して、離した',ops:[['tap','PBF']],why:'MCF が励磁して自己保持。MCF-b が開くので、逆転側は入れない状態になります。'},
+    {hist:'操作：正転ボタンを押して離し、その後、逆転ボタンを押している',ops:[['tap','PBF'],['press','PBR']],why:'逆転回路には MCF-b が直列に入っています。MCF が動作中は開いているので、逆転ボタンを押しても MCR は励磁しません（インターロック）。'},
+    {hist:'操作：正転 → 離す → 停止を押して離す → 逆転を押して離した',ops:[['tap','PBF'],['tap','PBP'],['tap','PBR']],why:'停止で MCF が落ち、MCF-b が閉じ直します。その後なら逆転が入り、MCR が自己保持します。'},
+    {hist:'操作：逆転ボタンを押して離し、その後、正転ボタンを押している',ops:[['tap','PBR'],['press','PBF']],why:'正転回路には MCR-b が直列に入っています。MCR が動作中は開いているので、正転ボタンは無効です。'},
+    {hist:'操作：正転ボタンを押して離し、その後、停止ボタンを押している',ops:[['tap','PBF'],['press','PBP']],why:'停止ボタンの b接点が開いて、正転側の自己保持も切れます。MCF が復帰するので、どちらも励磁しません。'},
+    {hist:'操作：まだ何も押していない',ops:[],why:'どのボタンも押されておらず、自己保持接点も開いているので、どちらのコイルにも通電する経路がありません。'}
+  ],
+  legend:[['MCF／MCR（電磁接触器）','正転・逆転用の慣用記号。JEM 1090 の器具番号の割当は未表示','要確認']]
+});
+/* ---------- ③ オンディレイタイマー回路 ---------- */
+const tmRem=S=>S.co.TLR?Math.max(0,S.x.preset-S.tm.el):S.x.preset;
+CIRCUITS.push({
+  id:'c3',tab:'③ オンディレイ',
+  intro:'起動スイッチを ON にするとタイマコイル TLR が励磁して計時開始。設定秒数が過ぎると限時接点 TLR-ta が閉じて出力が出る。スイッチを OFF にすると計時はリセットされる。',
+  ctrl:[
+    {id:'SW',type:'sw',label:'起動スイッチ SW'},
+    {id:'preset',type:'opt',label:'設定秒数',options:[3,5,10],unit:'秒'}
+  ],
+  init(S){S.x.preset=5;},
+  hide:['TLR*'],
+  extraDrive(S,d){d['TLR*']=!!S.co.TLR&&S.tm.el>=S.x.preset-1e-9;},
+  step(S,dt){if(S.co.TLR)S.tm.el=Math.min(S.x.preset,S.tm.el+dt);else S.tm.el=0;},
+  post(S){if(!S.co.TLR)S.tm.el=0;},
+  panel(S,v){
+    const rem=tmRem(S),done=S.d['TLR*'];
+    if(v.nocolor)return `<div class="pn-box">オンディレイタイマ TLR　設定 ${S.x.preset} 秒（問題中：計時の状態は伏せています）</div>`;
+    const stt=!S.co.TLR?'停止中（コイル非励磁：設定値に戻っている）':(done?'タイムアップ → 限時接点が閉じて出力 ON':'計時中…（限時接点はまだ開いている）');
+    const pc=S.co.TLR?Math.min(100,S.tm.el/S.x.preset*100):0;
+    return `<div class="pn-box"><div class="pair">オンディレイタイマ TLR　設定 <b>${S.x.preset} 秒</b></div><div class="big">残り ${rem.toFixed(1)} 秒</div><div class="bar-o"><div class="bar-i" style="width:${pc}%"></div></div><div class="pair" style="margin-top:4px">${esc(stt)}</div></div>`;
+  },
+  rungs:[
+    {id:'R1',title:'起動・計時',extra:S=>S.co.TLR?`残り ${tmRem(S).toFixed(1)} 秒`:'',net:[
+      L('sw_a','SW','SW','保持形','SW(a)','起動スイッチ。保持形なので、押すたびに ON／OFF が切り替わる'),
+      L('tcoil','TLR','TLR','タイマ','TLR','オンディレイタイマのコイル。励磁した瞬間から計時を始め、切るとリセットされる',{chk:true})
+    ]},
+    {id:'R2',title:'出力',net:[
+      L('ct_a','TLR*','TLR-ta','限時a','TLR-ta','限時動作の a接点。TLR が励磁してから設定秒数後に閉じる（コイルが切れると瞬時に開く）',{src:'TLR',timed:true,chk:true,words:['設定秒数が経過して閉じている','設定秒数が未経過なので開いている']}),
+      L('lamp','PL','PL','出力ランプ','PL','出力。設定秒数後に点灯する')
+    ]},
+    {id:'R3',title:'計時中表示',net:[
+      L('ct_a','TLR','TLR-a','瞬時','TLR-a','瞬時動作の a接点。TLR が励磁した瞬間に閉じる',{src:'TLR'}),
+      L('lamp','YL','YL','計時中灯','YL','計時中に点灯（コイルが励磁している間）',{color:'#facc15'})
+    ]}
+  ],
+  checks:[
+    {q:'タイマコイル TLR は励磁して計時しているか',f:S=>({on:!!S.co.TLR,text:S.co.TLR?(S.d['TLR*']?'励磁中（すでにタイムアップ）':`励磁中：計時中（残り ${tmRem(S).toFixed(1)} 秒）`):'励磁していない（SW が OFF）'})},
+    {q:'設定秒数に達するまで、限時接点 TLR-ta は開いたままか',f:S=>{const on=!!S.co.TLR&&!S.d['TLR*'];return {on,text:on?'まだ開いている：出力は出ない':(S.d['TLR*']?'閉じた：タイムアップで出力が出ている':'タイマ停止中（SW を ON にして確認）')};}},
+    {q:'SW を OFF にすると、計時がリセットされ出力も切れるか',f:S=>({on:!S.in.SW,text:!S.in.SW?'OFF：残り秒数は設定値に戻り、出力も OFF':'ON のまま。OFF にして確認'})}
+  ],
+  qItems:['TLR','PL'],qNames:{TLR:'TLR コイル',PL:'出力ランプ PL'},
+  scenarios:[
+    {hist:'設定5秒　操作：SW を ON にして、2秒たった',ops:[['set','SW',true],['wait',2]],why:'TLR は SW ON と同時に励磁して計時を始めます。2秒は設定5秒に届かないので、限時接点 TLR-ta はまだ開いたままで、出力ランプは点きません。'},
+    {hist:'設定5秒　操作：SW を ON にして、6秒たった',ops:[['set','SW',true],['wait',6]],why:'5秒で TLR-ta が閉じ、出力ランプが点灯します。TLR コイルは励磁し続けています。'},
+    {hist:'設定5秒　操作：SW を ON → 6秒後に OFF にした',ops:[['set','SW',true],['wait',6],['set','SW',false]],why:'SW を切ると TLR コイルが落ち、限時接点も瞬時に開くので、出力も消えます。'},
+    {hist:'設定5秒　操作：ON → 3秒後に OFF → すぐ ON にして、1秒たった',ops:[['set','SW',true],['wait',3],['set','SW',false],['set','SW',true],['wait',1]],why:'途中で OFF にすると計時はリセットされます。再び ON にしても最初から数え直しで、まだ1秒しか経っていないので、出力は出ません。'},
+    {hist:'設定5秒　操作：SW は OFF のまま',ops:[],why:'SW が開いているので TLR コイルに通電せず、計時も始まりません。'},
+    {hist:'設定5秒　操作：SW を ON にして、4秒たった',ops:[['set','SW',true],['wait',4]],why:'4秒は設定5秒の手前です。TLR は励磁して計時中ですが、限時接点は閉じておらず、出力は出ません。'}
+  ],
+  legend:[['TLR（オンディレイタイマ）','限時動作・瞬時復帰のタイマ。JEM 1090 の器具番号（2 または 62 のどちらに当たるか）は未表示','要確認'],['限時接点の記号','a接点に半円を付けた簡略表現','要確認']]
+});
+/* ---------- ④ 高圧受電設備 VCB 制御回路 ---------- */
+function faultAct(S,k,nm){
+  if(!S.x.closed)return `VCB が「切」なので事故電流が流れず、${nm} は動作しません`;
+  if(S.x.fault[k])return '';
+  S.x.fault[k]=true;S.x.flag[k]=true;
+  return `${nm} が動作：接点が閉じ、フラッグが落ちた → TC が励磁される`;
+}
+const vcbWords={
+  a52:['VCB が「入」なので閉じている','VCB が「切」なので開いている'],
+  b52:['VCB が「切」なので閉じている','VCB が「入」なので開いている']
+};
+function lampDot(on,col){return `<span class="lampd" style="background:${on?col:'#0f1826'};${on?`box-shadow:0 0 10px ${col};border-color:${col}`:''}"></span>`;}
+CIRCUITS.push({
+  id:'c4',tab:'④ VCB制御',
+  intro:'投入SW → 52b → CC で VCB が入。事故時は OCR（51）／DGR（67G）の接点が閉じる → 52a → TC が励磁して VCB が切。動作表示（フラッグ）は復帰操作まで残る。※VCB の動作時間は学習用に約0.8秒としている。',
+  ctrl:[
+    {id:'CS',type:'pb',label:'投入 CS'},
+    {id:'TS',type:'pb',label:'引外し TS'},
+    {id:'OCRB',type:'act',label:'OCR 動作（51）',sub:'過電流を模擬'},
+    {id:'DGRB',type:'act',label:'DGR 動作（67G）',sub:'地絡を模擬'},
+    {id:'RST',type:'act',label:'復帰操作',sub:'フラッグを戻す'}
+  ],
+  buzzers:['BZ'],
+  init(S){S.x={closed:false,pend:null,mv:0,fault:{OCR:false,DGR:false},flag:{OCR:false,DGR:false}};},
+  extraDrive(S,d){const x=S.x;d['52']=x.closed;d.OCR=x.fault.OCR;d.DGR=x.fault.DGR;d.OCR_F=x.flag.OCR;d.DGR_F=x.flag.DGR;},
+  step(S,dt){
+    const x=S.x;
+    if(!x.pend){
+      if(S.co.TC&&x.closed){x.pend='trip';x.mv=0;}
+      else if(S.co.CC&&!x.closed){x.pend='close';x.mv=0;}
+    }
+    if(x.pend){
+      x.mv+=dt;
+      if(x.mv>=0.8-1e-9){
+        if(x.pend==='trip'){x.closed=false;x.fault.OCR=false;x.fault.DGR=false;S.msg='VCB が開いた：52a が開いて TC が切れ、52b が閉じて緑灯が点いた（事故電流も遮断）';}
+        else{x.closed=true;S.msg='VCB が入った：52b が開いて CC が切れ、52a が閉じて赤灯が点いた';}
+        x.pend=null;x.mv=0;
+      }
+    }
+  },
+  acts:{
+    OCRB:S=>faultAct(S,'OCR','OCR（51）'),
+    DGRB:S=>faultAct(S,'DGR','DGR（67G）'),
+    RST:S=>{
+      if(S.x.fault.OCR||S.x.fault.DGR)return '継電器が動作中のため復帰できません';
+      if(!S.x.flag.OCR&&!S.x.flag.DGR)return '復帰する表示はありません';
+      S.x.flag.OCR=false;S.x.flag.DGR=false;return '復帰：フラッグが戻り、警報が止まった';
+    }
+  },
+  panel(S,v){
+    const x=S.x,c=x.closed;
+    const mv=x.pend==='trip'?'引外し動作中…':x.pend==='close'?'投入動作中…':'';
+    const bl=c?`<line x1="40" y1="30" x2="92" y2="30" stroke="#ff9500" stroke-width="4"/>`:`<line x1="40" y1="30" x2="86" y2="8" stroke="#8b97a8" stroke-width="4"/>`;
+    const sv=`<svg viewBox="0 0 132 60" width="92" height="42"><line x1="4" y1="30" x2="40" y2="30" stroke="${c?'#ff9500':'#ff9500'}" stroke-width="4"/><line x1="92" y1="30" x2="128" y2="30" stroke="${c?'#ff9500':'#6f7b8c'}" stroke-width="4"/>${bl}<circle cx="40" cy="30" r="4" fill="#cfd8e6"/><circle cx="92" cy="30" r="4" fill="#cfd8e6"/><text x="66" y="54" text-anchor="middle" fill="#a3b0c2" font-size="12">VCB 52</text></svg>`;
+    const rl=!!S.lit.RL,gl=!!S.lit.GL;
+    const flag=(k,nm)=>`<span class="flagd ${x.flag[k]?'on':''}"></span>${nm} ${x.flag[k]?'<b style="color:#fca5a5">動作表示あり</b>':'正常'}`;
+    return `<div class="pn-box"><div class="vcb">${sv}<div><b style="font-size:17px">VCB（52）：${c?'入（閉）':'切（開）'}</b><div class="pair">52a ${c?'閉':'開'}　52b ${c?'開':'閉'}　<span class="hl">${esc(mv)}</span></div></div></div>
+<div class="pair" style="margin-top:6px"><div class="${c?'hl':''}">${lampDot(rl,'#ff3b30')}入（閉）→ 52a 閉 → 赤灯 RL ${rl?'点灯':'消灯'}</div><div class="${!c?'hl':''}" style="margin-top:3px">${lampDot(gl,'#22c55e')}切（開）→ 52b 閉 → 緑灯 GL ${gl?'点灯':'消灯'}</div>
+<div style="margin-top:5px">保護継電器：${flag('OCR','OCR（51）')}　${flag('DGR','DGR（67G）')}</div></div></div>`;
+  },
+  rungs:[
+    {id:'R1',title:'投入回路',net:[
+      L('pb_a','CS','CS','投入SW','CS(a)','投入スイッチ。押している間だけ閉じる'),
+      L('ct_b','52','52b','補助接点','52b','投入回路の 52b。VCB が「入」の間は開いて、二重投入とコイルの連続通電を防ぐ',{src:'VCB(52)',words:vcbWords.b52}),
+      L('coil','CC','CC','投入','CC','投入コイル。励磁すると投入機構が動いて VCB が入になる（入になると 52b が開いて自動的に切れる）',{chk:true})
+    ]},
+    {id:'R2',title:'引外し回路',net:[
+      PAR([L('pb_a','TS','TS','引外しSW','TS(a)','引外しスイッチ。手動で VCB を切るときに押す')],
+          [L('ct_a','OCR','51','OCR','OCR(51)接点','過電流継電器（51）の出力接点。過電流で動作して閉じる（タップで動作させられる）',{op:'OCRB',words:['過電流で動作して閉じている','動作していないので開いている']})],
+          [L('ct_a','DGR','67G','DGR','DGR(67G)接点','地絡方向継電器の出力接点。地絡で動作して閉じる（タップで動作させられる）',{op:'DGRB',chk:true,words:['地絡で動作して閉じている','動作していないので開いている']})]),
+      L('ct_a','52','52a','補助接点','52a','引外し回路の 52a。VCB が「入」のときだけ閉じる。「切」のときは TC に通電しない',{src:'VCB(52)',words:vcbWords.a52}),
+      L('coil','TC','TC','引外し','TC','引外しコイル。励磁すると VCB が切になる（切になると 52a が開いて自動的に切れる）',{chk:true})
+    ]},
+    {id:'R3',title:'赤灯（入）',net:[
+      L('ct_a','52','52a','補助接点','52a','VCB が「入」のときに閉じる',{src:'VCB(52)',words:vcbWords.a52}),
+      L('lamp','RL','RL','赤灯：入','RL（赤）','VCB 入を示す赤色表示灯',{color:'#ff3b30'})
+    ]},
+    {id:'R4',title:'緑灯（切）',net:[
+      L('ct_b','52','52b','補助接点','52b','VCB が「切」のときに閉じる',{src:'VCB(52)',words:vcbWords.b52}),
+      L('lamp','GL','GL','緑灯：切','GL（緑）','VCB 切を示す緑色表示灯',{color:'#22c55e'})
+    ]},
+    {id:'R5',title:'警報',net:[
+      PAR([L('ct_a','OCR_F','51F','表示接点','OCR 表示接点','OCR のフラッグ連動接点。フラッグが出ている間だけ閉じる',{chk:true,words:['フラッグが出ているので閉じている','フラッグが出ていないので開いている']})],
+          [L('ct_a','DGR_F','67GF','表示接点','DGR 表示接点','DGR のフラッグ連動接点。フラッグが出ている間だけ閉じる',{chk:true,words:['フラッグが出ているので閉じている','フラッグが出ていないので開いている']})]),
+      L('buz','BZ','BZ','ブザー','警報ブザー','保護継電器が動作した表示が残っている間、鳴り続ける（復帰操作で止まる）',{chk:true})
+    ]}
+  ],
+  checks:[
+    {q:'VCB が「入」のとき、52a は閉・52b は開か',f:S=>({on:!!S.x.closed,text:S.x.closed?'はい：入。52a 閉・52b 開 → 赤灯 点灯':'いいえ：VCB は切。52a 開・52b 閉 → 緑灯 点灯'})},
+    {q:'VCB が「切」のとき、52a が開いて TC に通電しないか',f:S=>{const on=!S.x.closed&&!S.co.TC;return {on,text:on?'はい：52a が開いているので、TS を押しても TC は励磁しない':(S.x.closed?'VCB は入：52a が閉じ、TS や継電器接点で TC が励磁できる状態':'—')};}},
+    {q:'保護継電器が動作したあと、フラッグが残っているか',f:S=>{const on=S.x.flag.OCR||S.x.flag.DGR;return {on,text:on?'残っている：復帰操作をするまで消えず、警報も続く':'フラッグは出ていない（OCR・DGR を動作させて確認）'};}}
+  ],
+  qItems:['CC','TC','BZ'],qNames:{CC:'CC（投入コイル）',TC:'TC（引外しコイル）',BZ:'警報ブザー'},
+  scenarios:[
+    {hist:'状態：VCB は切。操作：投入スイッチを押している',ops:[['press','CS']],why:'VCB が切なので 52b は閉じています。CS → 52b → CC と通電し、CC が励磁します。'},
+    {hist:'状態：VCB は入。操作：投入スイッチを押している',ops:[['tap','CS'],['wait',1],['press','CS']],why:'VCB が入のとき 52b は開いています。投入スイッチを押しても CC に通電せず、二重投入されません。'},
+    {hist:'状態：VCB は入。操作：引外しスイッチを押している（VCB はまだ動いていない）',ops:[['tap','CS'],['wait',1],['press','TS']],why:'VCB が入なので 52a が閉じています。TS → 52a → TC と通電し、TC が励磁します。'},
+    {hist:'状態：VCB は切。操作：引外しスイッチを押している',ops:[['press','TS']],why:'VCB が切のとき 52a は開いています。引外しスイッチを押しても TC には通電しません。'},
+    {hist:'状態：VCB は入。OCR（51）が動作した直後（VCB はまだ開いていない）',ops:[['tap','CS'],['wait',1],['act','OCRB']],why:'OCR の接点が閉じ、52a（閉）を通って TC が励磁します。同時にフラッグが落ち、表示接点が閉じて警報ブザーが鳴ります。'},
+    {hist:'状態：OCR 動作 → VCB が開いた後（復帰操作はまだ）',ops:[['tap','CS'],['wait',1],['act','OCRB'],['wait',1.5]],why:'VCB が開くと 52a が開き、TC は自動的に切れます（事故電流が止まり OCR 接点も開く）。ただしフラッグは残るので、警報ブザーは復帰操作まで鳴り続けます。'},
+    {hist:'状態：OCR 動作 → VCB が開いた後、復帰操作をした',ops:[['tap','CS'],['wait',1],['act','OCRB'],['wait',1.5],['act','RST']],why:'復帰操作でフラッグが戻り、表示接点が開いて警報が止まります。VCB は切のままで、CC・TC とも励磁していません。'},
+    {hist:'状態：VCB は入。DGR（67G）が動作した直後（VCB はまだ開いていない）',ops:[['tap','CS'],['wait',1],['act','DGRB']],why:'DGR の接点が閉じ、52a を通って TC が励磁します。フラッグの表示接点も閉じるので、警報ブザーも鳴ります。'}
+  ],
+  legend:[
+    ['VCB（52）と補助接点 52a／52b','52＝交流遮断器。52a は VCB と同じ向き（入で閉）、52b は逆（入で開）','自信あり'],
+    ['OCR（51）','51＝交流過電流継電器','自信あり'],
+    ['DGR（67G）','方向継電器は 67。地絡方向継電器に付ける「G」の付記（67G）は JEM 1090 の表記を要確認','要確認'],
+    ['CC／TC','投入コイル／引外しコイル。52C／52T と書く例もあり、規格上の表記は要確認','要確認'],
+    ['赤灯＝入、緑灯＝切','国内の受電設備で一般的な色分けとして表示。実際の設備の仕様書で要確認','要確認'],
+    ['警報ブザー BZ・フラッグ表示接点','フラッグ連動の警報接点の取り方は継電器の機種で異なる。警報用の器具番号も未割当','要確認'],
+    ['VCB の動作時間','学習用に、投入・引外しとも約0.8秒で動作する想定（実機の値ではない）','学習用の仮定']
+  ]
+});
+/*__CIRCUITS__*/
+
+/* ===== 起動 ===== */
+CIRCUITS.forEach(prep);
+buildTabs();wire();loadCircuit(0);
+window.__sim={get S(){return S;},get mode(){return mode;},get Q(){return Q;},get T(){return T;},C:()=>cur(),press,releaseAll,advance:t=>{advance(cur(),S,t);paint(true);},load:loadCircuit,
+  tap(id,t){press(id);advance(cur(),S,t||0.15);releaseAll();advance(cur(),S,0.05);paint(true);},rungStatus:i=>rungStatus(cur().rungs[i],S),walk:i=>walk(cur().rungs[i],S)};
+</script>
+</body>
+</html>
