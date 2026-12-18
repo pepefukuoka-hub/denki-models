@@ -386,6 +386,7 @@ CHARACTERS.forEach((def, i) => {
 function selectWorker(i) {
   if (!workers[i]) return;
   if (working && working.quest) { toast('作業中は交代できません'); return; }
+  if (player && (player.climb || rig.onPole)) { toast('柱の上にいます。降りてから交代してください'); return; }
   if (working) stopWork();
   player = workers[i];
   player.ai.target = null;
@@ -619,6 +620,7 @@ function findNearSpot() {
 }
 function toggleWork() { if (working && working.quest) return; if (working) stopWork(); else if (nearSpot) startWork(nearSpot); }
 function startWork(sp) {
+  if (player.climb || rig.onPole) { toast('柱の上にいます。降りてから作業してください'); return; }
   if (sp.helmet && player.def.hat !== 'helmet') {
     toast('高圧の機器のそばの作業です。保安帽（ヘルメット）の人に交代してください（1〜4）');
     return;
@@ -769,6 +771,7 @@ const bq = createBootsQuest({
 });
 document.getElementById('questBtn').addEventListener('click', () => {
   if (bq.active) { toast('長靴の試験の途中です。先に終わらせてください'); return; }
+  if (!quest.active && (rig.onPole || player.climb)) { toast('柱の上にいます。降りてから始めてください'); return; }
   if (quest.active) { quest.stop(); return; }
   document.getElementById('help').classList.add('hide');
   quest.start();
@@ -779,7 +782,7 @@ document.getElementById('questBtn').addEventListener('click', () => {
 const sogBtn = document.getElementById('sogBtn');
 const sogPanel = document.getElementById('sogPanel');
 const sogStEl = document.getElementById('sogSt');
-let sogBusy = false, sogLoading = null;
+let sogBusy = false, sogLoading = null, doorLook = false;   // doorLook：扉を開けて中を見ている（パネルを閉じるか歩くと戻る）
 const nearPole = () => {
   const p = player.root.position;
   return Math.hypot(p.x - POLE.x, p.z - (POLE.z + 0.4)) < 2.2;
@@ -805,10 +808,17 @@ function sogRender() {
     + `動作表示：DGR ${f.gr ? '<span class="on">出</span>' : '―'}　SO ${f.so ? '<span class="on">出</span>' : '―'}<br>`
     + `PAS：${P.closed ? '<span class="on">入（赤）</span>' : P.needReset ? '切（トリップ・要リセット）' : '切'}`;
   const busy = sogBusy || (quest.active && document.body.classList.contains('qbusy'));
+  const onPole = rig.onPole, free = !quest.active;   // かんたん試験の途中は、扉・試験器・昇柱は試験の手順で
   for (const b of sogPanel.querySelectorAll('button[data-sog]')) {
     const k = b.dataset.sog;
-    b.disabled = busy || (k === 'climb' && (P.closed || quest.active)) || (k === 'reset:gr' && !f.gr) || (k === 'reset:so' && !f.so);
+    b.disabled = busy || ((k.startsWith('test') || k.startsWith('reset')) && onPole)   // 柱の上からは制御装置のスイッチに手が届かない
+      || (k === 'reset:gr' && !f.gr) || (k === 'reset:so' && !f.so)
+      || ((k === 'door' || k === 'tester' || k === 'climb') && (!free || onPole))
+      || (k === 'pole:open' && !P.closed) || (k === 'pole:close' && P.closed);
   }
+  sogPanel.querySelector('[data-sog="door"]').textContent = rig.ctrlDoorOpen() ? '🚪 扉を閉める' : '🚪 扉を開ける';
+  sogPanel.querySelector('[data-sog="climb"]').hidden = onPole;
+  document.getElementById('poleOps').hidden = !onPole;
 }
 sogBtn.addEventListener('click', () => { sogPanel.hidden = false; sogBtn.hidden = true; sogEnsure().then(sogRender); sogRender(); });
 document.getElementById('sogClose').addEventListener('click', () => { sogPanel.hidden = true; });
@@ -836,20 +846,36 @@ sogPanel.addEventListener('click', async (e) => {
       await rig.lookDgcl(0.4);
       S.sogResetFlags(k); rig.sfx.click();
       await new Promise((r) => setTimeout(r, 700));
+    } else if (op === 'door') {
+      await rig.ctrlDoor(!rig.ctrlDoorOpen());
+      doorLook = rig.ctrlDoorOpen();
+      if (doorLook) { await rig.lookDgcl(1.2); toast('制御装置の扉を開けました。端子台（P1・P2、Va・Vb・Vc など）が見えます'); }
+    } else if (op === 'tester') {
+      doorLook = false; sogPanel.hidden = true;
+      qsim.open('試験器 RDF-2A（何もつながずに、さわってみる）');
     } else if (op === 'climb') {
-      const f = S.S.relay.flags;
-      if (f.gr || f.so) { toast(`先に ${f.gr && f.so ? 'DGR と SO' : f.gr ? 'DGR' : 'SO'} の動作表示を記録して、表示復帰してください`); return; }
-      sogPanel.hidden = true;
+      doorLook = false;
+      if (player.def.hat !== 'helmet') { toast('昇柱は保安帽（ヘルメット）の人に交代してください（1〜4）'); return; }
       await rig.climb(true);
-      await rig.lookPasTop(1.2);
-      if (S.S.pas.needReset) { await rig.pasHand('reset'); S.pasOp('reset'); }
-      await rig.pasHand('close'); S.pasOp('close');
       await rig.lookPasTop(1.0);
-      await rig.climb(false);
-      toast(S.S.pas.closed ? 'PAS を入れました（表示器「入」）' : 'PAS が入りませんでした');
+      toast('柱の上です。胴綱を掛けています。ハンドルで PAS を操作するか、降ります');
+    } else if (op === 'pole') {
+      if (k === 'open') {
+        await rig.pasHand('reset'); S.pasOp('open');
+        toast('操作ハンドルの「切」側を引いて、PAS を開放しました（構内は停電）');
+      } else if (k === 'close') {
+        const f = S.S.relay.flags;
+        if (f.gr || f.so) { toast(`先に ${f.gr && f.so ? 'DGR と SO' : f.gr ? 'DGR' : 'SO'} の動作表示を記録して、降りて表示復帰してください`); return; }
+        if (S.S.pas.needReset) { await rig.pasHand('reset'); S.pasOp('reset'); }
+        await rig.pasHand('close'); S.pasOp('close');
+        await rig.lookPasTop(0.8);
+        toast(S.S.pas.closed ? 'PAS を入れました（表示器「入」）' : 'PAS が入りませんでした');
+      } else if (k === 'down') {
+        await rig.climb(false);
+      }
     }
   } finally {
-    sogBusy = false; rig.unfocus(); sogRender();
+    sogBusy = false; if (doorLook) rig.lookDgcl(0); else rig.unfocus(); sogRender();
   }
 });
 
@@ -892,10 +918,11 @@ function tick() {
       sogNudge(S);
       rig.syncSim({ closed: S.S.pas.closed, needReset: S.S.pas.needReset, gr: S.S.relay.flags.gr, so: S.S.relay.flags.so });
     }
-    const near = nearPole() && !player.climb && !(working && !working.quest);
+    const near = (nearPole() || rig.onPole) && !(quest.active && player.climb) && !(working && !working.quest);
     sogBtn.hidden = !near || !sogPanel.hidden || panel.classList.contains('show');
     if (!near && !sogBusy) sogPanel.hidden = true;
     if (!sogPanel.hidden && (sogT += dt) > 0.2) { sogT = 0; sogRender(); }
+    if (doorLook && !sogBusy && (sogPanel.hidden || player.vel.lengthSq() > 0.01)) { doorLook = false; rig.unfocus(); }
   }
 
   // カメラは操作キャラを追いかける（ドラッグで回転、ホイール・ピンチで拡大）
@@ -904,6 +931,7 @@ function tick() {
   const goal = new THREE.Vector3(p.x, p.y + 1.0, p.z);
   const k = 1 - Math.exp(-dt * 3.5);
   const camGo = rig.cam || bq.cam;
+  controls.minDistance = camGo || camSaved ? 0.2 : 2.5;   // 作業の手元を寄って見るときは近づける
   if (camGo) {
     if (!camSaved) camSaved = camera.position.clone().sub(controls.target);
     camera.position.lerp(camGo.pos, k);

@@ -148,6 +148,10 @@
   #sogPanel .grid button, #sogPanel .wide { border: 0; border-radius: 8px; padding: 8px 4px; font-size: 13px; font-weight: 700; cursor: pointer; color: #fff; }
   #sogPanel .t { background: #c0392b; }
   #sogPanel .r { background: #6b7785; }
+  #sogPanel .g { background: #2f7d5b; }
+  #sogPanel .wide2 { grid-column: 1 / -1; }
+  #sogFree, #poleOps { margin-top: 8px; }
+  #sogPanel [hidden] { display: none !important; }
   #sogPanel .wide { width: 100%; margin-top: 8px; background: #ff8a00; }
   #sogPanel button:disabled { opacity: .45; cursor: default; }
   #sogSt { margin: 8px 0 0; padding: 6px 8px; border-radius: 8px; background: #f2f4f7; line-height: 1.6; }
@@ -212,7 +216,7 @@
 <button id="workHint" class="hud" hidden></button>
 <div id="quest" hidden></div>
 <div id="bq" hidden></div>
-<button id="sogBtn" class="hud" hidden>🔘 SOG 試験スイッチ</button>
+<button id="sogBtn" class="hud" hidden>🔘 SOG 制御装置・電柱</button>
 <div id="sogPanel" class="hud" hidden>
   <h3>SOG制御装置 <button id="sogClose" title="閉じる">✕</button></h3>
   <div class="grid">
@@ -222,8 +226,17 @@
     <button class="r" data-sog="reset:so">SO 表示復帰</button>
   </div>
   <div id="sogSt"></div>
-  <button class="wide" data-sog="climb">🧗 昇柱して PAS を入れる</button>
-  <small>試験スイッチを押すと制御装置が動作し、PAS が開放します（制御線がつながっているとき）。入れなおしは、動作表示を記録・復帰してから、柱に昇ってハンドルで。</small>
+  <div class="grid" id="sogFree">
+    <button class="g" data-sog="door">🚪 扉を開ける</button>
+    <button class="g" data-sog="tester">🧰 試験器をさわる</button>
+  </div>
+  <button class="wide" data-sog="climb">🧗 電柱に登る</button>
+  <div class="grid" id="poleOps" hidden>
+    <button class="t" data-sog="pole:open">ハンドルで PAS 切</button>
+    <button class="t" data-sog="pole:close">ハンドルで PAS 入</button>
+    <button class="r wide2" data-sog="pole:down">⬇ 降りる</button>
+  </div>
+  <small>試験をしていなくても、扉を開けて中を見たり、試験器を（何もつながずに）さわったり、柱に昇って PAS のハンドルを操作したりできます。試験スイッチを押すと制御装置が動作し、PAS が開放します（制御線がつながっているとき）。入れなおしは、動作表示を記録・復帰してから、柱に昇ってハンドルで。</small>
 </div>
 <div id="toast" class="hud"></div>
 <div id="workPanel">

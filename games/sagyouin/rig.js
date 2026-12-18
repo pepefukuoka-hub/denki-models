@@ -696,6 +696,7 @@ export function createRig({ scene, loader, obstacles, getPlayer, CUB_AT, POLE, T
     await tween(0.7, (k) => { dg.door = a0 + (a1 - a0) * ease(k); });
     await wait(0.3);
   };
+  rig.ctrlDoorOpen = () => dg.door > 1;
   rig.dgclCenter = () => (dgcl ? new THREE.Box3().setFromObject(dgcl).getCenter(new THREE.Vector3()).add(V(0, -0.04, 0)) : V(POLE.x, 1.35, POLE.z + 0.4));
   rig.lookDgcl = async (s = 0.9) => { focusAt(rig.dgclCenter(), V(0.26, 0.06, 0.45)); await wait(s); };
   rig.lookCords = async (s = 1.2) => {
