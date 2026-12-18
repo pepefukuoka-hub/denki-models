@@ -500,23 +500,62 @@ export function createRig({ scene, loader, obstacles, getPlayer, CUB_AT, POLE, T
     scene.add(belt);
     return belt;
   }
-  // ランヤード（背中の D 環 → 頭の上の足場ボルト）。昇り降りに合わせて掛けかえる
+  // ランヤード（背中の D 環 → ショックアブソーバ → 頭より上の足場ボルトに大フック）。昇り降りに合わせて掛けかえる
+  // ボルトは main.js の足場ボルトと同じ並び（地上 1.8m から 0.45m おき、昇る側の左右に互い違い）
   let lanyard = null;
   const lanMat = new THREE.MeshLambertMaterial({ color: '#e0661b' });
-  const lanHook = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.008, 8, 16, Math.PI * 1.5), new THREE.MeshStandardMaterial({ color: '#c9cdd1', roughness: 0.3, metalness: 0.85 }));
+  const metal = new THREE.MeshStandardMaterial({ color: '#c9cdd1', roughness: 0.3, metalness: 0.85 });
+  const lanHook = new THREE.Group();
+  {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.009, 8, 20, Math.PI * 1.55), metal);
+    ring.rotation.z = Math.PI * 0.72;
+    const shank = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.012, 0.09, 8), metal); shank.position.y = -0.08;
+    const gate = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.06, 0.012), new THREE.MeshLambertMaterial({ color: '#2b2f33' }));
+    gate.position.set(0.035, -0.035, 0); gate.rotation.z = 0.5;
+    const eye = new THREE.Mesh(new THREE.TorusGeometry(0.016, 0.005, 6, 12), metal); eye.position.y = -0.135;
+    lanHook.add(ring, shank, gate, eye);
+  }
   lanHook.visible = false; scene.add(lanHook);
+  const absorber = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.13, 0.04), new THREE.MeshLambertMaterial({ color: '#2d3136' }));
+  absorber.visible = false; scene.add(absorber);
+  const boltAway = Math.atan2(-0.5, 0.1);
+  // 柱の上のほう（足場ボルトより上）は、柱に巻いたスリングに掛ける
+  const sling = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.014, 6, 24), new THREE.MeshLambertMaterial({ color: '#2d3136' }));
+  sling.rotation.x = Math.PI / 2; sling.visible = false; scene.add(sling);
+  function boltHook(y) {
+    const want = y + 2.7;   // 足元から 2.7m 上（頭より上）に掛ける
+    const i = Math.floor((want - 1.8) / 0.45);
+    if (i <= 11) {
+      const k = Math.max(0, i), by = 1.8 + k * 0.45, ang = boltAway + (k % 2 ? 1 : -1) * 1.15;
+      const r = 0.2 - 0.06 * (by / 11) + 0.05;   // 柱の表面から少し出たところ（ボルトの根元寄り）
+      sling.visible = false;
+      return { p: V(POLE.x + Math.sin(ang) * r, by, POLE.z + Math.cos(ang) * r), ang };
+    }
+    const sy = Math.min(9.3, want), ang = boltAway + 1.15, r = 0.2 - 0.06 * (sy / 11) + 0.02;
+    sling.visible = true; sling.position.set(POLE.x, sy, POLE.z); sling.scale.setScalar((r) / 0.17);
+    return { p: V(POLE.x + Math.sin(ang) * (r + 0.03), sy - 0.02, POLE.z + Math.cos(ang) * (r + 0.03)), ang };
+  }
   function drawLanyard(pl, on) {
     if (lanyard) { scene.remove(lanyard); lanyard.geometry.dispose(); lanyard = null; }
-    lanHook.visible = !!on;
+    lanHook.visible = absorber.visible = !!on;
+    if (!on) sling.visible = false;
     if (!on || !pl.harnessParts?.back) return;
+    pl.root.updateMatrixWorld(true);
     const a = pl.harnessParts.back.getWorldPosition(V(0, 0, 0));
-    const y = pl.root.position.y, hy = Math.min(CLIMB.top + 2.1, Math.max(1.8, Math.floor((y + 2.2) / 0.45) * 0.45));   // 頭より上のボルト
-    const dir = V(POLE.x - CLIMB.x, 0, POLE.z - CLIMB.z).normalize();
-    const b = V(POLE.x, hy, POLE.z).addScaledVector(dir, -0.2);
-    const m = a.clone().lerp(b, 0.5).add(V(0, -0.15, 0)).addScaledVector(dir, -0.12);
-    lanyard = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([a, a.clone().add(V(0, 0.18, 0)), m, b]), 24, 0.012, 6), lanMat);
+    const { p: hook, ang } = boltHook(pl.root.position.y);
+    const eye = hook.clone().add(V(0, -0.14, 0));
+    // ショックアブソーバ：D 環のすぐ上、背中にそって
+    const toPole = V(POLE.x - CLIMB.x, 0, POLE.z - CLIMB.z).normalize();
+    const s0 = a.clone().add(V(0, 0.09, 0)).addScaledVector(toPole, -0.03);
+    absorber.position.copy(s0); absorber.rotation.set(0, faceYaw(POLE.x, POLE.z), 0);
+    // 頭の横（ボルトの側）をとおして、たるみを少し持たせる
+    const side = V(Math.sin(ang) - Math.sin(boltAway), 0, Math.cos(ang) - Math.cos(boltAway)).normalize();
+    const top = a.clone().add(V(0, 0.42, 0)).addScaledVector(side, 0.36).addScaledVector(toPole, -0.05);
+    const mid = top.clone().lerp(eye, 0.5).addScaledVector(side, 0.12);
+    const curve = new THREE.CatmullRomCurve3([a.clone().add(V(0, 0.16, 0)), a.clone().add(V(0, 0.26, 0)).addScaledVector(side, 0.16).addScaledVector(toPole, -0.06), top, mid, eye]);
+    lanyard = new THREE.Mesh(new THREE.TubeGeometry(curve, 28, 0.014, 6), lanMat);
     scene.add(lanyard);
-    lanHook.position.copy(b);
+    lanHook.position.copy(hook); lanHook.rotation.set(0, ang + Math.PI / 2, 0);
   }
   const faceYaw = (x, z) => Math.atan2(x - CLIMB.x, z - CLIMB.z);
   function placeBelt(c) { const b = beltMesh(); b.position.set(c.pos.x, c.pos.y + 0.86, c.pos.z); b.rotation.y = faceYaw(POLE.x, POLE.z); }

@@ -230,7 +230,7 @@ export function buildRig(root) {
   // 試験器（2 台）の真ん中と、水槽（長靴の口のあたり）のワールド座標
   function points() {
     root.updateMatrixWorld(true);
-    return { ip: new T.Box3().setFromObject(ip.group).getCenter(V(0, 0, 0)), tank: tank.localToWorld(V(0, BOOT_TOP - 0.05, 0)) };
+    return { ip: new T.Box3().setFromObject(ip.group).getCenter(V(0, 0, 0)), hv: new T.Box3().setFromObject(hv.root).getCenter(V(0, 0, 0)), tank: tank.localToWorld(V(0, BOOT_TOP - 0.05, 0)) };
   }
   return { set, tick, root, ends, preGrow, points };
 }

@@ -208,6 +208,7 @@ export function createBootsQuest(api) {
   }
   // 手順の説明と根拠：スマホは、操作盤の手順とコードを運んでいる間は閉じておく（3D を広く見せる）。開け閉めは手順ごとに覚える
   const txtState = {};
+  let lookHv = false;     // 操作盤の手順で、アップにする先を耐圧トランス（mA レンジ・電流計）にするか
   let showBtns = false;   // スマホ：操作盤のボタンと調整器のスライダーを出すか（3D で直接さわれるので、ふだんはしまう）
   const phone = () => innerWidth <= 640;
   const txtOpen = (s) => txtState[s.id] ?? !(phone() && (s.panel || job));
@@ -219,7 +220,7 @@ export function createBootsQuest(api) {
     return `<div class="qmeter bqm"><span>電圧計 <b id="bqV">0.0</b> V</span><span>高圧 <b id="bqKV">0.00</b> kV</span><span>充電電流 <b id="bqMA">0.00</b> mA</span><span>1 分間 <b id="bqT">0.0</b> 秒</span></div>
       <div class="bqbar"><i id="bqBar"></i></div>
       <div class="qa bqlamps"><span class="lamp" id="bqLP">主電源</span><span class="lamp" id="bqLO">POLARITY</span><span class="lamp" id="bqLS">START</span></div>
-      <div class="qa"><button data-act="swap" class="sub">赤青入替（電源クリップ）</button><button data-act="ff" class="sub" id="bqFF">早送り ×6</button>${phone() ? `<button data-bq="btns" class="sub">${showBtns ? '🔘 ボタンをしまう' : '🔘 ボタンでも操作'}</button>` : ''}</div>
+      <div class="qa"><button data-act="swap" class="sub">赤青入替（電源クリップ）</button><button data-act="ff" class="sub" id="bqFF">早送り ×6</button><button data-bq="look" class="sub">${lookHv ? '👀 試験器を見る' : '👀 耐圧トランスを見る'}</button>${phone() ? `<button data-bq="btns" class="sub">${showBtns ? '🔘 ボタンをしまう' : '🔘 ボタンでも操作'}</button>` : ''}</div>
       <p class="qlaw">${phone() ? '試験器を直接さわれます：スイッチ・ボタンはタップ、調整器はつかんで時計回り（上に引いても）。ドラッグで回り込み、ピンチで拡大。' : '試験器は画面の 3D で直接さわれます：主電源・START・STOP・RESET・mA レンジはクリック、調整器はつかんで時計回りに回す（ホイールでも）。ドラッグで回り込み、ホイールで拡大。'}</p>
       <div class="bqctl"${phone() && !showBtns ? ' hidden' : ''}>
       <div class="qa">
@@ -261,6 +262,7 @@ export function createBootsQuest(api) {
     else if (b.dataset.bq === 'quit') stop();
     else if (b.dataset.bq === 'again') restart();
     else if (b.dataset.bq === 'cam') { follow = !follow; paint(); return; }
+    else if (b.dataset.bq === 'look') { lookHv = !lookHv; paint(); return; }
     else if (b.dataset.bq === 'btns') { showBtns = !showBtns; paint(); return; }
     paint();
   });
@@ -279,6 +281,7 @@ export function createBootsQuest(api) {
     paint();
   }
   function start() {
+    lookHv = false;
     if (active) return;
     snd.resume();
     active = true; ended = false; follow = true;
@@ -328,6 +331,8 @@ export function createBootsQuest(api) {
       if (core.step.panel && !job) {
         // 操作盤の手順：試験器に寄って、自分で回り込み・拡大しながら直接さわる。小窓は水槽（長靴）を映す
         const pt = api.area.rig.points();
+        if (lookHv) return { inspect: true, key: 'panel-hv', target: pt.hv, pos: pt.hv.clone().add(new THREE.Vector3(0.05, 0.75, 0.75)), mark: null,
+          pipView: { target: pt.tank, pos: pt.tank.clone().add(new THREE.Vector3(0.9, 0.55, 1.1)), label: '水槽（長靴）' } };
         return { inspect: true, key: 'panel', target: pt.ip, pos: pt.ip.clone().add(phone() ? new THREE.Vector3(0.05, 0.85, 0.7) : new THREE.Vector3(0.05, 0.82, 0.72)), mark: null,
           pipView: { target: pt.tank, pos: pt.tank.clone().add(new THREE.Vector3(0.9, 0.55, 1.1)), label: '水槽（長靴）' } };
       }
