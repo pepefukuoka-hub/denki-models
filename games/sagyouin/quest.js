@@ -421,6 +421,8 @@ export function createQuest(api) {
     start, stop,
     get active() { return active; },
     get busy() { return busy; },
+    /** いまやっている作業（画面の上に出す字幕）。動いていないときは null */
+    get doing() { if (!active || !busy) return null; const s = STEPS[step]; return (s?.todo && s.todo[s._next]?.t) || s?.title || null; },
     /** 作業ボタンに出す文字（近くにいないときは null） */
     hint(pos) {
       if (!active || atWork) return null;

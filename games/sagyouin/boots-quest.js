@@ -76,6 +76,7 @@ export function createBootsQuest(api) {
     view = zone(a) === zone(b) && VIEWS[zone(a)] ? zone(a) : 'home';
     api.hold(standFor(a));
     msg = { t: `${s.do[i].label}：手でつなぎに行きます`, cls: '' };
+    paint();
     return true;
   }
   function cancelJob() { job = null; showCarry(null); }
@@ -196,16 +197,23 @@ export function createBootsQuest(api) {
     card.innerHTML = `<div class="qh"><b>🥾 長靴の耐電圧試験</b>
         <select id="bqMode" title="練習：毎回合格する長靴／訓練：不良品や逆極性がまざる"><option value="practice"${train ? '' : ' selected'}>練習</option><option value="training"${train ? ' selected' : ''}>訓練</option></select>
         <button data-bq="cam">${follow ? '🎥 自由に見る' : '🎥 手元を見る'}</button><button data-bq="quit">やめる</button></div>
-      <p><b>${esc(s.title)}</b><br>${esc(s.text)}</p>
+      <details class="bqtxt"${txtOpen(s) ? ' open' : ''}><summary><b>${esc(s.title)}</b></summary><p>${esc(s.text)}</p><p class="qlaw">根拠：${esc(s.basis)}</p></details>
       ${s.do ? `<div class="qa">${s.do.map((d, i) => `<button data-do="${i}"${job ? ' disabled' : ''}>${esc(d.label)}</button>`).join('')}</div>` : ''}
       ${s.panel ? panelHtml() : ''}
       ${msg.t ? `<p class="bqmsg ${msg.cls}">${esc(msg.t)}</p>` : ''}
       ${r ? resultHtml(r) : ''}
-      <p class="qlaw">根拠：${esc(s.basis)}</p>
       <details><summary>手順（${core.stepIdx + 1}/${core.STEPS.length}）</summary><ul class="qcheck">${steps}</ul></details>`;
     void st; void sim;
     meters();
   }
+  // 手順の説明と根拠：スマホは、操作盤の手順とコードを運んでいる間は閉じておく（3D を広く見せる）。開け閉めは手順ごとに覚える
+  const txtState = {};
+  const phone = () => innerWidth <= 640;
+  const txtOpen = (s) => txtState[s.id] ?? !(phone() && (s.panel || job));
+  card.addEventListener('click', (e) => {   // 人がタップしたときだけ覚える（描き直しの open では覚えない）
+    const sm = e.target.closest('details.bqtxt > summary');
+    if (sm) txtState[core.step.id] = !sm.parentElement.open;
+  });
   function panelHtml() {
     return `<div class="qmeter bqm"><span>電圧計 <b id="bqV">0.0</b> V</span><span>高圧 <b id="bqKV">0.00</b> kV</span><span>充電電流 <b id="bqMA">0.00</b> mA</span><span>1 分間 <b id="bqT">0.0</b> 秒</span></div>
       <div class="bqbar"><i id="bqBar"></i></div>
@@ -310,8 +318,19 @@ export function createBootsQuest(api) {
   return {
     start, stop, update,
     get active() { return active; },
-    get cam() { return active && follow && !ended ? camOf(view) : null; },
+    get cam() {
+      if (!(active && follow && !ended)) return null;
+      const c = camOf(view);
+      c.mark = job ? (job.phase === 'go1' || job.phase === 'plug1' ? job.a : job.b) : null;   // 目印：いまつなぐ端子
+      return c;
+    },
     core,
     get job() { return job; },
+    /** 画面の上に出す字幕（いまの作業） */
+    get caption() {
+      if (!active || ended) return null;
+      if (job) return `${core.step.do[job.i].label}：${job.phase.startsWith('go') ? '端子へ歩いて' : '差し込んで'}つないでいます`;
+      return core.step.title;
+    },
   };
 }

@@ -60,7 +60,9 @@ export function createRig({ scene, loader, obstacles, getPlayer, CUB_AT, POLE, T
   rig.sfx = sfx;
 
   // ---------- カメラの寄り ----------
-  const focusAt = (target, offset) => { rig.cam = { target: target.clone(), pos: target.clone().add(offset) }; };
+  // mark：画面に目印の輪を出す点（触っている所）。null なら出さない。棒を持っているときは棒の先に出す（rig.markPoint）
+  const focusAt = (target, offset, mark = target) => { rig.cam = { target: target.clone(), pos: target.clone().add(offset), mark: mark && mark.clone() }; };
+  rig.markPoint = () => (rig.cam ? (tool.stick?.visible && tipNow ? tipNow : rig.cam.mark) : null);
   rig.unfocus = () => { rig.cam = null; };
 
   // ---------- 作業員さんの手元 ----------
@@ -433,7 +435,7 @@ export function createRig({ scene, loader, obstacles, getPlayer, CUB_AT, POLE, T
   rig.pas = async (close) => {
     pasBusy = true;
     const r = ropes[close ? 'close' : 'open'];
-    focusAt(V(POLE.x, 3.6, POLE.z + 0.4), V(3.6, -1.2, 7.2));
+    focusAt(V(POLE.x, 3.6, POLE.z + 0.4), V(3.6, -1.2, 7.2), r ? gripW(r) : null);   // 柱の全体（地上の人と PAS）を入れる。目印は操作ひもの握り
     let follow = null;
     if (tool.stick && r) {
       tool.stick.scale.set(1, HOOK_LEN / STICK, 1);
@@ -505,7 +507,7 @@ export function createRig({ scene, loader, obstacles, getPlayer, CUB_AT, POLE, T
     const follow = () => {
       const y = c.pos.y;
       b.position.set(c.pos.x, y + 0.95, c.pos.z); b.rotation.y = yawPole;
-      focusAt(V(POLE.x - 0.2, y + 1.1, POLE.z + 0.1), V(-2.4, 0.4, 3.0));
+      focusAt(V(POLE.x - 0.2, y + 1.1, POLE.z + 0.1), V(-2.4, 0.4, 3.0), null);
     };
     everyFrame.push(follow);
     if (up) {
@@ -701,7 +703,7 @@ export function createRig({ scene, loader, obstacles, getPlayer, CUB_AT, POLE, T
   rig.lookDgcl = async (s = 0.9) => { focusAt(rig.dgclCenter(), V(0.26, 0.06, 0.45)); await wait(s); };
   rig.lookCords = async (s = 1.2) => {
     const t = rig.dgclCenter().lerp(tester ? wpos(tester) : V(TABLE.x, 0.8, TABLE.z), 0.5);
-    focusAt(t, V(1.3, 0.9, 2.3)); await wait(s);
+    focusAt(t, V(1.3, 0.9, 2.3), null); await wait(s);
   };
   rig.lookTable = async (s = 1.0) => { focusAt(tester ? wpos(tester).add(V(0.3, 0, 0)) : V(TABLE.x, 0.8, TABLE.z), V(0.7, 0.9, 1.6)); await wait(s); };
   rig.startGen = async () => {
