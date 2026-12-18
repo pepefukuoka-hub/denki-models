@@ -131,6 +131,8 @@ export function createHVT() {
   { const l = cyl(0.0016, 0.0022, 0.016, METAL, 10); l.position.y = 0.008; lever.add(l); }
   label(cu, '500mA', -0.038, S + 0.0004, 0.036, 0.006, 0.03); label(cu, '50mA', -0.038, S + 0.0004, 0.065, 0.006, 0.03);
   mount.range = new T.Vector3(0.17 - 0.038, S + 0.01, 0.05);
+  { const pick = new T.Mesh(new T.SphereGeometry(0.022, 8, 6), new T.MeshBasicMaterial()); pick.visible = false; pick.position.y = 0.008;   // 小さいトグルを押しやすくする当たり判定
+    pick.userData.rtControl = { which: 'hvt', hit: { k: 'toggle', id: 'hvRange' } }; sw.add(pick); }
   connector(cu, -0.06, S, 0.088); label(cu, 'PUN', -0.06, S + 0.0004, 0.1045, 0.006, 0.02);
   connector(cu, -0.025, S, 0.088, 3); label(cu, '120V', -0.025, S + 0.0004, 0.1045, 0.006, 0.02);
   mount.pun = new T.Vector3(0.17 - 0.06, S + 0.008, 0.088); mount.c120 = new T.Vector3(0.17 - 0.025, S + 0.008, 0.088);

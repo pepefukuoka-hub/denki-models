@@ -129,6 +129,11 @@ const DEFECTS = {
   slow:      '動作時間が長い',
   inertia:   '慣性特性不良（短時間の入力で動作する）',
   no_output: '動作表示は出るが、警報接点・トリップ出力が出ない',
+  io_low:    '動作電流値が低い（感度過大。構内の小さな漏れで不要動作する）',
+  phase_lead:'位相特性が進み側にずれている',
+  vo_reverse:'零相電圧の入力の極性が逆（内部配線の誤り。逆方向の地絡で動作する）',
+  no_reset:  '動作表示器が復帰しない（表示器の機構不良）',
+  intermittent: '内部の出力接点の接触不良（ときどき動作しない）',
 };
 
 function makeUnit() {
@@ -152,6 +157,8 @@ function makeUnit() {
   if (unit.defect === 'io_high') unit.ioF = rnd(1.15, 1.25);
   if (unit.defect === 'vo_low') unit.voF = rnd(0.55, 0.68);
   if (unit.defect === 'phase') { unit.lagU = rnd(1.6, 2.2); unit.leadU = rnd(-2.2, -1.6); }
+  if (unit.defect === 'io_low') unit.ioF = rnd(0.76, 0.85);
+  if (unit.defect === 'phase_lead') { unit.lagU = rnd(-2.2, -1.6); unit.leadU = rnd(1.1, 1.4); }   // 進み側の境界は 180° を越えない程度に
   const prev = S.relay?.taps;
   const t = prev && S.relay?.id === S.relayId ? { ...prev } : { ...d.defaults };
   return {
@@ -297,7 +304,8 @@ function relayCondition(inp) {
   if (inp.io < uv.ipk || inp.vo < uv.vpk) return false;
   const c = (uv.lead - uv.lag) / 2, hw = (uv.lead + uv.lag) / 2;      // 動作域の真ん中と半分の幅（度）
   const kv = clamp((inp.vo / uv.vpk - 1) / 0.5, 0, 1.2);              // 150％で 1
-  const d = Math.abs(normDeg(inp.phase - c)) / hw / (0.6 + 0.4 * kv);
+  const ph = S.relay.unit.defect === 'vo_reverse' ? inp.phase + 180 : inp.phase;   // 零相電圧が逆に入ると、動作域が 180° 反対へ
+  const d = Math.abs(normDeg(ph - c)) / hw / (0.6 + 0.4 * kv);
   if (d > 1.35) return false;                                         // 逆方向側：電流をいくら増やしても動かない
   const ioRef = def().test.phaseTest?.ioA ?? uv.ipk * 10;
   const K = Math.max(0.5, ioRef / uv.ipk - 1);
@@ -329,6 +337,8 @@ function step(now) {
       // 条件が揃った時刻。急変（START）のときは START の時刻から数える
       const start = (T.running && now - T.tStart < 0.05) ? T.tStart : now;
       R.pending = { start, top: operateTime(inp.io / taps().io) };
+      // 接触不良：ときどき出力接点が閉じない（条件が外れて、もう一度かかるまで動作しない）
+      if (R.unit.defect === 'intermittent' && Math.random() < 0.35) R.pending.top = Infinity;
     }
     const tOp = R.pending.start + R.pending.top;
     if (now >= tOp) relayOperate(tOp);
@@ -1680,6 +1690,10 @@ function sogCycle(key) {
 function sogResetFlags(which) {
   localSfx('sogSwitch');
   if (remoteAct('sogResetFlags', which)) return;
+  if (S.relay.unit.defect === 'no_reset' && S.relay.flags.gr && (!which || which === 'gr')) {
+    if (which !== 'gr') S.relay.flags.so = false;
+    say('復帰ボタンを押しましたが、DGR の動作表示器が戻りません。', 'warn'); renderSog(); return;
+  }
   if (!which || which === 'gr') S.relay.flags.gr = false;
   if (!which || which === 'so') S.relay.flags.so = false;
   say(`${which === 'gr' ? 'DGR ' : which === 'so' ? 'SO ' : ''}動作表示器を復帰しました。`); renderSog();

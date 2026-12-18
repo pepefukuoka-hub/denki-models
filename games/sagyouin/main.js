@@ -755,6 +755,7 @@ const bq = createBootsQuest({
   getGuard: () => bootsGuard,
   hold(place) {
     working = { stand: place.stand, lookAt: place.lookAt, quest: true, boots: true };
+    player.working = false;   // 新しい場所へは、近くても歩いてきちんと立ち直す
     player.ai.target = null;
     keys.clear();
   },
@@ -762,6 +763,9 @@ const bq = createBootsQuest({
     if (working && working.boots) { working = null; player.working = false; }
   },
   onEnd() { if (!bootsLive) bootsGuard = null; },
+  camera, canvas: renderer.domElement,
+  playerPos: () => player.root.position,
+  hand: () => { const h = player.hands[1]; h.updateWorldMatrix(true, false); return h.getWorldPosition(new THREE.Vector3()); },
 });
 document.getElementById('questBtn').addEventListener('click', () => {
   if (bq.active) { toast('長靴の試験の途中です。先に終わらせてください'); return; }

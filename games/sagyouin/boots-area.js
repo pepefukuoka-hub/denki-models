@@ -127,5 +127,5 @@ export function createBootsArea({ scene, renderer, obstacles, at }) {
     }
     return best ?? to;
   }
-  return { root, spot, guard, inArea, pushOut, exitPoint, routeTo, update };
+  return { root, spot, guard, inArea, pushOut, exitPoint, routeTo, update, rig };
 }

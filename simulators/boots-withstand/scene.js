@@ -19,7 +19,7 @@ const cyl = (r1, r2, h, mat, seg = 28, open = false) => new T.Mesh(new T.Cylinde
 const V = (x, y, z) => new T.Vector3(x, y, z);
 
 // buildRig(root)：机・試験器・耐圧トランス・水槽・接地端子・コンセント・表示・コードを root（Group か Scene）の中に組む。
-//   → { set(state), tick(), root }。作業員さんのゲーム（games/sagyouin）からも使う。
+//   → { set(state), tick(), root, ends(コード名), preGrow(コード名) }。作業員さんのゲーム（games/sagyouin）からも使う。
 export function buildRig(root) {
   // ---------- マルチリレーテスタ（机の上） ----------
   const tableTop = 0.7;
@@ -217,7 +217,17 @@ export function buildRig(root) {
       root.worldToLocal(p); sparkBall.position.copy(p); sparkBall.visible = Math.random() > 0.3; spark.position.copy(p); spark.intensity = Math.random() * 6;
     } else { sparkBall.visible = false; spark.intensity = 0; }
   }
-  return { set, tick, root };
+  // コードの両端（ワールド座標）。作業員さんのゲームが、手でつなぐ動きに使う
+  function ends(k) {
+    root.updateMatrixWorld(true);
+    if (k === 'hvLead') return [hvAt('hv'), elecTop()];
+    const pts = { supply: [outletPt(), ipAt('p', 934, 70)], iprEarth: [ipAt('m', 862, 24), gndPt()], pun: [ipAt('m', 255, 58), hvAt('pun')],
+      c120: [hvAt('c120'), hvAt('p120')], te: [hvAt('te'), hvAt('e')], hvtEarth: [hvAt('earth'), gndPt()], tankEarth: [tankEarthPt(), gndPt()] }[k];
+    return pts || null;
+  }
+  // 手で運んでつないだコードは、のびる表示をとばす
+  function preGrow(k) { grown.add(k); if (k === 'supply') grown.add('supplyBlue'); }
+  return { set, tick, root, ends, preGrow };
 }
 
 export function createScene(host) {

@@ -9,7 +9,8 @@ import { createBootsSound } from '../../simulators/boots-withstand/boots-sound.j
 const esc = (t = '') => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 /**
- * @param api { area: createBootsArea の戻り値, at: {x,z}, hold(place), release(), toast(msg), allBanzai(), getGuard(), onEnd() }
+ * @param api { area: createBootsArea の戻り値, at: {x,z}, hold(place), release(), toast(msg), allBanzai(), getGuard(), onEnd(),
+ *              playerPos(): 作業員さんの位置, hand(): 手の位置（ワールド）, camera, canvas }
  */
 export function createBootsQuest(api) {
   const card = document.getElementById('bq');
@@ -17,14 +18,14 @@ export function createBootsQuest(api) {
   const P = (x, z) => new THREE.Vector3(A.x + x, 0, A.z + z);
   // 作業する場所（area の中の配置と合わせる：机 x-1.25、耐圧トランス x0.15、水槽 x1.45、表示 x1.35 z1.0）
   const PLACES = {
-    tester: { stand: P(-1.25, 0.58), lookAt: P(-1.25, -0.05) },
+    tester: { stand: P(-1.95, 0.55), lookAt: P(-1.35, -0.05) },   // 机の左手前から横向きに操作する（カメラから試験器が隠れないように）
     trans: { stand: P(0.15, 0.55), lookAt: P(0.15, 0) },
     tank: { stand: P(1.45, 0.6), lookAt: P(1.45, -0.05) },
     sign: { stand: P(1.05, 0.62), lookAt: P(1.35, 1.0) },
     home: { stand: P(-0.6, 0.62), lookAt: P(0.8, 0) },
   };
-  // 手順ごとの立つ場所（view は練習ページのカメラの名前）
-  const placeOf = (s) => (s.id === 'area' ? 'sign' : s.id === 'earth' ? 'tank' : s.view === 'tester' ? 'tester' : s.view === 'trans' ? 'trans' : s.view === 'tank' ? 'tank' : 'home');
+  // 手順ごとの立つ場所（view は練習ページのカメラの名前）。操作盤の手順（1 分間の保持も）は、調整器を持てるよう試験器の前にいる
+  const placeOf = (s) => (s.id === 'area' ? 'sign' : s.panel ? 'tester' : s.id === 'earth' ? 'tank' : s.view === 'tester' ? 'tester' : s.view === 'trans' ? 'trans' : s.view === 'tank' ? 'tank' : 'home');
   // カメラ（練習ページの視点を広場の位置へずらしたもの）
   const VIEWS = {   // 作業員さんの頭で機器が隠れないよう、斜め上から（右のカードに隠れないよう、見る物は画面の左寄りに）
     home: { p: [0.9, 3.1, 4.4], t: [0.6, 0.4, 0] },
@@ -50,6 +51,140 @@ export function createBootsQuest(api) {
     }
   }
 
+  // ---- 手でコードをつなぐ：片方の端へ歩いて差し込み、コードを手に持って、もう片方の端まで運んでつなぐ ----
+  // 電源クリップコードは、試験器の側を先につないで、コンセントは最後（つなぐ順番の基本）
+  const CORD_OF = { earth: ['tankEarth', 'iprEarth', 'hvtEarth'], wire: ['te', 'c120', 'pun', 'supply', 'hvLead'] };
+  const FROM_B = { supply: true };
+  const carryMat = new THREE.MeshStandardMaterial({ color: 0x2d2f31, roughness: 0.55 });
+  const CARRY_COLOR = { tankEarth: 0x2f8a4a, iprEarth: 0x2f8a4a, hvtEarth: 0x2f8a4a, te: 0xd9b13b, hvLead: 0xc0261b };
+  let carry = null, job = null;
+  const standFor = (pt) => {   // 端の手前に立つ（机・トランス・水槽にぶつからない線まで下がる）
+    const z = Math.min(A.z + 0.95, Math.max(A.z + 0.55, pt.z + 0.45));
+    return { stand: new THREE.Vector3(pt.x, 0, z), lookAt: new THREE.Vector3(pt.x, 0, pt.z) };
+  };
+  function startJob(i) {
+    const s = core.step, key = CORD_OF[s.id]?.[i];
+    if (!key || job) return false;
+    const st = core.st;
+    const done = key === 'hvLead' ? st.hvLead : st.cords[key];
+    if (done || (key === 'supply' && !st.cords.pun)) return false;   // つないである・順番ちがい → いつもどおり（注意の文を出す）
+    const e = api.area.rig.ends(key); if (!e) return false;
+    const [a, b] = FROM_B[key] ? [e[1], e[0]] : e;
+    job = { i, key, a, b, phase: 'go1', t: 0 };
+    // カメラ：両端が同じ機器のまわりなら、その機器の視点。離れていれば全体
+    const zone = (q) => { const x = q.x - A.x; return x < -1.9 ? 'outlet' : x < -0.6 ? 'tester' : x < 0.6 ? 'trans' : 'tank'; };
+    view = zone(a) === zone(b) && VIEWS[zone(a)] ? zone(a) : 'home';
+    api.hold(standFor(a));
+    msg = { t: `${s.do[i].label}：手でつなぎに行きます`, cls: '' };
+    return true;
+  }
+  function cancelJob() { job = null; showCarry(null); }
+  function showCarry(pts) {
+    if (carry) { api.area.root.remove(carry); carry.geometry.dispose(); carry = null; }
+    if (!pts) return;
+    const L = pts.map((q) => api.area.root.worldToLocal(q.clone()));
+    carry = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(L), 24, 0.005, 6), carryMat);
+    api.area.root.add(carry);
+  }
+  function stepJob(dt) {
+    if (!job) return;
+    job.t += dt;
+    const p = api.playerPos();
+    const at = (pt) => { const g = standFor(pt).stand; return Math.hypot(p.x - g.x, p.z - g.z) < 0.14; };
+    if (job.phase === 'go1' && (at(job.a) || job.t > 10)) { job.phase = 'plug1'; job.t = 0; }
+    else if (job.phase === 'plug1' && job.t > 0.7) { job.phase = 'go2'; job.t = 0; api.hold(standFor(job.b)); }
+    else if (job.phase === 'go2' && (at(job.b) || job.t > 12)) { job.phase = 'plug2'; job.t = 0; }
+    else if (job.phase === 'plug2' && job.t > 0.7) {
+      const { i, key } = job;
+      cancelJob();
+      api.area.rig.preGrow(key);
+      core.do(i);
+      if (core.step.id === 'earth' || core.step.id === 'wire') { view = core.step.view; api.hold(PLACES[placeOf(core.step)]); }
+      msg = { t: '', cls: '' };
+      paint();
+      return;
+    }
+    // 持っているコード：差した端から手まで、少したるませて
+    if (job.phase === 'go2' || job.phase === 'plug2') {
+      const h = job.phase === 'plug2' ? job.b : api.hand();
+      const a = job.a, m = a.clone().lerp(h, 0.5);
+      m.y = Math.max(0.02, Math.min(a.y, h.y) - 0.25);
+      carryMat.color.setHex(CARRY_COLOR[job.key] ?? 0x2d2f31);
+      showCarry([a, a.clone().add(new THREE.Vector3(0, 0.04, 0)), m, h]);
+    }
+  }
+
+  // ---- 試験器を 3D で直接さわる：主電源・START・STOP・RESET はクリック、調整器はつかんで回す（ホイールでも）、mA レンジはトグル ----
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+  const ACT = { ipPower: 'power', ipStart: 'start', ipStop: 'stop', ipReset: 'reset', hvRange: 'range' };
+  let drag = null;
+  function pick(e) {
+    const cv = api.canvas, r = cv.getBoundingClientRect();
+    ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, api.camera);
+    for (const h of ray.intersectObject(api.area.root, true)) {
+      for (let o = h.object; o; o = o.parent) {
+        const c = o.userData.rtControl;
+        if (c && (ACT[c.hit.id] || c.hit.id === 'ipKnob')) return { id: c.hit.id, obj: o, point: h.point };
+      }
+      if (h.object.visible) return null;   // 手前に別の物がある
+    }
+    return null;
+  }
+  const can3D = () => active && core.step.panel && !job;
+  const knobAngle = (e) => {   // 調整器の中心から見たポインタの角度（度）
+    const c = drag.center, r = api.canvas.getBoundingClientRect();
+    return Math.atan2(e.clientY - r.top - c.y, e.clientX - r.left - c.x) * 180 / Math.PI;
+  };
+  function screenOf(obj) {
+    const v = obj.getWorldPosition(new THREE.Vector3()).project(api.camera), r = api.canvas.getBoundingClientRect();
+    return { x: (v.x + 1) / 2 * r.width, y: (1 - v.y) / 2 * r.height };
+  }
+  api.canvas.addEventListener('pointerdown', (e) => {
+    if (!can3D()) return;
+    const c = pick(e); if (!c) return;
+    e.stopImmediatePropagation(); e.preventDefault();   // カメラの回転（OrbitControls）に渡さない
+    snd.resume();
+    if (c.id === 'ipKnob') {
+      drag = { id: e.pointerId, center: screenOf(c.obj) };
+      drag.a = knobAngle(e); drag.x = e.clientX; drag.y = e.clientY; drag.far = false;
+      api.canvas.setPointerCapture(e.pointerId);
+      follow = true;
+      return;
+    }
+    snd.click();
+    core.act(ACT[c.id]);
+    paint();
+  }, true);
+  api.canvas.addEventListener('pointermove', (e) => {
+    if (drag && e.pointerId === drag.id) {
+      // 中心から離れていれば回す角度で、近ければ上・右へ引いた量で（小さく見えていても回せるように）
+      const r = api.canvas.getBoundingClientRect(), rx = e.clientX - r.left - drag.center.x, ry = e.clientY - r.top - drag.center.y;
+      const a = knobAngle(e);
+      let dk;
+      if (Math.hypot(rx, ry) > 24 && drag.far) { let d = a - drag.a; d = ((d + 540) % 360) - 180; dk = d / 2.8; }   // 時計回りで上がる。280° で 0→100%
+      else dk = ((e.clientX - drag.x) - (e.clientY - drag.y)) * 0.25;
+      drag.far = Math.hypot(rx, ry) > 24;
+      drag.a = a; drag.x = e.clientX; drag.y = e.clientY;
+      core.knob(Math.max(0, Math.min(100, core.st.ipr.knob + dk)));   // 調整器は 280° で 0→100%
+      meters();
+      return;
+    }
+    if (!can3D() || e.pointerType !== 'mouse') { api.canvas.style.cursor = ''; return; }
+    const c = pick(e);
+    api.canvas.style.cursor = c ? (c.id === 'ipKnob' ? 'grab' : 'pointer') : '';
+  });
+  const endDrag = (e) => { if (drag && e.pointerId === drag.id) { drag = null; paint(); } };
+  api.canvas.addEventListener('pointerup', endDrag);
+  api.canvas.addEventListener('pointercancel', endDrag);
+  api.canvas.addEventListener('wheel', (e) => {
+    if (!can3D()) return;
+    const c = pick(e); if (!c || c.id !== 'ipKnob') return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    core.knob(Math.max(0, Math.min(100, core.st.ipr.knob + (e.deltaY < 0 ? 1 : -1) * (e.shiftKey ? 5 : 1))));
+    meters();
+  }, { passive: false, capture: true });
+
   // ---- 音：トランスのうなり・コロナの音・遮断のブザー（練習ページと同じ） ----
   const snd = createBootsSound();
   let lastTrip = null;
@@ -62,7 +197,7 @@ export function createBootsQuest(api) {
         <select id="bqMode" title="練習：毎回合格する長靴／訓練：不良品や逆極性がまざる"><option value="practice"${train ? '' : ' selected'}>練習</option><option value="training"${train ? ' selected' : ''}>訓練</option></select>
         <button data-bq="cam">${follow ? '🎥 自由に見る' : '🎥 手元を見る'}</button><button data-bq="quit">やめる</button></div>
       <p><b>${esc(s.title)}</b><br>${esc(s.text)}</p>
-      ${s.do ? `<div class="qa">${s.do.map((d, i) => `<button data-do="${i}">${esc(d.label)}</button>`).join('')}</div>` : ''}
+      ${s.do ? `<div class="qa">${s.do.map((d, i) => `<button data-do="${i}"${job ? ' disabled' : ''}>${esc(d.label)}</button>`).join('')}</div>` : ''}
       ${s.panel ? panelHtml() : ''}
       ${msg.t ? `<p class="bqmsg ${msg.cls}">${esc(msg.t)}</p>` : ''}
       ${r ? resultHtml(r) : ''}
@@ -80,6 +215,7 @@ export function createBootsQuest(api) {
         <button data-act="reset" class="sub">RESET</button><button data-act="start">START</button><button data-act="stop" class="sub">STOP</button>
         <button data-act="range" class="sub" id="bqRange">mA 500</button><button data-act="ff" class="sub" id="bqFF">早送り ×6</button>
       </div>
+      <p class="qlaw">試験器は画面の 3D でもさわれます：主電源・START・STOP・RESET・mA レンジはクリック、調整器はつかんで時計回りに回す（ホイールでも）。</p>
       <div class="bqknob"><span>電圧電流調整器 <b id="bqK">0</b>%</span>
         <input id="bqKnob" type="range" min="0" max="100" step="0.5" value="0">
         <div class="qa"><button data-k="-5" class="sub">−5</button><button data-k="-1" class="sub">−1</button><button data-k="1" class="sub">＋1</button><button data-k="5" class="sub">＋5</button><button data-k="zero" class="sub">0 に戻す</button></div>
@@ -107,7 +243,7 @@ export function createBootsQuest(api) {
   card.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
     snd.click();
-    if (b.dataset.do) core.do(+b.dataset.do);
+    if (b.dataset.do) { if (job) return; if (!startJob(+b.dataset.do)) core.do(+b.dataset.do); }
     else if (b.dataset.act) core.act(b.dataset.act);
     else if (b.dataset.k) core.knob(b.dataset.k === 'zero' ? 0 : core.st.ipr.knob + +b.dataset.k);
     else if (b.dataset.bq === 'quit') stop();
@@ -124,6 +260,7 @@ export function createBootsQuest(api) {
   });
 
   function restart() {
+    cancelJob();
     ended = false; msg = { t: '', cls: '' };
     core.reset(train);
     paint();
@@ -141,6 +278,7 @@ export function createBootsQuest(api) {
     if (!active) return;
     if (core.hvNow() > 200) { msg = { t: '高圧が出ています。調整器を 0 に戻して STOP、主電源を切ってからやめます。', cls: 'bad' }; paint(); return; }
     active = false;
+    cancelJob();
     card.hidden = true;
     document.body.classList.remove('qwork');
     api.release();
@@ -149,7 +287,7 @@ export function createBootsQuest(api) {
 
   let lastVerdict = null, ui = 0;
   function update(dt, now) {
-    if (active) core.tick(now);
+    if (active) { core.tick(now); stepJob(dt); }
     snd.update(active ? core.hvNow() : 0, active && core.st.ipr.started);
     if (active && core.sim.tripped !== lastTrip) { if (core.sim.tripped) snd.trip(); lastTrip = core.sim.tripped; }
     const r = api.area.update(dt, active ? core.st : null);
@@ -174,5 +312,6 @@ export function createBootsQuest(api) {
     get active() { return active; },
     get cam() { return active && follow && !ended ? camOf(view) : null; },
     core,
+    get job() { return job; },
   };
 }

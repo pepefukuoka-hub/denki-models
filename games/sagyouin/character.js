@@ -282,7 +282,7 @@ export function createWorker(def) {
     hand.scale.set(0.9, 1.15, 0.6);
     hand.position.y = -ARM_LO - 0.02;
     elbow.add(hand);
-    arms.push({ shoulder, elbow, sx });
+    arms.push({ shoulder, elbow, sx, hand });
   }
 
   // ---- 脚 ----
@@ -452,5 +452,6 @@ export function createWorker(def) {
     anim.banzaiT = 0;
   }
 
-  return { root, def, anim, update, banzai, head };
+  const hands = arms.map((A) => A.hand);   // 手（コードを持つ位置などに使う）
+  return { root, def, anim, update, banzai, head, hands };
 }
