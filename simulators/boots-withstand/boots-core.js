@@ -30,6 +30,7 @@ function reset(train = false) {
     defect: train && Math.random() < 0.45, breakdownV: 6500 + Math.random() * 3000,
     hold: 0, holdDone: false, maxRate: 0, rateWarn: false, overV: false, tripped: null, discharged: false,
     hist: [], lastHV: 0, ff: 1,
+    sup: 1 + (Math.random() - 0.5) * 0.01,   // 商用電源の電圧（定格に対する比）。ゆっくりゆらぐ
   };
   stepIdx = 0; log = [];
   say('外観点検から始めます。', '');
@@ -116,11 +117,11 @@ const STEPS = [
   { id: 'disch', title: '15. 放電する', view: 'tank',
     text: '放電棒（接地棒）を電極と長靴の中の水に当てて、残っている電荷を放電してから、導線を外し、長靴にさわります。',
     basis: '耐圧トランスの取扱説明書 p21：短絡放電棒などで、電荷を完全に放電する。',
-    do: [{ label: '放電棒で放電した', run: () => { sim.discharged = true; st.glow = 0; next(); } }] },
+    do: [{ label: '放電棒で放電した', run: () => { sim.discharged = true; st.glow = 0; st.rod = true; next(); } }] },
   { id: 'end', title: '16. 片付けと記録', view: 'home',
     text: '長靴を取り出して水を抜き、よく乾かします。結果を記録して、3 年間保存します。',
     basis: '安衛則 第351条：自主検査の結果を記録し、3 年間保存する。',
-    do: [{ label: '記録して終わる', run: () => { finish(); } }] },
+    do: [{ label: '記録して終わる', run: () => { st.rod = false; finish(); } }] },
 ];
 
 function cord(k) { st.cords[k] = true; changed(); }
@@ -133,7 +134,7 @@ function next() {
   onStep(s);
   changed();
 }
-function hvNow() { return st.ipr.started && st.ipr.power ? st.ipr.knob * 1.2 * 100 : 0; }   // 調整器 0〜100% → 一次 0〜120V → 高圧 0〜12,000V
+function hvNow() { return st.ipr.started && st.ipr.power ? st.ipr.knob * 1.2 * 100 * sim.sup : 0; }   // 調整器 0〜100% → 一次 0〜120V → 高圧 0〜12,000V（電源電圧のゆらぎぶん動く）
 function act(a) {
   const s = st.ipr, step = STEPS[stepIdx];
   if (!step.panel) return say('いまは操作盤を使う手順ではありません。手順を先に進めます。', 'warn');
@@ -172,6 +173,9 @@ let last = null;
 function tick(now) {
   if (last === null) last = now;
   const dt = Math.min(0.2, (now - last) / 1000) * sim.ff; last = now;
+  // 商用電源の電圧のゆらぎ（平均 1、標準偏差 約 0.6％、時定数 約 8 秒の不規則な動き）。保持中は調整器で戻す
+  { const tau = 8, sig = 0.006, h = Math.min(dt, 0.5);
+    sim.sup += (1 - sim.sup) * h / tau + sig * Math.sqrt(2 * h / tau) * (Math.random() * 2 - 1) * 1.73; }
   const s = st.ipr, hv = hvNow();
   // 上げる速さ（7,500V を超えてからの 1 秒あたり）
   sim.hist.push({ t: now, v: hv }); while (sim.hist.length && now - sim.hist[0].t > 1000) sim.hist.shift();
@@ -199,7 +203,8 @@ function tick(now) {
   if (s.started && hv >= 9800 && hv <= 10300 && !sim.holdDone) {
     sim.hold += dt; s.elapsed = sim.hold;
     if (sim.hold >= HOLD) { sim.holdDone = true; log.push('10,000V・1 分間：異常なし'); say('1 分間たちました。異常はありません。調整器を 0 に戻してから STOP、主電源を切ります。', 'ok'); }
-  } else if (s.started && sim.hold > 0 && hv < 9800 && !sim.holdDone) { say('電圧が下がっています。調整器で 100V（10,000V）に戻します。', 'warn'); }
+  } else if (s.started && sim.hold > 0 && hv < 9800 && !sim.holdDone) { say('電圧が下がっています（電源電圧のゆらぎ）。調整器で 100V（10,000V）に戻します。時間はその間止まります。', 'warn'); }
+  else if (s.started && sim.hold > 0 && hv > 10300 && hv <= 10500 && !sim.holdDone) { say('電圧が上がっています（電源電圧のゆらぎ）。調整器を少し戻して 100V（10,000V）に合わせます。時間はその間止まります。', 'warn'); }
   const step = STEPS[stepIdx];
   if (step.auto && step.ok?.()) next();
   if (st.flash && now - (sim.flashAt || 0) > 1000) st.flash = null;

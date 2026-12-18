@@ -5,7 +5,7 @@
 // createScene(host) → { set(state), go(view), ok }
 //   state：{ boots, water: 'none'|'ok'|'high', sheet, cords: { 名前: bool }, hvLead, tankEarth, sign,
 //           ipr: マルチリレーテスタの状態（ipr-model の update にそのまま渡す）, mA, hvt: { range, adj },
-//           glow: 0〜1（高圧が出ている）, flash: 'rim'|'hole'|null, rod: bool（放電棒を当てている） }
+//           flash: 'rim'|'hole'|null, rod: bool（放電棒を当てている） }。水はだんだん入り、つないだコードは少しずつのびて見える
 import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -116,7 +116,15 @@ export function buildRig(root) {
   // ---------- コード ----------
   const cordsGroup = new T.Group(); root.add(cordsGroup);
   const cordMat = (c) => M(c, 0.55);
-  function tube(points, r, mat) { const m = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(points.map((q) => root.worldToLocal(q.clone()))), 48, r, 8), mat); cordsGroup.add(m); return m; }
+  // つないだばかりのコードは、手元から先へ少しずつのびて見える（grow 0→1）
+  let cordName = '';
+  const grown = new Set();
+  function tube(points, r, mat) {
+    const m = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(points.map((q) => root.worldToLocal(q.clone()))), 48, r, 8), mat);
+    m.userData.grow = grown.has(cordName) ? 1 : 0;
+    m.geometry.setDrawRange(0, m.userData.grow ? Infinity : 0);
+    cordsGroup.add(m); return m;
+  }
   function sagCord(a, b, color, sag = 0.12, r = 0.005, lift = 0.05) {
     const m1 = a.clone().lerp(b, 0.33), m2 = a.clone().lerp(b, 0.66);
     const low = Math.max(0.01, Math.min(a.y, b.y) - sag);
@@ -140,11 +148,14 @@ export function buildRig(root) {
     if (key === built) return; built = key;
     root.updateMatrixWorld(true);
     for (const c of [...cordsGroup.children]) { cordsGroup.remove(c); c.geometry.dispose(); }
-    for (const [k, on] of Object.entries(st.cords || {})) if (on && CORDS[k]) CORDS[k]();
+    const now = new Set();
+    for (const [k, on] of Object.entries(st.cords || {})) if (on && CORDS[k]) { cordName = k; CORDS[k](); now.add(k); }
     if (st.hvLead) {   // 高圧の導線は架空で、短く、まわりにふれないように
+      cordName = 'hvLead'; now.add('hvLead');
       const a = hvAt('hv'), b = elecTop();
       tube([a, a.clone().add(V(0, 0.25, 0)), V((a.x + b.x) / 2, Math.max(a.y, b.y) + 0.35, (a.z + b.z) / 2), b.clone().add(V(0, 0.15, 0)), b], 0.0045, M(0xc0261b, 0.45));
     }
+    grown.clear(); for (const k of now) grown.add(k);
   }
 
   let S = {}, flashT = 0;
@@ -152,21 +163,54 @@ export function buildRig(root) {
     S = st;
     sheet.visible = !!st.sheet;
     boots.visible = st.boots !== false;
-    const lv = st.water === 'high' ? BOOT_TOP - 0.004 : st.water === 'ok' ? BOOT_TOP - 0.075 : null;   // 'ok' の高さは見た目の目安（数値の根拠ではない）
-    outer.visible = lv !== null; for (const iw of innerWater) iw.visible = lv !== null && boots.visible;
-    if (lv !== null) {
-      const h = lv - CAS - 0.01; outer.scale.y = h; outer.position.y = CAS + 0.01 + h / 2;
-      const ih = lv - (BOOT.bottom + 0.06); for (const iw of innerWater) { iw.scale.y = ih; iw.position.y = BOOT.bottom + 0.06 + ih / 2; }
-    }
+    lvGoal = st.water === 'high' ? BOOT_TOP - 0.004 : st.water === 'ok' ? BOOT_TOP - 0.075 : null;   // 'ok' の高さは見た目の目安（数値の根拠ではない）
+    if (lvGoal === null) lvNow = null;
     elec.visible = !!st.hvLead && boots.visible;
     sign.visible = !!st.sign;
     buildCords(st);
     ip.update(st.ipr, 1);
     hv.set({ needle: (st.mA || 0) / ((st.hvt?.range === '50') ? 50 : 500), range: st.hvt?.range ?? '500', adj: st.hvt?.adj ?? 1 });
-    waterMat.emissive = new T.Color(0x3a8fd0); waterMat.emissiveIntensity = (st.glow || 0) * 0.35;
+    rodG.visible = !!st.rod; if (st.rod) buildRod();
     if (st.flash) flashT = performance.now();
   }
+  // 水は、ホースで入れるようにだんだん上がる（毎秒 約 4cm。長靴の中も同じ高さで）
+  let lvGoal = null, lvNow = null, lastTick = performance.now();
+  const WATER_FLOOR = CAS + 0.012;
+  function applyWater(dt) {
+    if (lvGoal !== null) lvNow = lvNow === null ? WATER_FLOOR : Math.min(lvGoal, lvNow + 0.04 * dt);
+    const on = lvNow !== null && lvNow > WATER_FLOOR + 0.001;
+    outer.visible = on;
+    if (on) { const h = lvNow - CAS - 0.01; outer.scale.y = h; outer.position.y = CAS + 0.01 + h / 2; }
+    const ib = BOOT.bottom + 0.06, ion = on && boots.visible && lvNow > ib + 0.002;
+    for (const iw of innerWater) { iw.visible = ion; if (ion) { const ih = lvNow - ib; iw.scale.y = ih; iw.position.y = ib + ih / 2; } }
+  }
+  // 放電棒（絶縁棒の先に金具、接地線で接地端子へ）。電極に当てた形で置く
+  const rodG = new T.Group(); rodG.visible = false; root.add(rodG);
+  let rodBuilt = false;
+  function buildRod() {
+    if (rodBuilt) return; rodBuilt = true;
+    root.updateMatrixWorld(true);
+    const tip = root.worldToLocal(elecTop()), dir = V(-0.35, 0.8, 0.5).normalize();
+    const L = 1.1, mid = tip.clone().addScaledVector(dir, L / 2 + 0.06);
+    const rod = cyl(0.014, 0.014, L, M(0xe0a526, 0.45)); rod.position.copy(mid); rod.quaternion.setFromUnitVectors(V(0, 1, 0), dir); rodG.add(rod);
+    const grip = cyl(0.018, 0.018, 0.3, M(0x26292b, 0.7)); grip.position.copy(tip).addScaledVector(dir, L - 0.1); grip.quaternion.copy(rod.quaternion); rodG.add(grip);
+    const guard = cyl(0.04, 0.04, 0.012, M(0xc0261b, 0.5)); guard.position.copy(tip).addScaledVector(dir, L - 0.27); guard.quaternion.copy(rod.quaternion); rodG.add(guard);
+    const hook = new T.Mesh(new T.TorusGeometry(0.03, 0.005, 8, 20, Math.PI * 1.3), M(0xb9bec2, 0.3, 0.85)); hook.position.copy(tip).addScaledVector(dir, 0.03); hook.quaternion.copy(rod.quaternion); rodG.add(hook);
+    const metal = cyl(0.008, 0.008, 0.09, M(0xb9bec2, 0.3, 0.85)); metal.position.copy(tip).addScaledVector(dir, 0.08); metal.quaternion.copy(rod.quaternion); rodG.add(metal);
+    const a = tip.clone().addScaledVector(dir, 0.12), b = root.worldToLocal(gndPt());
+    const m1 = a.clone().lerp(b, 0.4); m1.y = Math.max(0.05, Math.min(a.y, b.y) - 0.2);
+    const lead = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3([a, a.clone().add(V(0, -0.05, 0.05)), m1, b.clone().add(V(0, 0.05, 0)), b]), 40, 0.005, 8), M(0x2f8a4a, 0.55)); rodG.add(lead);
+  }
   function tick() {
+    const tnow = performance.now(), dt = Math.min(0.1, (tnow - lastTick) / 1000); lastTick = tnow;
+    applyWater(dt);
+    for (const c of cordsGroup.children) if (c.userData.grow < 1) {
+      c.userData.grow = Math.min(1, c.userData.grow + dt / 0.9);
+      c.geometry.setDrawRange(0, Math.floor(c.userData.grow * 48) * 48);
+    }
+    // 計器の針は、状態が変わらないコマでも動かし続ける（遅れて追いかけて止まる）
+    if (S.ipr) ip.update(S.ipr, 1);
+    hv.set({});
     const since = performance.now() - flashT;
     if (S.flash && since < 900) {
       const p = tank.localToWorld(S.flash === 'rim' ? V(0.1 + BOOT.r, BOOT_TOP, 0) : V(-0.1, BOOT.bottom + 0.2, BOOT.r));

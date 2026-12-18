@@ -67,10 +67,21 @@ export function createBootsArea({ scene, renderer, obstacles, at }) {
     helmet: true,   // この場所は別のページを開かず、広場で試験する（boots-quest.js）
   };
   // 見張りの人は、ロープの外から水槽のほうを見る
-  const guard = { stand: W(0.8, 1.55), lookAt: W(1.0, 0) };
+  const guard = { stand: W(-2.85, 1.45), lookAt: W(0.6, 0) };   // 区画の左手前の角：区画全体と、人が来る道の両方が見える
   // ほかの人が入らない範囲（ロープの内側と、機器のまわり）
   const AREA = { minX: at.x - 2.5, maxX: at.x + 2.5, minZ: at.z - 0.75, maxZ: at.z + 1.2 };
   const inArea = (x, z) => x > AREA.minX && x < AREA.maxX && z > AREA.minZ && z < AREA.maxZ;
+  /** いちばん近いへり（[距離, 軸, へりの外の座標(m だけ外)]） */
+  const nearestEdge = (p, m) => [[p.x - AREA.minX, 'x', AREA.minX - m], [AREA.maxX - p.x, 'x', AREA.maxX + m], [p.z - AREA.minZ, 'z', AREA.minZ - m], [AREA.maxZ - p.z, 'z', AREA.maxZ + m]].sort((a, b) => a[0] - b[0])[0];
+  /** 区画に入りこんだ位置を、いちばん近いへりの外へ出す */
+  function pushOut(p) {
+    if (!inArea(p.x, p.z)) return;
+    const d = nearestEdge(p, 0.02); p[d[1]] = d[2];
+  }
+  /** 区画の中にいる人が出ていく先（いちばん近いへりの 0.6m 外） */
+  function exitPoint(p) {
+    const q = p.clone(), d = nearestEdge(p, 0.6); q[d[1]] = d[2]; return q;
+  }
 
   let last = '', t = 0, hv = 0;
   function update(dt, st) {
@@ -95,5 +106,26 @@ export function createBootsArea({ scene, renderer, obstacles, at }) {
     return { hv, live: on };
   }
 
-  return { root, spot, guard, inArea, update };
+  /** 線分 a→b が区画を通るか（少し外まで含めて調べる） */
+  function crosses(a, b, m = 0.15) {
+    for (let i = 1; i < 24; i++) {
+      const t = i / 24, x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t;
+      if (x > AREA.minX - m && x < AREA.maxX + m && z > AREA.minZ - m && z < AREA.maxZ + m) return true;
+    }
+    return false;
+  }
+  /** 区画をよけて to へ行くときの、次に向かう点（まっすぐ行けるなら to。だめなら区画の角の外） */
+  function routeTo(from, to) {
+    if (!crosses(from, to)) return to;
+    const m = 0.55, cs = [[AREA.minX - m, AREA.minZ - m], [AREA.maxX + m, AREA.minZ - m], [AREA.minX - m, AREA.maxZ + m], [AREA.maxX + m, AREA.maxZ + m]];
+    let best = null, bl = Infinity;
+    for (const [x, z] of cs) {
+      const c = new THREE.Vector3(x, 0, z);
+      if (Math.hypot(c.x - from.x, c.z - from.z) < 0.3 || crosses(from, c, 0.05)) continue;
+      const l = Math.hypot(c.x - from.x, c.z - from.z) + Math.hypot(to.x - c.x, to.z - c.z) + (crosses(c, to) ? 3 : 0);
+      if (l < bl) { bl = l; best = c; }
+    }
+    return best ?? to;
+  }
+  return { root, spot, guard, inArea, pushOut, exitPoint, routeTo, update };
 }

@@ -4,6 +4,7 @@
 // 見張りの人（main.js）はロープの外に立つ。高圧が出ている間は回転灯が回り、近くの人は止まって見守る。
 import * as THREE from 'three';
 import { createBootsCore } from '../../simulators/boots-withstand/boots-core.js';
+import { createBootsSound } from '../../simulators/boots-withstand/boots-sound.js';
 
 const esc = (t = '') => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -35,7 +36,7 @@ export function createBootsQuest(api) {
 
   let active = false, follow = true, view = 'home', msg = { t: '', cls: '' }, train = false, ended = false;
   const core = createBootsCore({
-    say: (t, cls) => { msg = { t, cls }; if (cls === 'bad' && t.startsWith('バチッ')) zap(); },
+    say: (t, cls) => { msg = { t, cls }; },
     onStep: (s) => { if (active) goStep(s); },
     onChange: () => { if (active) paint(); },
   });
@@ -49,16 +50,9 @@ export function createBootsQuest(api) {
     }
   }
 
-  // ---- 音（バチッ） ----
-  let ac = null;
-  function zap() {
-    try {
-      ac = ac || new AudioContext();
-      const n = ac.createBufferSource(), b = ac.createBuffer(1, ac.sampleRate * 0.25, ac.sampleRate), d = b.getChannelData(0);
-      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ac.sampleRate * 0.04));
-      const g = ac.createGain(); g.gain.value = 0.5; n.buffer = b; n.connect(g).connect(ac.destination); n.start();
-    } catch { /* 音が出なくても続ける */ }
-  }
+  // ---- 音：トランスのうなり・コロナの音・遮断のブザー（練習ページと同じ） ----
+  const snd = createBootsSound();
+  let lastTrip = null;
 
   // ---- 画面 ----
   function paint() {
@@ -109,8 +103,10 @@ export function createBootsQuest(api) {
     const bar = $('bqBar'); if (bar) bar.style.width = Math.min(100, sim.hold / 60 * 100) + '%';
     $('bqLP')?.classList.toggle('on', s.power); $('bqLO')?.classList.toggle('on', s.power && sim.polarityOk); $('bqLS')?.classList.toggle('on', s.started);
   }
+  card.addEventListener('pointerdown', () => snd.resume());
   card.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
+    snd.click();
     if (b.dataset.do) core.do(+b.dataset.do);
     else if (b.dataset.act) core.act(b.dataset.act);
     else if (b.dataset.k) core.knob(b.dataset.k === 'zero' ? 0 : core.st.ipr.knob + +b.dataset.k);
@@ -134,6 +130,7 @@ export function createBootsQuest(api) {
   }
   function start() {
     if (active) return;
+    snd.resume();
     active = true; ended = false; follow = true;
     card.hidden = false;
     document.body.classList.add('qwork');
@@ -153,6 +150,8 @@ export function createBootsQuest(api) {
   let lastVerdict = null, ui = 0;
   function update(dt, now) {
     if (active) core.tick(now);
+    snd.update(active ? core.hvNow() : 0, active && core.st.ipr.started);
+    if (active && core.sim.tripped !== lastTrip) { if (core.sim.tripped) snd.trip(); lastTrip = core.sim.tripped; }
     const r = api.area.update(dt, active ? core.st : null);
     if (active) {
       if ((ui += dt) > 0.1) { ui = 0; meters(); }

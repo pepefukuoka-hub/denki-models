@@ -9,6 +9,7 @@
 //   長靴の静電容量（充電電流）と、不良品の破壊電圧、ふちの沿面閃絡の電圧は、練習用の架空の値。
 import { createScene } from './scene.js';
 import { createBootsCore } from './boots-core.js';
+import { createBootsSound } from './boots-sound.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (t = '') => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -61,7 +62,15 @@ function render() {
   $('#bar').style.width = Math.min(100, sim.hold / HOLD * 100) + '%';
   scene?.set(st);
 }
-function loop(now) { core.tick(now); render(); requestAnimationFrame(loop); }
+const snd = createBootsSound();   // トランスのうなり・コロナの音・遮断のブザー
+addEventListener('pointerdown', () => snd.resume());
+let lastTrip = null;
+function loop(now) {
+  core.tick(now); render();
+  snd.update(core.hvNow(), core.st.ipr.started);
+  if (core.sim.tripped !== lastTrip) { if (core.sim.tripped) snd.trip(); lastTrip = core.sim.tripped; }
+  requestAnimationFrame(loop);
+}
 
 // ---------------- はじめる ----------------
 try { scene = createScene($('#stage-canvas')); } catch (e) { console.error(e); $('#stage-fail').hidden = false; }

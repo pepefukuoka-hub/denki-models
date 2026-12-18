@@ -237,8 +237,9 @@
   function updateTester(ref, cur, dt, extra) {
     const t = SIM.S.tester, mv = SIM.meterValues();
     const target = { v: mv.V / mv.vFull, i: mv.I / mv.iFull, p: 0.5 - mv.P / 380 };
+    if (!cur.nd) cur.nd = { v: SIM.makeNeedle(cur.v), i: SIM.makeNeedle(cur.i), p: SIM.makeNeedle(cur.p) };   // 可動コイル形の針の動き
     for (const k of ['v', 'i', 'p']) {
-      cur[k] += (Math.min(1.03, Math.max(-0.03, target[k])) - cur[k]) * Math.min(1, dt * 9);
+      cur[k] = Math.min(1.04, Math.max(-0.03, cur.nd[k].step(target[k], dt)));
       ref.needles[k].setAttribute('transform', `rotate(${((cur[k] - 0.5) * 2 * METER_SWING).toFixed(2)})`);
       ref.knobs[k].setAttribute('transform', `rotate(${knobAngle(k, t[k]).toFixed(2)})`);
     }

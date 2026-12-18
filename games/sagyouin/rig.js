@@ -1,7 +1,7 @@
 // 機器の3Dと、作業の動き（かんたん試験から呼ぶ）
 //   キュービクル（models/cubicle, PF・S形）と PF付LBS（models/lbs-pf）：扉、低圧MCCBの入切、操作棒でLBSを入切
 //   短絡接地器具（models/earth-tool）：検電器・放電・接地側→電路側の取付、外すときは逆の順
-//   PAS（models/pas-cld）：操作ひもを引く、ハンドルと指針、「操作禁止」の札。昇柱して操作ハンドルを手で入れる
+//   PAS（models/pas-cld）：操作ひも（環から約 1.5m。地上には届かない）を、伸縮式の操作棒（ひっかけ棒）で引く。ハンドルと指針、「操作禁止」の札。昇柱して操作ハンドルを手で入れる
 //   SOG制御装置（models/dgcl-r3-j）の端子台と、試験器 RDF-2A（models/rdf-2a）をつなぐ試験コード
 // どの動きも Promise を返す（終わるまで待てる）。カメラの寄りは rig.cam に入れて main.js が追いかける。
 
@@ -408,7 +408,7 @@ export function createRig({ scene, loader, obstacles, getPlayer, CUB_AT, POLE, T
     scene.add(tagMesh);
     everyFrame.push(updatePas);
   };
-  const GRIP_Y = 1.75;
+  const ROPE_LEN = 1.5;   // 操作ひもの長さ（環から握りまで）。地上には届かないので、地上からは操作棒で引く
   function updatePas() {
     if (!pas) return;
     if (!pasBusy) { pasSt.h += (pasGoal.h - pasSt.h) * 0.2; pasSt.p += (pasGoal.p - pasSt.p) * 0.2; }
@@ -416,7 +416,7 @@ export function createRig({ scene, loader, obstacles, getPlayer, CUB_AT, POLE, T
     if (P.part_position_indicator) P.part_position_indicator.rotation.set(0, 0, -pasSt.p * DEG);
     for (const r of Object.values(ropes)) {
       const top = r.ring ? wpos(r.ring) : V(POLE.x + r.dx, 7.3, POLE.z + 0.45);
-      const gy = GRIP_Y - 0.28 * Math.sin(Math.min(1, r.pull) * Math.PI);
+      const gy = top.y - ROPE_LEN - 0.28 * Math.sin(Math.min(1, r.pull) * Math.PI);
       const bottom = V(top.x, gy, top.z);
       const len = top.y - gy;
       r.rope.scale.set(1, len, 1);
@@ -424,13 +424,27 @@ export function createRig({ scene, loader, obstacles, getPlayer, CUB_AT, POLE, T
       r.grip.position.set(top.x, gy - 0.07, top.z);
       void bottom;
     }
-    if (tagMesh && ropes.open) { const gp = ropes.open.grip.position; tagMesh.position.set(gp.x, gp.y - 0.2, gp.z + 0.03); }
+    // 「操作禁止」の札は、地上から見える電柱の目の高さに下げる（ひもの先は手が届かない）
+    if (tagMesh) tagMesh.position.set(POLE.x, 1.85, POLE.z + 0.24);
   }
+  // 伸縮式の操作棒（ひっかけ棒）：検電器の棒の形をのばして使う
+  const HOOK_LEN = 4.9;
+  const gripW = (r) => r.grip.position.clone().add(V(0, -0.08, 0));
   rig.pas = async (close) => {
     pasBusy = true;
     const r = ropes[close ? 'close' : 'open'];
-    focusAt(V(POLE.x, 4.4, POLE.z + 0.4), V(3.4, -1.6, 6.5));
-    await wait(0.8);
+    focusAt(V(POLE.x, 3.6, POLE.z + 0.4), V(3.6, -1.2, 7.2));
+    let follow = null;
+    if (tool.stick && r) {
+      tool.stick.scale.set(1, HOOK_LEN / STICK, 1);
+      tool.stick.visible = true; tool.detector.visible = false;
+      tipNow = restTip(HOOK_LEN); poseStick(tool.stick, HOOK_LEN, tipNow);
+      await wait(0.3);
+      await moveTip(HOOK_LEN, gripW(r), 1.2);   // 先のかぎを、ひもの握りの下の輪に掛ける
+      follow = () => { tipNow = gripW(r); poseStick(tool.stick, HOOK_LEN, tipNow); };
+      everyFrame.push(follow);
+      await wait(0.4);
+    } else await wait(0.8);
     sfx.pull();
     await tween(0.5, (k) => { if (r) r.pull = k * 0.5; });
     // ハンドルが倒れ、指針が変わる（入＝赤、切＝緑）
@@ -442,6 +456,12 @@ export function createRig({ scene, loader, obstacles, getPlayer, CUB_AT, POLE, T
     pasBusy = false;
     await tween(0.5, (k) => { if (r) r.pull = 0.5 + k * 0.5; });
     if (r) r.pull = 0;
+    if (follow) {
+      everyFrame.splice(everyFrame.indexOf(follow), 1);
+      await moveTip(HOOK_LEN, gripW(r).add(V(0, -0.3, 0.3)), 0.5);   // かぎを外す
+      await moveTip(HOOK_LEN, restTip(HOOK_LEN), 0.7);
+      stickIn(); tool.stick.scale.set(1, 1, 1);
+    }
     focusAt(pas ? wpos(pas).add(V(0, 0.15, 0)) : V(POLE.x, 7.5, POLE.z), V(1.2, -0.4, 2.6));
     await wait(1.4);
   };

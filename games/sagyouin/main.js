@@ -547,15 +547,16 @@ function controlNpc(w, dt) {
   let dir = new THREE.Vector3(), speed = 0;
   if (w === bootsGuard) {
     const g = bootsArea.guard;
-    dir.set(g.stand.x - pos.x, 0, g.stand.z - pos.z);
-    const d = dir.length();
-    if (d > 0.25) { dir.divideScalar(d); speed = d > 3 ? RUN * 0.8 : WALK; physics(w, dt, dir, speed); }
+    const d = Math.hypot(g.stand.x - pos.x, g.stand.z - pos.z);
+    const via = bootsArea.routeTo(pos, g.stand);   // 区画の中は通らず、角を回って行く
+    dir.set(via.x - pos.x, 0, via.z - pos.z);
+    if (d > 0.25) { dir.normalize(); speed = d > 3 ? RUN * 0.8 : WALK; physics(w, dt, dir, speed); bootsArea.pushOut(pos); }
     else { physics(w, dt, new THREE.Vector3(), 0); faceTo(w, g.lookAt, dt); }
     return;
   }
   // ロープの内側には入らない（入っていたら外へ出る）
   if (bootsArea.inArea(pos.x, pos.z) && !(ai.target && !bootsArea.inArea(ai.target.x, ai.target.z))) {
-    ai.target = new THREE.Vector3(pos.x, 0, BOOTS_AT.z + 2.4); ai.run = false; ai.stuck = 0;
+    ai.target = bootsArea.exitPoint(pos); ai.target.y = 0; ai.run = false; ai.stuck = 0;
   }
   if (bootsLive && !ai.target && Math.hypot(pos.x - BOOTS_AT.x, pos.z - BOOTS_AT.z) < 6) {
     physics(w, dt, dir, 0);
@@ -563,13 +564,15 @@ function controlNpc(w, dt) {
     return;
   }
   if (ai.target) {
-    dir.set(ai.target.x - pos.x, 0, ai.target.z - pos.z);
-    const d = dir.length();
+    const inNow = bootsArea.inArea(pos.x, pos.z);
+    const via = inNow ? ai.target : bootsArea.routeTo(pos, ai.target);   // 区画の中は通らない
+    dir.set(via.x - pos.x, 0, via.z - pos.z);
+    const d = Math.hypot(ai.target.x - pos.x, ai.target.z - pos.z);
     if (d < 0.4) {
       ai.target = null; ai.wait = 1 + Math.random() * 4;
       if (Math.random() < 0.25) w.banzai();
     } else {
-      dir.divideScalar(d);
+      dir.normalize();
       speed = ai.run ? RUN * 0.8 : WALK * 0.85;
     }
     ai.stuck = (ai.stuck || 0) + dt;
@@ -587,7 +590,10 @@ function controlNpc(w, dt) {
       ai.stuck = 0;
     }
   }
+  const wasIn = bootsArea.inArea(pos.x, pos.z);
   physics(w, dt, dir, speed);
+  // ロープの区画は、ほかの人には壁（外から入りそうになったら、ロープに沿ってすべる）
+  if (!wasIn) bootsArea.pushOut(pos);
 }
 
 // ---------- 作業（シミュレータを開く） ----------

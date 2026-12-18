@@ -289,15 +289,16 @@ async function setupTester(host) {
   const needles = { v: N.part_meter_voltage__needle, i: N.part_meter_current__needle, p: N.part_meter_phase__needle };
   const knobs = { v: N.part_knob_voltage, i: N.part_knob_current, p: N.part_knob_phase };
   const cur = { v: 0, i: 0, p: 0.5 };
+  const nd = { v: SIM.makeNeedle(0), i: SIM.makeNeedle(0), p: SIM.makeNeedle(0.5) };   // 可動コイル形の針の動き
   const digital = host.querySelector('.stage-digital');
   const swLine = host.querySelector('.stage-switches');
 
   st.update = (dt) => {
     const S = SIM.S, t = S.tester, mv = SIM.meterValues();
-    // 針（少し遅れて追いかける）
+    // 針（少し遅れて追いかけ、少し行き過ぎて止まる）
     const target = { v: mv.V / mv.vFull, i: mv.I / mv.iFull, p: 0.5 - mv.P / 380 };
     for (const k of ['v', 'i', 'p']) {
-      cur[k] += (Math.min(1.03, Math.max(-0.03, target[k])) - cur[k]) * Math.min(1, dt * 9);
+      cur[k] = Math.min(1.04, Math.max(-0.03, nd[k].step(target[k], dt)));
       // 回転は 3 軸とも決める（Blender で回して書き出した分が、読み込んだ回転の x・z に残るため）
       if (needles[k]) needles[k].rotation.set(0, -(cur[k] - 0.5) * 2 * METER_SWING * DEG, 0);
     }

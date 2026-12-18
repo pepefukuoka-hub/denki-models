@@ -83,9 +83,9 @@ export function createQuest(api) {
     },
     {
       at: 'POLE', title: 'PAS を開いて、札を下げる',
-      go: '電柱の PAS へ。操作ひもで開きます。',
+      go: '電柱の PAS へ。操作ひもは地上まで届かないので、伸縮式の操作棒（ひっかけ棒）で引いて開きます。',
       todo: [
-        { t: '操作ひも（緑）を引いて PAS を「切」', act: async () => { await rig.pas(false); SIM()?.pasRope('open'); } },
+        { t: '操作棒のかぎで操作ひも（緑）を引いて PAS を「切」', act: async () => { await rig.pas(false); SIM()?.pasRope('open'); } },
         { t: '「操作禁止」の札を下げる', act: () => rig.tag(true) },
       ],
       done: 'PAS 切、表示器は「切（緑）」。開いた開閉器には、通電禁止の表示をします。',

@@ -88,6 +88,19 @@ const $ = (id) => document.getElementById(id);
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const rnd = (a, b) => a + Math.random() * (b - a);
 const fmt = (x, d = 3) => (x === null || x === undefined || Number.isNaN(x)) ? '—' : Number(x).toFixed(d);
+/** 指針形の計器の針（可動コイル形）：2 次の遅れで、少し遅れて追いかけ、少し行き過ぎて止まる（約 1Hz・減衰比 0.62。library/device/needle.js と同じ） */
+function makeNeedle(x = 0, hz = 1.0, zeta = 0.62) {
+  const wn = 2 * Math.PI * hz; let v = 0;
+  return {
+    step(target, dt) {
+      dt = Math.min(Math.max(dt, 0), 0.25);
+      for (let t = 0; t < dt; t += 0.008) { const h = Math.min(0.008, dt - t); v += (wn * wn * (target - x) - 2 * zeta * wn * v) * h; x += v * h; }
+      return x;
+    },
+    get value() { return x; },
+    reset(x0 = 0) { x = x0; v = 0; },
+  };
+}
 function normDeg(d) { d = ((d + 180) % 360 + 360) % 360 - 180; return d === -180 ? 180 : d; }
 function el(tag, attrs = {}, children = []) {
   const n = document.createElement(tag);
@@ -269,10 +282,27 @@ function relayInputs() {
   return { io, vo, phase: normDeg(ioPh - voPh) };
 }
 
+/**
+ * 動作の条件。位相の境界は四角ではなく、本物の方向要素のように角を丸める：
+ *  - 動作域の大部分（境界の手前 10％まで）では感度が平らで、そこから境界に近づくほど動作に要る電流が増える
+ *    （Io 必要値 ＝ 動作電流 ×（1 ＋ K・f）、f ＝ ((d − 0.9) ÷ 0.1)²、d は真ん中からの離れ（境界で 1））。試験位相角での動作電流値は変わらない。
+ *  - K は、位相特性の試験条件（Io＝規定の試験電流、Vo＝整定の 150％）で、境界がこの個体の境界（unitValues の lag・lead）にちょうど来るように決める。
+ *    だから試験条件どおりなら管理値どおりに測れ、電流を大きくすると境界が少し外へ、小さくすると内へ動く。
+ *  - 零相電圧が整定ぎりぎりのときは、方向の判別が鈍くなって動作域が狭くなる（150％のときを基準）。
+ *  形（境界の手前 10％・2 乗・電圧の効き方）は、管理値のふるまいに合わせた練習用の近似。
+ */
 function relayCondition(inp) {
   if (!sogPowered() || S.relay.voDead) return false;
   const uv = unitValues();
-  return inp.io >= uv.ipk && inp.vo >= uv.vpk && inp.phase <= uv.lead && inp.phase >= -uv.lag;
+  if (inp.io < uv.ipk || inp.vo < uv.vpk) return false;
+  const c = (uv.lead - uv.lag) / 2, hw = (uv.lead + uv.lag) / 2;      // 動作域の真ん中と半分の幅（度）
+  const kv = clamp((inp.vo / uv.vpk - 1) / 0.5, 0, 1.2);              // 150％で 1
+  const d = Math.abs(normDeg(inp.phase - c)) / hw / (0.6 + 0.4 * kv);
+  if (d > 1.35) return false;                                         // 逆方向側：電流をいくら増やしても動かない
+  const ioRef = def().test.phaseTest?.ioA ?? uv.ipk * 10;
+  const K = Math.max(0.5, ioRef / uv.ipk - 1);
+  const f = Math.max(0, (d - 0.9) / 0.1) ** 2;
+  return inp.io >= uv.ipk * (1 + K * f);
 }
 
 // -------------------------------------------------------------
@@ -1063,20 +1093,29 @@ function meterLabels(full) {
 // -------------------------------------------------------------
 // 画面の更新
 // -------------------------------------------------------------
+// 平面（canvas）の計器の針。値は満目盛に対する割合で動かす
+const CANVAS_NEEDLE = { v: makeNeedle(), i: makeNeedle(), p: makeNeedle(0.5) };
+let canvasNeedleT = performance.now() / 1000;
+function drawMeters() {
+  const mv = meterValues();
+  const now = performance.now() / 1000, dt = Math.min(0.1, now - canvasNeedleT); canvasNeedleT = now;
+  const v = CANVAS_NEEDLE.v.step(mv.V / mv.vFull, dt), i = CANVAS_NEEDLE.i.step(mv.I / mv.iFull, dt), p = CANVAS_NEEDLE.p.step(0.5 - mv.P / (2 * PHASE_MAX), dt);
+  drawMeter($('m-v'), { value: v * vRange(), full: vRange(), labels: meterLabels(vRange()), unit: `AC ${vRange()}V` });
+  drawMeter($('m-a'), { value: i * iRange(), full: iRange(), labels: meterLabels(iRange()), unit: `AC ${iRange()}A` });
+  // 位相計：左が進み（LEAD）、右が遅れ（LAG）
+  drawMeter($('m-p'), {
+    value: (p - 0.5) * 2 * PHASE_MAX, full: PHASE_MAX, min: -PHASE_MAX, center: true, unit: 'φ',
+    labels: [[-180, '180'], [-90, '90'], [0, '0'], [90, '90'], [180, '180']],
+    leftText: 'LEAD', rightText: 'LAG',
+  });
+}
 function render() {
   const T = S.tester;
   const on = testerOn();
   const shown = on && (T.set || outputActive());
   const V = shown ? setV() : 0, I = shown ? setI() : 0, P = shown ? setP() : 0;
 
-  drawMeter($('m-v'), { value: V, full: vRange(), labels: meterLabels(vRange()), unit: `AC ${vRange()}V` });
-  drawMeter($('m-a'), { value: I, full: iRange(), labels: meterLabels(iRange()), unit: `AC ${iRange()}A` });
-  // 位相計：左が進み（LEAD）、右が遅れ（LAG）
-  drawMeter($('m-p'), {
-    value: -P, full: PHASE_MAX, min: -PHASE_MAX, center: true, unit: 'φ',
-    labels: [[-180, '180'], [-90, '90'], [0, '0'], [90, '90'], [180, '180']],
-    leftText: 'LEAD', rightText: 'LAG',
-  });
+  drawMeters();
   $('d-v').textContent = S.assist ? `${V.toFixed(vRange() < 100 ? 2 : 1)}V` : '';
   $('d-a').textContent = S.assist ? `${I.toFixed(3)}A` : '';
   $('d-p').textContent = S.assist ? phaseText(P) : '';
@@ -1598,6 +1637,7 @@ function init() {
     while (simT < now) { simT = Math.min(now, simT + 0.002); step(simT); }
     renderLcd();
     if (S.tester.running || S.tester.set) render();
+    else if (!document.hidden && $('m-v')?.offsetParent) drawMeters();   // 針が止まるまで動かす
     if (now - lastSog > 0.1) {
       lastSog = now;
       const k = sogKey();
@@ -1781,7 +1821,7 @@ function setWiring(patch) { Object.assign(S.wiring, patch); onWiringChange(); }
 
 // 3D 表示・テスト用
 window.SIM = { terminalView, testTargets, setWiring, vRange, iRange, phaseText, setV, setI, setP, S, press, toggle, presetWiring, unitValues, operateTime, step, def, taps, render, renderSog, say,
-  meterValues, setKnob, nudge, sogTest, sogCycle, sogResetFlags, sogSetTap, pasOp, pasRope, sfx, sogLamps, sogPowered, testerOn, KNOB_ANGLE,
+  meterValues, makeNeedle, setKnob, nudge, sogTest, sogCycle, sogResetFlags, sogSetTap, pasOp, pasRope, sfx, sogLamps, sogPowered, testerOn, KNOB_ANGLE,
   ROLE, EMBED, sogSnapshot, applyRemote, applySnapshot, setSend: (f) => { SEND = f; } };
 
 init();

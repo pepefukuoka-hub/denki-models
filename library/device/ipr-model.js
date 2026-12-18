@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { syncTesterParts, syncTesterControls, animateTester } from './ipr-parts.js';
+import { createNeedle } from './needle.js';
 
 // マルチリレーテスタ（計器操作部・電源抵抗部の2台組）の形（電気機器ライブラリ）。
 // 非常用発電機シミュレータ（emergency-generator-simulator）の src/ip-r5000-3d.js を移したもの。
@@ -105,18 +106,23 @@ export function createIP3D(){
    const wire=new THREE.Mesh(new THREE.TubeGeometry(curve,32,.004,8,false),black);wire.name=id+'接続コード（経路近似）';wire.castShadow=true;group.add(wire);
    m.parts.find(x=>x.id===id).on=true;p.parts.find(x=>x.id===id).on=true;
  }
- let last='',timer='';
+ let last='',timer='',lastT=performance.now();
+ const amN=createNeedle(),vmN=createNeedle();   // 針は少し遅れて追いかけ、少し行き過ぎて止まる
  function update(s,dt=.016){
+  const now=performance.now(),ndt=Math.min(.1,(now-lastT)/1000);lastT=now;
   const sign=JSON.stringify([s.power,s.started,s.path,s.contact,s.meter,s.resistance,s.knob,s.earth,s.mode,s.vrange]);
   if(sign!==last){last=sign;meter.angle=ma[meters.indexOf(s.meter)];resistance.angle=ra[rs.indexOf(s.resistance)];regulator.angle=-140+s.knob*2.8;contact.angle=s.contact==='TRIP'?-45:45;modeK.angle=modeA[Math.max(0,modes.indexOf(s.mode||'OCR'))];vr.angle=[-40,40,-120,120][Math.max(0,['12kV/150','75','300','750'].indexOf(s.vrange||'12kV/150'))];
    m.parts.find(a=>a.id==='ipPath').st=s.path==='SET'?1:-1;p.parts.find(a=>a.id==='ipPower').st=s.power?1:-1;p.parts.find(a=>a.id==='power').on=s.power;p.parts.find(a=>a.id==='start').on=s.started;
    m.parts.find(a=>a.id==='ml3').on=s.started&&(s.mode||'OCR')==='OCR';m.parts.find(a=>a.id==='ml1').on=s.started&&s.mode==='PUN';p.parts.find(a=>a.id==='pol').on=s.earth;
    for(const u of [m,p]){syncTesterParts(u.root,u.parts,u.which);syncTesterControls(u.root,u.hits,u.which);}
   }
-  am.set(s.current/s.meter);vm.set((s.volt||0)/150);
+  am.set(amN.step(s.current/s.meter,ndt));vm.set(vmN.step((s.volt||0)/150,ndt));
   const text=s.elapsed.toFixed(3)+(s.operated?' TRIP':'');if(text!==timer){timer=text;cg.fillStyle='#aab7a0';cg.fillRect(0,0,420,150);cg.fillStyle='#182b20';cg.font='48px monospace';cg.textAlign='center';cg.fillText(s.elapsed.toFixed(3)+' s',210,75);cg.font='23px sans-serif';cg.fillText(s.operated?'TRIP':'',210,121);ct.needsUpdate=true;}
   for(const u of [m,p])animateTester(u.root,dt);
+  // 毎コマ呼ばれない画面でも、針が止まるまで動かす
+  if(!queued&&(Math.abs(amN.value-s.current/s.meter)>.001||Math.abs(vmN.value-(s.volt||0)/150)>.001)){queued=true;requestAnimationFrame(()=>{queued=false;update(s,dt);});}
  }
+ let queued=false;
  function at(which,x,y){group.updateMatrixWorld(true);const u=which==='m'?m:p;return group.worldToLocal(u.root.userData.pane.localToWorld(new THREE.Vector3((x-W/2)*S,(H/2-y)*PH/H,.006)));}
  return {group,meter:m.root,power:p.root,units:[m.root,p.root],update,at};
 }

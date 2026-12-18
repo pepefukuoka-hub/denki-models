@@ -10,6 +10,7 @@
 //   set({ needle: 0〜1（電流計の振れ）, range: '500'|'50', adj: 0〜1（S.POINT ADJ. の位置。0＝Min 1＝Max） })
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { createNeedle } from './needle.js';
 
 const M = (c, r = 0.5, m = 0, o = {}) => new T.MeshStandardMaterial({ color: c, roughness: r, metalness: m, ...o });
 const rbox = (w, h, d, r, mat) => new T.Mesh(new RoundedBoxGeometry(w, h, d, 3, r), mat);
@@ -137,11 +138,18 @@ export function createHVT() {
   terminal(cu, 0.005, S, 0.08); label(cu, 'T.E', 0.005, S + 0.0004, 0.095, 0.006, 0.02);
   mount.earth = new T.Vector3(0.17 + 0.005, S + 0.01, 0.045); mount.te = new T.Vector3(0.17 + 0.005, S + 0.01, 0.08);
 
+  const nd = createNeedle();   // 針は少し遅れて追いかけ、少し行き過ぎて止まる
+  let goal = 0, lastT = performance.now();
   function set(o) {
-    if (o.needle !== undefined) pivot.rotation.y = 0.88 - 1.76 * Math.min(1.05, Math.max(0, o.needle));   // 目盛の 0（左）〜いっぱい（右）
+    const now = performance.now(), dt = Math.min(0.1, (now - lastT) / 1000); lastT = now;
+    if (o.needle !== undefined) goal = Math.min(1.05, Math.max(0, o.needle));
+    pivot.rotation.y = 0.88 - 1.76 * Math.min(1.05, Math.max(-0.02, nd.step(goal, dt)));   // 目盛の 0（左）〜いっぱい（右）
     if (o.range !== undefined) lever.rotation.x = o.range === '50' ? 0.45 : -0.45;
     if (o.adj !== undefined) adj.rotation.y = -2.4 + 4.8 * o.adj;   // 時計方向いっぱいで Min、反時計方向いっぱいで Max
+    // 毎コマ呼ばれない画面（各部の名前など）でも、針が止まるまで動かす
+    if (!queued && Math.abs(nd.value - goal) > 0.001) { queued = true; requestAnimationFrame(() => { queued = false; set({}); }); }
   }
+  let queued = false;
   set({ needle: 0, range: '500', adj: 1 });
   return { root, set, mount };
 }
