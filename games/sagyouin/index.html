@@ -148,7 +148,7 @@
   #pip span { position: absolute; left: 4px; top: 2px; padding: 0 6px; border-radius: 6px; background: rgba(0,0,0,.55); color: #fff; font-size: 11px; font-weight: 700; }
   @media (max-width: 640px) {
     #nowCap { top: 96px; font-size: 15px; width: 92vw; }
-    #toast { top: auto; bottom: 48vh; font-size: 14px; }
+    #toast { top: 150px; left: auto; right: 8px; transform: none; max-width: 56vw; font-size: 13px; padding: 10px 12px; }
   }
   @media (max-width: 640px) { #workPanel { inset: 0; border-radius: 0; } }
   /* SOG制御装置の試験スイッチ（電柱の近くで、いつでも） */
@@ -161,6 +161,8 @@
   #sogPanel .t { background: #c0392b; }
   #sogPanel .r { background: #6b7785; }
   #sogPanel .g { background: #2f7d5b; }
+  #sogPanel .u { background: #3a6ea5; padding: 14px 4px !important; font-size: 15px !important; touch-action: none; user-select: none; -webkit-user-select: none; }
+  #poleY { margin: 0 0 6px; font-weight: 700; color: #3a6ea5; }
   #sogPanel .wide2 { grid-column: 1 / -1; }
   #sogFree, #poleOps { margin-top: 8px; }
   #sogPanel [hidden] { display: none !important; }
@@ -169,7 +171,7 @@
   #sogSt { margin: 8px 0 0; padding: 6px 8px; border-radius: 8px; background: #f2f4f7; line-height: 1.6; }
   #sogSt .on { color: #c0392b; font-weight: 700; }
   #sogPanel small { display: block; margin-top: 6px; color: #667; line-height: 1.4; }
-  @media (max-width: 640px) { #sogBtn, #sogPanel { top: 132px; transform: none; } #sogPanel { width: 240px; font-size: 12px; } }
+  @media (max-width: 640px) { #sogBtn, #sogPanel { top: 132px; transform: none; } #sogPanel { width: 240px; font-size: 12px; max-height: calc(100vh - 150px); overflow-y: auto; } #sogPanel > small, #poleOps small { display: none; } #bq .bqctl[hidden] { display: none; } }
   /* スマホ操作 */
   #touch { display: none; }
   #stick { left: 24px; bottom: 44px; width: 130px; height: 130px; border-radius: 50%; background: rgba(255,255,255,.35); border: 2px solid rgba(255,255,255,.8); touch-action: none; }
@@ -242,11 +244,17 @@
     <button class="g" data-sog="door">🚪 扉を開ける</button>
     <button class="g" data-sog="tester">🧰 試験器をさわる</button>
   </div>
-  <button class="wide" data-sog="climb">🧗 電柱に登る</button>
-  <div class="grid" id="poleOps" hidden>
-    <button class="t" data-sog="pole:open">ハンドルで PAS 切</button>
-    <button class="t" data-sog="pole:close">ハンドルで PAS 入</button>
-    <button class="r wide2" data-sog="pole:down">⬇ 降りる</button>
+  <button class="wide" data-sog="climb">🧗 ハーネスを着けて電柱に登る</button>
+  <div id="poleOps" hidden>
+    <div id="poleY">高さ 0.0 m</div>
+    <div class="grid">
+      <button class="u" data-hold="1">▲ のぼる</button>
+      <button class="u" data-hold="-1">▼ おりる</button>
+      <button class="t" data-sog="pole:open">ハンドルで PAS 切</button>
+      <button class="t" data-sog="pole:close">ハンドルで PAS 入</button>
+      <button class="r wide2" data-sog="pole:down">胴綱を外して柱から離れる</button>
+    </div>
+    <small>ボタンを押している間、昇り降りします（パソコンは W/S か ↑↓、スマホは左のスティックの上下でも）。PAS のハンドルは上まで昇ってから。離れるのは地面まで降りてから。</small>
   </div>
   <small>試験をしていなくても、扉を開けて中を見たり、試験器を（何もつながずに）さわったり、柱に昇って PAS のハンドルを操作したりできます。試験スイッチを押すと制御装置が動作し、PAS が開放します（制御線がつながっているとき）。入れなおしは、動作表示を記録・復帰してから、柱に昇ってハンドルで。</small>
 </div>

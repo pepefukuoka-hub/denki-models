@@ -485,56 +485,111 @@ export function createRig({ scene, loader, obstacles, getPlayer, CUB_AT, POLE, T
   const CLIMB = { x: POLE.x - 0.5, z: POLE.z + 0.1, top: 6.45 };
   rig.CLIMB = CLIMB;
   rig.onPole = false;
+  // U字つり胴ベルトの胴綱：腰の左右の D 環から、柱の裏を回す（局所の +z が電柱の向き。腰の高さに置く）
   let belt = null;
   function beltMesh() {
     if (belt) return belt;
-    // 腰と電柱をまとめて回す楕円の輪（局所の +z が電柱の向き）
-    const pts = [];
-    for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2; pts.push(V(0.24 * Math.cos(a), 0, 0.26 + 0.45 * Math.sin(a))); }
-    belt = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 48, 0.014, 6, true), new THREE.MeshLambertMaterial({ color: '#e8a317' }));
+    const d = Math.hypot(POLE.x - CLIMB.x, POLE.z - CLIMB.z), r = 0.19;   // 柱の中心まで・柱の太さ＋余裕
+    const pts = [[-0.24, 0.02], [-0.25, 0.18], [-0.21, d - 0.1], [-r, d + 0.02], [-0.12, d + r - 0.03], [0, d + r + 0.01], [0.12, d + r - 0.03], [r, d + 0.02], [0.21, d - 0.1], [0.25, 0.18], [0.24, 0.02]]
+      .map(([x, z]) => V(x, (z > d - 0.2 ? 0.12 : 0) + Math.min(z, d) * 0.12, z));   // 柱側を少し高く（体を預けて、後ろにもたれる形）
+    belt = new THREE.Group();
+    belt.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 64, 0.011, 8), new THREE.MeshLambertMaterial({ color: '#1f1f1f' })));
+    const hookMat = new THREE.MeshStandardMaterial({ color: '#c9cdd1', roughness: 0.3, metalness: 0.85 });
+    for (const sx of [-1, 1]) { const h = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.007, 8, 16, Math.PI * 1.5), hookMat); h.position.set(sx * 0.245, 0.03, 0.06); h.rotation.y = Math.PI / 2; belt.add(h); }
     belt.visible = false;
     scene.add(belt);
     return belt;
   }
+  // ランヤード（背中の D 環 → 頭の上の足場ボルト）。昇り降りに合わせて掛けかえる
+  let lanyard = null;
+  const lanMat = new THREE.MeshLambertMaterial({ color: '#e0661b' });
+  const lanHook = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.008, 8, 16, Math.PI * 1.5), new THREE.MeshStandardMaterial({ color: '#c9cdd1', roughness: 0.3, metalness: 0.85 }));
+  lanHook.visible = false; scene.add(lanHook);
+  function drawLanyard(pl, on) {
+    if (lanyard) { scene.remove(lanyard); lanyard.geometry.dispose(); lanyard = null; }
+    lanHook.visible = !!on;
+    if (!on || !pl.harnessParts?.back) return;
+    const a = pl.harnessParts.back.getWorldPosition(V(0, 0, 0));
+    const y = pl.root.position.y, hy = Math.min(CLIMB.top + 2.1, Math.max(1.8, Math.floor((y + 2.2) / 0.45) * 0.45));   // 頭より上のボルト
+    const dir = V(POLE.x - CLIMB.x, 0, POLE.z - CLIMB.z).normalize();
+    const b = V(POLE.x, hy, POLE.z).addScaledVector(dir, -0.2);
+    const m = a.clone().lerp(b, 0.5).add(V(0, -0.15, 0)).addScaledVector(dir, -0.12);
+    lanyard = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([a, a.clone().add(V(0, 0.18, 0)), m, b]), 24, 0.012, 6), lanMat);
+    scene.add(lanyard);
+    lanHook.position.copy(b);
+  }
   const faceYaw = (x, z) => Math.atan2(x - CLIMB.x, z - CLIMB.z);
-  /** 昇柱（up=true）・降柱（false）。胴綱を掛けたまま、足場ボルトで上り下りする */
+  function placeBelt(c) { const b = beltMesh(); b.position.set(c.pos.x, c.pos.y + 0.86, c.pos.z); b.rotation.y = faceYaw(POLE.x, POLE.z); }
+  /** 柱の足元へ寄って、ハーネスを着け、胴綱とランヤードを掛ける */
+  async function gearOn(pl, c) {
+    const yawPole = faceYaw(POLE.x, POLE.z);
+    const p0 = c.pos.clone();
+    await tween(0.5, (k) => { c.pos.set(p0.x + (CLIMB.x - p0.x) * ease(k), 0, p0.z + (CLIMB.z - p0.z) * ease(k)); c.yaw = yawPole; });
+    pl.harness?.(true);
+    c.work = true; await wait(0.4); sfx.click();
+    placeBelt(c); beltMesh().visible = true; await wait(0.3); sfx.click();
+    drawLanyard(pl, true); await wait(0.3);
+    c.work = false;
+  }
+  function gearOff(pl) {
+    sfx.click(); beltMesh().visible = false; drawLanyard(pl, false); pl.harness?.(false);
+  }
+  /** 昇柱（up=true）・降柱（false）を自動で（かんたん試験の手順で使う） */
   rig.climb = async (up) => {
     const pl = getPlayer(); if (!pl) return;
-    const b = beltMesh();
     const yawPole = faceYaw(POLE.x, POLE.z);
     const c = pl.climb ?? { pos: pl.root.position.clone(), yaw: yawPole, rate: 0, work: false };
     pl.climb = c;
     const follow = () => {
-      const y = c.pos.y;
-      b.position.set(c.pos.x, y + 0.95, c.pos.z); b.rotation.y = yawPole;
-      focusAt(V(POLE.x - 0.2, y + 1.1, POLE.z + 0.1), V(-2.4, 0.4, 3.0), null);
+      placeBelt(c); drawLanyard(pl, true);
+      focusAt(V(POLE.x - 0.2, c.pos.y + 1.1, POLE.z + 0.1), V(-2.4, 0.4, 3.0), null);
     };
+    if (up) await gearOn(pl, c); else { c.yaw = yawPole; c.work = false; }
     everyFrame.push(follow);
-    if (up) {
-      // 電柱の足元へ寄って、胴綱を掛ける
-      const p0 = c.pos.clone();
-      await tween(0.5, (k) => { c.pos.set(p0.x + (CLIMB.x - p0.x) * ease(k), 0, p0.z + (CLIMB.z - p0.z) * ease(k)); c.yaw = yawPole; });
-      sfx.click(); b.visible = true;
-      await wait(0.4);
-    } else {
-      c.yaw = yawPole; c.work = false;
-    }
     const y0 = c.pos.y, y1 = up ? CLIMB.top : 0, dur = Math.abs(y1 - y0) / 1.3;
     c.rate = 1.3;
     await tween(dur, (k) => { c.pos.y = y0 + (y1 - y0) * k; });
     c.rate = 0;
     rig.onPole = up;
+    everyFrame.splice(everyFrame.indexOf(follow), 1);
     if (!up) {
       await wait(0.2);
-      sfx.click(); b.visible = false;
-      everyFrame.splice(everyFrame.indexOf(follow), 1);
+      gearOff(pl);
       pl.climb = null;
       pl.root.position.y = 0;
       await wait(0.3);
-    } else {
-      everyFrame.splice(everyFrame.indexOf(follow), 1);
-      await wait(0.3);
-    }
+    } else await wait(0.3);
+  };
+  // ---- 自分で昇り降りする（かんたん試験の外。▲▼ボタン・W/S・スティックの上下） ----
+  let man = null;
+  rig.poleOn = async () => {
+    const pl = getPlayer(); if (!pl || man) return;
+    const c = { pos: pl.root.position.clone(), yaw: faceYaw(POLE.x, POLE.z), rate: 0, work: false };
+    pl.climb = c;
+    await gearOn(pl, c);
+    man = { pl, c, dir: 0, f: null };
+    man.f = (dt) => {
+      const v = man.dir * 0.8;   // 昇り降りの速さ（m/s）
+      c.pos.y = THREE.MathUtils.clamp(c.pos.y + v * dt, 0, CLIMB.top);
+      c.rate = man.dir && c.pos.y > 0 && c.pos.y < CLIMB.top ? 1.1 : 0;
+      if (man.dir) c.yaw = faceYaw(POLE.x, POLE.z);
+      placeBelt(c); drawLanyard(pl, true);
+    };
+    everyFrame.push(man.f);
+    rig.onPole = true;
+  };
+  rig.poleMove = (dir) => { if (man) man.dir = dir; };
+  rig.poleY = () => (man ? man.c.pos.y : null);
+  rig.poleTop = () => !!man && man.c.pos.y >= CLIMB.top - 0.05;
+  rig.poleOff = async () => {
+    if (!man || man.c.pos.y > 0.02) return false;
+    const { pl } = man;
+    everyFrame.splice(everyFrame.indexOf(man.f), 1);
+    man.c.rate = 0; man.c.work = true; await wait(0.3);
+    gearOff(pl); await wait(0.3);
+    pl.climb = null; pl.root.position.y = 0;
+    man = null; rig.onPole = false;
+    return true;
   };
   /** 柱の上から PAS を見る（表示器・動作表示） */
   rig.lookPasTop = async (s = 1.2) => {
@@ -739,6 +794,9 @@ export function createRig({ scene, loader, obstacles, getPlayer, CUB_AT, POLE, T
     pasGoal.h = 28; pasGoal.p = 35; pasBusy = false;
     simKey = '';
     if (belt) belt.visible = false;
+    if (man) { everyFrame.splice(everyFrame.indexOf(man.f), 1); man.pl.harness?.(false); man = null; }
+    drawLanyard(null, false);
+    { const pl0 = getPlayer(); pl0?.harness?.(false); }
     rig.onPole = false;
     const pl = getPlayer(); if (pl?.climb) { pl.climb = null; pl.root.position.y = 0; }
     if (tagMesh) tagMesh.visible = false;

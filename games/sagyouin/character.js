@@ -448,10 +448,56 @@ export function createWorker(def) {
     }
   }
 
+  // ---- 墜落制止用器具（昇柱のときに着ける）----
+  // フルハーネス：肩ベルト（背中で X）・胸ベルト・腿ベルト・背中の D 環。腰には U字つり用の胴ベルトと左右の D 環。
+  // 形は一般的なフルハーネスの目安（特定の製品ではない）
+  let harnessG = null;
+  const harnessParts = {};
+  function buildHarness() {
+    const web = toon(0xf2b705), dark = toon(0x2b2b2b), metal = new THREE.MeshStandardMaterial({ color: 0xc9cdd1, roughness: 0.3, metalness: 0.85 });
+    const g = new THREE.Group();
+    const strap = (pts, r = 0.012) => {
+      const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((q) => new THREE.Vector3(...q))), 24, r, 6), web);
+      m.scale.set(1, 1, 1); g.add(m); return m;
+    };
+    // 肩ベルト：前の腰 → 肩 → 背中で交差 → 反対側の腰
+    for (const sx of [-1, 1]) {
+      strap([[sx * 0.09, 0.08, 0.165], [sx * 0.1, 0.3, 0.17], [sx * 0.11, 0.5, 0.135], [sx * 0.12, 0.6, 0.02], [sx * 0.1, 0.56, -0.12], [0, 0.42, -0.165], [-sx * 0.11, 0.24, -0.165], [-sx * 0.13, 0.08, -0.15]]);
+    }
+    // 胸ベルトとバックル
+    strap([[-0.11, 0.4, 0.17], [0, 0.405, 0.18], [0.11, 0.4, 0.17]], 0.01);
+    const bk = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.035, 0.015), dark); bk.position.set(0, 0.405, 0.185); g.add(bk);
+    // 背中の D 環（ランヤードを掛ける）
+    const dBack = new THREE.Mesh(new THREE.TorusGeometry(0.028, 0.006, 8, 16), metal); dBack.position.set(0, 0.44, -0.18); g.add(dBack);
+    harnessParts.back = dBack;
+    // 胴ベルト（幅広）と左右の D 環（U字つりの胴綱を掛ける）
+    const waist = new THREE.Mesh(new THREE.CylinderGeometry(0.218, 0.214, 0.06, 28, 1, true), dark);
+    waist.scale.set(1.05, 1, 0.82); waist.position.y = 0.1; g.add(waist);
+    for (const sx of [-1, 1]) {
+      const d = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.006, 8, 16), metal);
+      d.position.set(sx * 0.235, 0.1, 0.02); d.rotation.y = Math.PI / 2; g.add(d);
+      harnessParts[sx < 0 ? 'left' : 'right'] = d;
+    }
+    torso.add(g);
+    // 腿ベルト（脚の付け根）
+    const legLoops = [];
+    for (const L of legs) {
+      const loop = new THREE.Mesh(new THREE.TorusGeometry(0.098, 0.012, 6, 20), web);
+      loop.rotation.x = Math.PI / 2; loop.position.y = -0.07; L.hip.add(loop); legLoops.push(loop);
+    }
+    harnessG = { g, legLoops };
+  }
+  function harness(on) {
+    if (on && !harnessG) buildHarness();
+    if (!harnessG) return;
+    harnessG.g.visible = on;
+    for (const l of harnessG.legLoops) l.visible = on;
+  }
+
   function banzai() {
     anim.banzaiT = 0;
   }
 
   const hands = arms.map((A) => A.hand);   // 手（コードを持つ位置などに使う）
-  return { root, def, anim, update, banzai, head, hands };
+  return { root, def, anim, update, banzai, head, hands, harness, harnessParts };
 }

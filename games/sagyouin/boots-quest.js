@@ -208,6 +208,7 @@ export function createBootsQuest(api) {
   }
   // 手順の説明と根拠：スマホは、操作盤の手順とコードを運んでいる間は閉じておく（3D を広く見せる）。開け閉めは手順ごとに覚える
   const txtState = {};
+  let showBtns = false;   // スマホ：操作盤のボタンと調整器のスライダーを出すか（3D で直接さわれるので、ふだんはしまう）
   const phone = () => innerWidth <= 640;
   const txtOpen = (s) => txtState[s.id] ?? !(phone() && (s.panel || job));
   card.addEventListener('click', (e) => {   // 人がタップしたときだけ覚える（描き直しの open では覚えない）
@@ -218,15 +219,18 @@ export function createBootsQuest(api) {
     return `<div class="qmeter bqm"><span>電圧計 <b id="bqV">0.0</b> V</span><span>高圧 <b id="bqKV">0.00</b> kV</span><span>充電電流 <b id="bqMA">0.00</b> mA</span><span>1 分間 <b id="bqT">0.0</b> 秒</span></div>
       <div class="bqbar"><i id="bqBar"></i></div>
       <div class="qa bqlamps"><span class="lamp" id="bqLP">主電源</span><span class="lamp" id="bqLO">POLARITY</span><span class="lamp" id="bqLS">START</span></div>
+      <div class="qa"><button data-act="swap" class="sub">赤青入替（電源クリップ）</button><button data-act="ff" class="sub" id="bqFF">早送り ×6</button>${phone() ? `<button data-bq="btns" class="sub">${showBtns ? '🔘 ボタンをしまう' : '🔘 ボタンでも操作'}</button>` : ''}</div>
+      <p class="qlaw">${phone() ? '試験器を直接さわれます：スイッチ・ボタンはタップ、調整器はつかんで時計回り（上に引いても）。ドラッグで回り込み、ピンチで拡大。' : '試験器は画面の 3D で直接さわれます：主電源・START・STOP・RESET・mA レンジはクリック、調整器はつかんで時計回りに回す（ホイールでも）。ドラッグで回り込み、ホイールで拡大。'}</p>
+      <div class="bqctl"${phone() && !showBtns ? ' hidden' : ''}>
       <div class="qa">
-        <button data-act="power" class="sub">主電源</button><button data-act="swap" class="sub">赤青入替</button>
+        <button data-act="power" class="sub">主電源</button>
         <button data-act="reset" class="sub">RESET</button><button data-act="start">START</button><button data-act="stop" class="sub">STOP</button>
-        <button data-act="range" class="sub" id="bqRange">mA 500</button><button data-act="ff" class="sub" id="bqFF">早送り ×6</button>
+        <button data-act="range" class="sub" id="bqRange">mA 500</button>
       </div>
-      <p class="qlaw">試験器は画面の 3D でもさわれます：主電源・START・STOP・RESET・mA レンジはクリック、調整器はつかんで時計回りに回す（ホイールでも）。</p>
       <div class="bqknob"><span>電圧電流調整器 <b id="bqK">0</b>%</span>
         <input id="bqKnob" type="range" min="0" max="100" step="0.5" value="0">
         <div class="qa"><button data-k="-5" class="sub">−5</button><button data-k="-1" class="sub">−1</button><button data-k="1" class="sub">＋1</button><button data-k="5" class="sub">＋5</button><button data-k="zero" class="sub">0 に戻す</button></div>
+      </div>
       </div>`;
   }
   function resultHtml(r) {
@@ -257,6 +261,7 @@ export function createBootsQuest(api) {
     else if (b.dataset.bq === 'quit') stop();
     else if (b.dataset.bq === 'again') restart();
     else if (b.dataset.bq === 'cam') { follow = !follow; paint(); return; }
+    else if (b.dataset.bq === 'btns') { showBtns = !showBtns; paint(); return; }
     paint();
   });
   card.addEventListener('input', (e) => { if (e.target.id === 'bqKnob') { core.knob(+e.target.value); meters(); } });
@@ -320,7 +325,14 @@ export function createBootsQuest(api) {
     get active() { return active; },
     get cam() {
       if (!(active && follow && !ended)) return null;
+      if (core.step.panel && !job) {
+        // 操作盤の手順：試験器に寄って、自分で回り込み・拡大しながら直接さわる。小窓は水槽（長靴）を映す
+        const pt = api.area.rig.points();
+        return { inspect: true, key: 'panel', target: pt.ip, pos: pt.ip.clone().add(phone() ? new THREE.Vector3(0.05, 0.85, 0.7) : new THREE.Vector3(0.05, 0.82, 0.72)), mark: null,
+          pipView: { target: pt.tank, pos: pt.tank.clone().add(new THREE.Vector3(0.9, 0.55, 1.1)), label: '水槽（長靴）' } };
+      }
       const c = camOf(view);
+      c.leftBias = true;   // この視点は、もとから見る物を左寄りにしてある
       c.mark = job ? (job.phase === 'go1' || job.phase === 'plug1' ? job.a : job.b) : null;   // 目印：いまつなぐ端子
       return c;
     },

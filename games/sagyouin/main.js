@@ -782,7 +782,7 @@ document.getElementById('questBtn').addEventListener('click', () => {
 const sogBtn = document.getElementById('sogBtn');
 const sogPanel = document.getElementById('sogPanel');
 const sogStEl = document.getElementById('sogSt');
-let sogBusy = false, sogLoading = null, doorLook = false, sogCap = null;   // doorLook：扉を開けて中を見ている（パネルを閉じるか歩くと戻る）
+let sogBusy = false, sogLoading = null, doorLook = false, sogCap = null, sogInspect = null;   // doorLook：扉を開けて中を見ている（パネルを閉じるか歩くと戻る）
 const nearPole = () => {
   const p = player.root.position;
   return Math.hypot(p.x - POLE.x, p.z - (POLE.z + 0.4)) < 2.2;
@@ -814,11 +814,21 @@ function sogRender() {
     b.disabled = busy || ((k.startsWith('test') || k.startsWith('reset')) && onPole)   // 柱の上からは制御装置のスイッチに手が届かない
       || (k === 'reset:gr' && !f.gr) || (k === 'reset:so' && !f.so)
       || ((k === 'door' || k === 'tester' || k === 'climb') && (!free || onPole))
-      || (k === 'pole:open' && !P.closed) || (k === 'pole:close' && P.closed);
+      || ((k === 'pole:open' || k === 'pole:close') && !rig.poleTop())   // ハンドルは上まで昇ってから
+      || (k === 'pole:open' && !P.closed) || (k === 'pole:close' && P.closed)
+      || (k === 'pole:down' && (rig.poleY() ?? 0) > 0.02);
   }
   sogPanel.querySelector('[data-sog="door"]').textContent = rig.ctrlDoorOpen() ? '🚪 扉を閉める' : '🚪 扉を開ける';
   sogPanel.querySelector('[data-sog="climb"]').hidden = onPole;
   document.getElementById('poleOps').hidden = !onPole;
+  if (onPole) document.getElementById('poleY').textContent = `足の高さ ${(rig.poleY() ?? 0).toFixed(1)} m${rig.poleTop() ? '（作業位置）' : ''}`;
+}
+// 昇り降りのボタン（押している間）
+let holdDir = 0;
+for (const b of sogPanel.querySelectorAll('[data-hold]')) {
+  const on = (e) => { e.preventDefault(); holdDir = +b.dataset.hold; b.setPointerCapture?.(e.pointerId); };
+  const off = () => { holdDir = 0; };
+  b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('lostpointercapture', off);
 }
 sogBtn.addEventListener('click', () => { sogPanel.hidden = false; sogBtn.hidden = true; sogEnsure().then(sogRender); sogRender(); });
 document.getElementById('sogClose').addEventListener('click', () => { sogPanel.hidden = true; });
@@ -849,16 +859,19 @@ sogPanel.addEventListener('click', async (e) => {
     } else if (op === 'door') {
       await rig.ctrlDoor(!rig.ctrlDoorOpen());
       doorLook = rig.ctrlDoorOpen();
-      if (doorLook) { await rig.lookDgcl(1.2); toast('制御装置の扉を開けました。端子台（P1・P2、Va・Vb・Vc など）が見えます'); }
+      if (doorLook) {
+        const c = rig.dgclCenter();
+        sogInspect = { inspect: true, key: 'sog' + Date.now(), target: c, pos: c.clone().add(new THREE.Vector3(0.3, 0.1, 0.55)), mark: null };
+        toast('扉を開けました。画面をドラッグで回り込み、ピンチ（ホイール）で寄って見られます');
+      }
     } else if (op === 'tester') {
       doorLook = false; sogPanel.hidden = true;
       qsim.open('試験器 RDF-2A（何もつながずに、さわってみる）');
     } else if (op === 'climb') {
       doorLook = false;
       if (player.def.hat !== 'helmet') { toast('昇柱は保安帽（ヘルメット）の人に交代してください（1〜4）'); return; }
-      await rig.climb(true);
-      await rig.lookPasTop(1.0);
-      toast('柱の上です。胴綱を掛けています。ハンドルで PAS を操作するか、降ります');
+      await rig.poleOn();
+      toast('フルハーネスを着けて、U字つりの胴綱とランヤードを掛けました。▲ で昇ります');
     } else if (op === 'pole') {
       if (k === 'open') {
         await rig.pasHand('reset'); S.pasOp('open');
@@ -871,11 +884,11 @@ sogPanel.addEventListener('click', async (e) => {
         await rig.lookPasTop(0.8);
         toast(S.S.pas.closed ? 'PAS を入れました（表示器「入」）' : 'PAS が入りませんでした');
       } else if (k === 'down') {
-        await rig.climb(false);
+        if (!(await rig.poleOff())) toast('地面まで降りてから外します');
       }
     }
   } finally {
-    sogBusy = false; sogCap = null; if (doorLook) rig.lookDgcl(0); else rig.unfocus(); sogRender();
+    sogBusy = false; sogCap = null; rig.unfocus(); sogRender();
   }
 });
 
@@ -897,6 +910,7 @@ resize();
 // ・触っている所に黄色い輪の目印。画面の上に「いま」の字幕。寄っている間は、左上に全体の小窓（どこで作業しているか）
 const capEl = document.getElementById('nowCap');
 const pipEl = document.getElementById('pip');
+const pipLabel = pipEl.querySelector('span');
 const pipCam = new THREE.PerspectiveCamera(45, 1, 0.1, 200);
 camera.layers.enable(1); pipCam.layers.enable(2);
 function ringSprite(color, lw) {
@@ -909,21 +923,28 @@ function ringSprite(color, lw) {
 }
 const markMain = ringSprite('#ffd400', 10); markMain.layers.set(1);
 const markPip = ringSprite('#ff3b1f', 16); markPip.layers.set(2);
-let viewShift = 0;
+let viewShift = 0, viewShiftX = 0;
 function workView(camGo, dt) {
   const W = innerWidth, H = innerHeight, aspect = W / H, phone = W <= 640;
   // 画角：縦画面は少し広く
   const fov = camGo && aspect < 1 ? 60 : 50;
   if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
-  // 見る物を、下のカードより上の真ん中へ
-  let want = 0;
-  if (camGo && phone) {
-    const card = [document.getElementById('quest'), document.getElementById('bq')].find((c) => c && !c.hidden && c.offsetHeight && getComputedStyle(c).bottom !== 'auto' && c.getBoundingClientRect().bottom > H - 20);
-    const top = 96, bottom = card ? card.getBoundingClientRect().top : H;
-    want = Math.max(0, H / 2 - (top + bottom) / 2);
+  // 見る物を、カードに隠れない所の真ん中へ（スマホは下のカードより上、パソコンは右のカードより左）
+  let want = 0, wantX = 0;
+  if (camGo) {
+    const cards = [document.getElementById('quest'), document.getElementById('bq')].filter((c) => c && !c.hidden && c.offsetHeight);
+    if (phone) {
+      const card = cards.find((c) => getComputedStyle(c).bottom !== 'auto' && c.getBoundingClientRect().bottom > H - 20);
+      const top = 96, bottom = card ? card.getBoundingClientRect().top : H;
+      want = Math.max(0, H / 2 - (top + bottom) / 2);
+    } else {
+      const card = cards.find((c) => { const r = c.getBoundingClientRect(); return r.right > W - 30 && r.left > W * 0.4 && r.height > H * 0.3; });
+      if (card && !camGo.leftBias) wantX = Math.max(0, W / 2 - card.getBoundingClientRect().left / 2);   // leftBias：もとから左寄りに決めた視点
+    }
   }
   viewShift += (want - viewShift) * Math.min(1, dt * 4);
-  if (Math.abs(viewShift) > 0.5) camera.setViewOffset(W, H, 0, viewShift, W, H); else if (camera.view?.enabled) camera.clearViewOffset();
+  viewShiftX += (wantX - viewShiftX) * Math.min(1, dt * 4);
+  if (Math.abs(viewShift) > 0.5 || Math.abs(viewShiftX) > 0.5) camera.setViewOffset(W, H, viewShiftX, viewShift, W, H); else if (camera.view?.enabled) camera.clearViewOffset();
   if (!camGo) return { pos: null };
   // 縦画面は引く（横の幅が見えるように。引きすぎない）
   // 引き方は、寄った視点ほど大きく（全体を見る視点は、そのまま）
@@ -956,6 +977,7 @@ function fadeOccluders(camGo) {
       tmpA.copy(w.root.position).y += h;
       line.closestPointToPoint(tmpA, true, segPt);
       if (segPt.distanceTo(tmpA) < 0.42 && c.distanceTo(segPt) < len - 0.15) { hide = true; break; }
+      if (c.distanceTo(tmpA) < 0.75) { hide = true; break; }   // カメラのすぐそば（手や頭が画面いっぱいに入る）
     }
     setFade(w, hide);
   }
@@ -978,15 +1000,21 @@ function renderPip(camGo, dt) {
   if (mk) { markMain.position.copy(mk); markMain.scale.setScalar(0.16 * pulse * Math.max(0.6, camera.position.distanceTo(mk) / 1.5)); markMain.material.opacity = 0.8; }
   // 全体の小窓：作業員さんと見ている所が両方入るように、少し上から
   const W = innerWidth, H = innerHeight, size = Math.round(Math.min(W, H) * (W <= 640 ? 0.34 : 0.22));
-  const pp = player.root.position;
-  const mid = pp.clone().add(new THREE.Vector3(0, 1, 0)).lerp(tg, 0.5);
-  const span = Math.max(2.5, pp.distanceTo(tg) + 2);
-  const dir = camera.position.clone().sub(tg).setY(0);   // いまの視点と同じ向きから
-  if (dir.lengthSq() < 1e-4) dir.set(0, 0, 1);
-  dir.normalize();
-  pipCam.position.copy(mid).addScaledVector(dir, span * 1.6).add(new THREE.Vector3(0, span * 0.9, 0));
-  pipCam.lookAt(mid);
-  if (mk) { markPip.position.copy(mk); markPip.scale.setScalar(span * 0.16 * pulse); }
+  const pv = camGo.pipView;
+  pipLabel.textContent = pv ? pv.label : '全体';
+  if (pv) {   // 決まった所を映す（長靴の試験の水槽など）
+    pipCam.position.copy(pv.pos); pipCam.lookAt(pv.target); markPip.visible = false;
+  } else {
+    const pp = player.root.position;
+    const mid = pp.clone().add(new THREE.Vector3(0, 1, 0)).lerp(tg, 0.5);
+    const span = Math.max(2.5, pp.distanceTo(tg) + 2);
+    const dir = camera.position.clone().sub(tg).setY(0);   // いまの視点と同じ向きから
+    if (dir.lengthSq() < 1e-4) dir.set(0, 0, 1);
+    dir.normalize();
+    pipCam.position.copy(mid).addScaledVector(dir, span * 1.6).add(new THREE.Vector3(0, span * 0.9, 0));
+    pipCam.lookAt(mid);
+    if (mk) { markPip.position.copy(mk); markPip.scale.setScalar(span * 0.16 * pulse); }
+  }
   const x = 8, top = W <= 640 ? 100 + (capEl.hidden ? 0 : capEl.offsetHeight + 8) : 110;   // スマホは字幕の下
   pipEl.hidden = false;
   pipEl.style.cssText = `left:${x}px;top:${top}px;width:${size}px;height:${size}px`;
@@ -1002,7 +1030,7 @@ function renderPip(camGo, dt) {
 const clock = new THREE.Clock();
 const lastTarget = new THREE.Vector3().copy(controls.target);
 const speedEl = document.getElementById('speed');
-let camSaved = null, camBack = 0, sogT = 0;
+let camSaved = null, camBack = 0, sogT = 0, inspKey = null, inspT = 0;
 function tick() {
   const dt = Math.min(clock.getDelta(), 1 / 20);
   controlPlayer(dt);
@@ -1028,7 +1056,15 @@ function tick() {
     sogBtn.hidden = !near || !sogPanel.hidden || panel.classList.contains('show');
     if (!near && !sogBusy) sogPanel.hidden = true;
     if (!sogPanel.hidden && (sogT += dt) > 0.2) { sogT = 0; sogRender(); }
-    if (doorLook && !sogBusy && (sogPanel.hidden || player.vel.lengthSq() > 0.01)) { doorLook = false; rig.unfocus(); }
+    if (doorLook && !sogBusy && (sogPanel.hidden || player.vel.lengthSq() > 0.01 || !rig.ctrlDoorOpen())) { doorLook = false; sogInspect = null; }
+    // 自分で昇り降り：▲▼ボタン・W/S・↑↓・スティックの上下
+    if (rig.onPole && rig.poleY() !== null) {
+      let d = holdDir;
+      if (keys.has('KeyW') || keys.has('ArrowUp')) d = 1;
+      if (keys.has('KeyS') || keys.has('ArrowDown')) d = -1;
+      if (stick.active && Math.abs(stick.y) > 0.4) d = stick.y < 0 ? 1 : -1;
+      rig.poleMove(sogBusy ? 0 : d);
+    }
   }
 
   // カメラは操作キャラを追いかける（ドラッグで回転、ホイール・ピンチで拡大）
@@ -1036,10 +1072,23 @@ function tick() {
   const p = player.root.position;
   const goal = new THREE.Vector3(p.x, p.y + 1.0, p.z);
   const k = 1 - Math.exp(-dt * 3.5);
-  const camGo = rig.cam || bq.cam;
-  controls.minDistance = camGo || camSaved ? 0.2 : 2.5;   // 作業の手元を寄って見るときは近づける
+  const camGo = rig.cam || bq.cam || (doorLook ? sogInspect : null);
+  controls.minDistance = camGo || camSaved ? 0.12 : 2.5;   // 作業の手元を寄って見るときは近づける
+  controls.maxDistance = camGo?.inspect ? 3 : 18;
   const view = workView(camGo, dt);
-  if (camGo) {
+  if (camGo && camGo.inspect) {
+    // 寄って見る：まず寄って、そのあとは自分で回り込み・拡大できる（ドラッグ・ピンチ・ホイール）
+    if (!camSaved) camSaved = camera.position.clone().sub(controls.target);
+    if (inspKey !== camGo.key) { inspKey = camGo.key; inspT = 0; }
+    inspT += dt;
+    if (inspT < 1.3) {
+      camera.position.lerp(view.pos, k * 1.6);
+      controls.target.lerp(camGo.target, k * 1.6);
+      controls.enabled = false;
+    } else controls.enabled = true;
+    camBack = 0;
+  } else if (camGo) {
+    inspKey = null;
     if (!camSaved) camSaved = camera.position.clone().sub(controls.target);
     camera.position.lerp(view.pos, k);
     controls.target.lerp(camGo.target, k);
