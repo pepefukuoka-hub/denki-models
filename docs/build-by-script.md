@@ -1,4 +1,4 @@
-# スクリプトで作るモデル（RDF-2A・DGCL-R3-J・2558A）
+# スクリプトで作るモデル（RDF-2A・DGCL-R3-J・2558A・発電機）
 
 試験器や制御装置のように、箱に部品が並ぶ機器は、Blender の画面で手で作らず、Python スクリプトで組み立てています。
 寸法を直したいときは、スクリプトの数字（ミリ）を変えて作り直すだけで済みます。
@@ -8,6 +8,7 @@
 | RDF-2A型 GR・DGRリレーテスタ | `tools/build_rdf2a.py` | `models/rdf-2a/`（.blend・.glb・.json・textures/panel.png） |
 | 方向性SOG制御装置 DGCL-R3-J | `tools/build_dgcl_r3.py` | `models/dgcl-r3-j/`（.blend・.glb・.json・textures/） |
 | 交流標準電圧電流発生器 2558A | `tools/build_2558a.py` | `models/2558a/`（.blend・.glb・.json・textures/panel.png・rear.png） |
+| 三相同期発電機（原理の模型） | `tools/build_generator.py` | `models/generator/`（.blend・.glb・.json・textures/nameplate.png）。回転子は Empty `part_rotor` の子（`simulators/generator` が three.js の z 軸まわりに回す） |
 
 共通の道具は `tools/blender_kit.py`（箱・円柱・つまみ・枠・マテリアル・印刷面）です。
 

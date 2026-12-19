@@ -43,6 +43,7 @@ denki-models/
 
 - [DGR試験 練習用シミュレータ](simulators/rdf-2a/)：RDF-2A型リレーテスタの操作で、エナジーサポート・戸上電機の方向性SOG制御装置を試験する練習ができる。`simulators/rdf-2a/index.html` を直接開いても動く。詳しくは [simulators/rdf-2a/README.md](simulators/rdf-2a/README.md)。
 - [計器の誤差試験 練習用シミュレータ](simulators/2558a/)：2558A型 交流標準電圧電流発生器で、盤用の電流計・電圧計の誤差試験（上昇・下降、2.5級の判定）を練習できる。http:// で開く。詳しくは [simulators/2558a/README.md](simulators/2558a/README.md)。
+- [発電機の原理](simulators/generator/)：三相同期発電機（回転界磁形）の模型を、外枠・鉄心を透かして中を見ながら回す。三相の波形、回転速度と周波数、界磁電流と電圧の関係を確かめる。http:// で開く。3D は `models/generator`（`tools/build_generator.py` で生成）。
 - [絶縁用ゴム長靴の耐電圧試験 練習用シミュレータ](simulators/boots-withstand/)：マルチリレーテスタ＋耐圧トランスで、長靴を水槽に吊るして交流 10,000V を 1 分間かける定期自主検査を、外観点検から記録まで練習できる。沿面距離の数値は扱わない（JIS T 8010 附属書Aで確認）。http:// で開く。詳しくは [simulators/boots-withstand/README.md](simulators/boots-withstand/README.md)。
 
 ---

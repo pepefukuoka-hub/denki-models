@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="data:,">
+<title>発電機の原理（三相同期発電機を透かして見る）</title>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+<style>
+:root{--bg:#10161d;--panel:#18212b;--panel2:#212d3a;--line:#2e3d4e;--tx:#e8eef5;--mut:#9fb0c3;--on:#ff9500;--U:#e0533f;--V:#ddd6c4;--W:#4a7fe6}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--tx);font-family:-apple-system,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic",sans-serif;font-size:15px;line-height:1.6}
+header{padding:8px 12px;border-bottom:1px solid var(--line)}
+header b{font-size:16px}header span{color:var(--mut);font-size:12px;margin-left:8px}
+button{font:inherit;color:inherit;background:var(--panel2);border:1px solid var(--line);border-radius:10px;min-height:46px;padding:6px 10px;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+button.on{background:var(--on);border-color:var(--on);color:#1c1100;font-weight:700}
+button.big{font-size:16px;font-weight:700}
+.wrap{display:block}
+.stage{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+#view3d{position:relative;height:42vh;min-height:230px}
+#view3d canvas{display:block;width:100%;height:100%;touch-action:none}
+.loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--mut);padding:20px;text-align:center}
+.wavebox{padding:2px 10px 6px}
+.legend{display:flex;gap:12px;font-size:12.5px;font-variant-numeric:tabular-nums;flex-wrap:wrap;align-items:center}
+.legend>span:not(:last-child){min-width:74px}
+.legend i{display:inline-block;width:14px;height:4px;border-radius:2px;vertical-align:middle;margin-right:4px}
+#wave{display:block;width:100%;height:92px}
+.panel{padding:10px 12px 30px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:10px}
+.card h2{font-size:15px;margin:0 0 8px}
+.btns{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(96px,1fr))}
+.read{display:grid;grid-template-columns:repeat(2,1fr);gap:6px 12px;font-variant-numeric:tabular-nums}
+.read div{font-size:12.5px;color:var(--mut)}
+.read b{display:block;font-size:19px;color:var(--tx)}
+.hint{font-size:13px;color:var(--mut);margin:8px 0 0}
+.say{font-size:14px;background:#2a1d08;border:1px solid #5a3d10;color:#ffe0aa;border-radius:10px;padding:7px 10px;margin-top:8px}
+.say:empty{display:none}
+#partcard p{margin:4px 0}
+#partcard .ins{color:#ffd9a0;font-size:13.5px}
+ol,ul{margin:4px 0;padding-left:1.3em}
+li{margin:3px 0}
+.f{font-family:"Times New Roman",serif;font-style:italic;font-size:16px}
+.small{font-size:12.5px;color:var(--mut)}
+@media(min-width:900px){
+  html,body{height:100%;overflow:hidden}
+  body{display:flex;flex-direction:column}
+  .wrap{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(340px,1fr)}
+  .panel{overflow-y:auto}
+  .stage{position:static;height:auto;min-height:0;border-bottom:0;border-right:1px solid var(--line);display:flex;flex-direction:column}
+  #view3d{flex:1;height:auto}
+  #wave{height:120px}
+}
+</style>
+</head>
+<body>
+<header><b>発電機の原理</b><span>三相同期発電機（回転界磁形）を透かして、回して見る</span></header>
+<div class="wrap">
+  <section class="stage">
+    <div id="view3d"><div class="loading" id="loading">3D を読み込み中…</div></div>
+    <div class="wavebox">
+      <div class="legend" id="legend"></div>
+      <canvas id="wave"></canvas>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="card">
+      <h2>透かす</h2>
+      <div class="btns" id="views">
+        <button class="big" data-view="outer">外枠を透かす</button>
+        <button data-view="stator">固定子鉄心も</button>
+        <button data-view="rotor">回転子鉄心も</button>
+        <button data-view="none">元に戻す</button>
+      </div>
+      <p class="hint">外枠を透かすと、U・V・W のコイル（赤・白・青）と、回転子の N 極（赤）・S 極（青）が見えます。</p>
+    </div>
+
+    <div class="card">
+      <h2>状態</h2>
+      <div class="read" id="read"></div>
+      <div class="say" id="say"></div>
+    </div>
+
+    <div class="card">
+      <h2>回す（エンジンの回転速度）</h2>
+      <div class="btns" id="speeds">
+        <button data-speed="0">停止</button>
+        <button data-speed="0.25">25%</button>
+        <button data-speed="0.5">50%</button>
+        <button data-speed="1">100%（定格）</button>
+      </div>
+      <div class="btns" style="margin-top:8px">
+        <button id="step">15° 進める</button>
+        <button id="zero">0° に戻す</button>
+      </div>
+      <p class="hint">画面の回転は、実際の 1/100 の速さ（定格 3000 min⁻¹ を、2 秒で 1 回転）にしています。</p>
+    </div>
+
+    <div class="card">
+      <h2>界磁電流（回転子の電磁石の強さ）</h2>
+      <div class="btns" id="fields">
+        <button data-field="0">0%（切）</button>
+        <button data-field="0.5">50%</button>
+        <button data-field="1">100%</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>表示</h2>
+      <div class="btns" id="shows">
+        <button data-show="flux">磁束の線</button>
+        <button data-show="phi">U相の磁束（波形）</button>
+        <button data-show="labels">U・V・W・N・S の文字</button>
+      </div>
+      <h2 style="margin-top:10px">視点</h2>
+      <div class="btns" id="cams">
+        <button data-cam="front">正面</button>
+        <button data-cam="oblique">斜め</button>
+        <button data-cam="side">横</button>
+        <button data-cam="rear">背面</button>
+      </div>
+    </div>
+
+    <div class="card" id="partcard">
+      <h2>部品の説明</h2>
+      <p class="small">3D の部品をタップすると、ここに名前と働きが出ます（透かした部品は通り抜けて、中の部品を選べます）。</p>
+    </div>
+
+    <div class="card">
+      <h2>発電の原理（3 つだけ）</h2>
+      <ol>
+        <li><b>界磁</b>：回転子の界磁コイルに直流を流して、電磁石（N 極・S 極）にする。</li>
+        <li><b>回す</b>：エンジンで回転子を回すと、固定子のコイルを通る磁束が変わる。磁束が変わるとコイルに電圧が出る（ファラデーの法則 <span class="f">e</span> = −<span class="f">N</span> d<span class="f">Φ</span>/d<span class="f">t</span>）。</li>
+        <li><b>三相</b>：コイルを 120° ずつずらして 3 組（U・V・W）置くと、大きさが同じで 120° ずつずれた電圧が出る。これが三相交流。</li>
+      </ol>
+      <p style="margin:8px 0 4px"><b>周波数は回転速度、電圧は界磁電流（と回転速度）で決まる</b></p>
+      <ul>
+        <li>周波数 <span class="f">f</span> = <span class="f">P</span> × <span class="f">n</span> ÷ 120（<span class="f">P</span>：極数、<span class="f">n</span>：回転速度 min⁻¹）。2極で 3000 min⁻¹ → 50 Hz。4極なら 1500 min⁻¹ で 50 Hz。</li>
+        <li>電圧（実効値）<span class="f">E</span> = 4.44 × <span class="f">f</span> × <span class="f">N</span> × <span class="f">Φ</span> × <span class="f">k</span>（<span class="f">N</span>：巻数、<span class="f">Φ</span>：1 極の磁束、<span class="f">k</span>：巻線係数）。速度を一定にして界磁電流で <span class="f">Φ</span> を加減する（AVR の仕事）。</li>
+      </ul>
+      <p class="small">この画面では、電圧は界磁電流と速度に比例させています（実機は鉄心が飽和するので、界磁電流を増やしても電圧は頭打ちになる）。界磁 0% でも残留磁気でわずか（定格の 3%）に出るようにしています。</p>
+    </div>
+
+    <div class="card">
+      <h2>やってみよう</h2>
+      <ol>
+        <li>「停止」にして「15° 進める」を押していき、U 相の電圧（グラフの点）が最大になる位置を探す。→ N 極・S 極が U 相のコイルの<b>真正面ではなく、横を通り過ぎるところ</b>で最大。コイルを通る磁束が最大のとき（極が真正面）は、磁束の変化が 0 なので電圧も 0。「U相の磁束（波形）」を表示すると、磁束と電圧が 90° ずれているのがわかる。</li>
+        <li>100% で回しながら界磁電流を 0% にする。→ 回っていても電圧はほとんど出ない（電圧確立しないときは界磁回路を疑う）。</li>
+        <li>回転速度を 50% にする。→ 周波数も電圧も半分。非常用発電機の試運転で、周波数が低ければエンジン（調速機）、電圧が低ければ励磁（AVR）を見る。</li>
+        <li>N 極が赤（U）→ 白（V）→ 青（W）の順にコイルの前を通ることを確かめる。これが相回転。逆に回すと相回転も逆になる。</li>
+      </ol>
+    </div>
+
+    <div class="card">
+      <h2>この模型と実機の違い</h2>
+      <ul>
+        <li>実機の非常用発電機の多くは <b>4 極</b>（50 Hz で 1500 min⁻¹）。この模型は見やすさのため 2 極。</li>
+        <li>実機の多くは <b>ブラシレス励磁</b>（軸に付けた交流励磁機と回転整流器で界磁に直流を送る）。この模型はスリップリングとブラシで送る形にしている。</li>
+        <li>実機の固定子は、数十のスロットにコイルを分けて入れる<b>分布巻</b>。この模型は歯ごとに巻いた集中巻（各相 2 個）。</li>
+        <li>寸法・色はおおよそで、特定の製品ではない（N 極・S 極の色、コイルの色は学習用）。定格は 200 V・50 Hz の想定。</li>
+      </ul>
+      <p class="small">関係する基準：JEC-2130（同期機）、電技解釈 第16条（回転機の絶縁耐力）、消防用設備等の点検基準（自家発電設備）。3D モデル：models/generator（tools/build_generator.py で Blender から生成）。</p>
+    </div>
+  </section>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+const DEG = Math.PI / 180;
+const ZC = 0.33;                      // 軸の高さ（m）
+const RATED_V = 200;                  // 定格の線間電圧（V）
+const PEAK = RATED_V / Math.sqrt(3) * Math.SQRT2;   // 相電圧の最大値
+const RESIDUAL = 0.03;                // 界磁 0% のときの残留磁気
+const PH = [
+  { k: 'U', phi: 90,  col: '#e0533f', hex: 0xe0533f },
+  { k: 'V', phi: 210, col: '#ddd6c4', hex: 0xddd6c4 },
+  { k: 'W', phi: 330, col: '#4a7fe6', hex: 0x4a7fe6 },
+];
+const VIEWS = {
+  outer:  { parts: ['part_frame', 'part_end_bracket', 'part_slip_ring_cover', 'part_terminal_box', 'part_foot', 'part_bearing', 'part_nameplate'], opacity: 0.12 },
+  stator: { parts: ['part_stator_core'], opacity: 0.18 },
+  rotor:  { parts: ['part_rotor_core', 'part_rotor_pole', 'part_fan'], opacity: 0.25 },
+};
+const CAMS = {
+  front:   { pos: [0, 0.36, 1.25], tgt: [0, 0.33, 0] },
+  oblique: { pos: [0.62, 0.66, 0.98], tgt: [0, 0.32, 0] },
+  side:    { pos: [1.25, 0.45, 0.05], tgt: [0, 0.33, 0] },
+  rear:    { pos: [-0.5, 0.6, -1.1], tgt: [0, 0.33, 0] },
+};
+
+const st = { speed: 0, field: 1, theta: 0, views: { outer: false, stator: false, rotor: false }, flux: true, phi: false, labels: true, cam: 'oblique' };
+const $ = (s) => document.querySelector(s);
+const baseId = (n) => (n || '').split('__')[0];
+
+/* ===== 電気の計算 ===== */
+const fieldEff = () => (st.field > 0 ? st.field : RESIDUAL);
+const amp = () => PEAK * st.speed * fieldEff();                    // 今の相電圧の最大値
+const eOf = (p, th = st.theta, a = amp()) => a * Math.sin(th - p.phi * DEG);   // e = −dΦ/dt
+const phiU = (th = st.theta) => fieldEff() * Math.cos(th - 90 * DEG);          // U相コイルを通る磁束（1＝界磁100%）
+
+/* ===== 3D ===== */
+const host = $('#view3d');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.toneMapping = THREE.NeutralToneMapping;
+host.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#2b333c');
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+const sun = new THREE.DirectionalLight('#ffffff', 1.2);
+sun.position.set(0.6, 1.4, 1.0);
+scene.add(sun, new THREE.AmbientLight('#ffffff', 0.3));
+const floor = new THREE.Mesh(new THREE.CircleGeometry(1.6, 48), new THREE.MeshStandardMaterial({ color: '#3a434d', roughness: 0.9 }));
+floor.rotation.x = -Math.PI / 2; floor.position.y = -0.001;
+scene.add(floor);
+const camera = new THREE.PerspectiveCamera(36, 1, 0.02, 20);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.minDistance = 0.35; controls.maxDistance = 3.5;
+let moved = false;   // 指で視点を動かしたら、画面の大きさが変わっても視点を戻さない
+controls.addEventListener('start', () => { moved = true; });
+
+let rotor = null, info = null;
+const partInfo = new Map();
+const coilMats = { U: [], V: [], W: [] };
+const labelSprites = [];
+let fluxGroup = null;
+
+function resize() {
+  const w = host.clientWidth, h = host.clientHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+  sizeWave();
+  if (rotor && !moved) setCam(st.cam);
+}
+new ResizeObserver(resize).observe(host);
+
+function setCam(k) {
+  st.cam = k;
+  const c = CAMS[k];
+  // 縦長の画面（スマホ）では、模型が収まるように少し離れる
+  const far = camera.aspect < 1.2 ? Math.min(1.9, 1.2 / Math.max(camera.aspect, 0.5)) : 1;
+  const tgt = new THREE.Vector3(...c.tgt);
+  camera.position.copy(new THREE.Vector3(...c.pos).sub(tgt).multiplyScalar(far).add(tgt));
+  controls.target.copy(tgt); controls.update();
+  paintButtons();
+}
+
+function label(text, color, size = 0.045) {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+  const g = cv.getContext('2d');
+  g.fillStyle = 'rgba(10,14,20,.72)'; g.beginPath(); g.arc(64, 64, 52, 0, Math.PI * 2); g.fill();
+  g.lineWidth = 8; g.strokeStyle = color; g.stroke();
+  g.fillStyle = '#ffffff'; g.font = 'bold 70px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(text, 64, 68);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), depthWrite: false }));
+  sp.scale.set(size, size, size); sp.renderOrder = 5;
+  return sp;
+}
+
+/* 磁束の線（回転子と一緒に回る。N 極 → 空げき → 固定子の継鉄 → S 極、磁石の中は S → N） */
+function makeFlux() {
+  const grp = new THREE.Group();
+  const mat = new THREE.LineBasicMaterial({ color: 0xffc04d, transparent: true, depthTest: false });
+  const z = 0.15;
+  const arc = (r, a0, a1, n = 40) => Array.from({ length: n + 1 }, (_, i) => { const a = (a0 + (a1 - a0) * i / n) * DEG; return new THREE.Vector3(r * Math.cos(a), r * Math.sin(a), z); });
+  const P = (r, a) => new THREE.Vector3(r * Math.cos(a * DEG), r * Math.sin(a * DEG), z);
+  const loops = [];
+  // 上半分は反時計回り、下半分は時計回りに、どちらも N 極（0°）から S 極（180°）へ
+  for (const s of [1, -1]) for (const [o, r] of [[4, 0.2], [22, 0.188]]) {
+    const a0 = s * o, a1 = s * (180 - o);
+    loops.push([P(0.104, a0), P(r, a0), ...arc(r, a0, a1), P(0.104, a1)]);
+  }
+  for (const pts of loops) grp.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), mat));
+  // 磁石の中（S → N）
+  grp.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-0.09, 0, z), new THREE.Vector3(0.09, 0, z)]), mat));
+  // 矢印（継鉄の上と下、磁石の中）
+  const cone = new THREE.ConeGeometry(0.011, 0.03, 12);
+  const cmat = new THREE.MeshBasicMaterial({ color: 0xffc04d, transparent: true, depthTest: false });
+  const arrow = (x, y, ang) => { const m = new THREE.Mesh(cone, cmat); m.position.set(x, y, z); m.rotation.z = ang; m.renderOrder = 6; grp.add(m); };
+  arrow(0, 0.198, Math.PI / 2);          // 上：左向き（反時計回り）
+  arrow(0, -0.198, Math.PI / 2);         // 下：左向き（時計回りで S へ）
+  arrow(0.15, 0, -Math.PI / 2);          // 空げきへ出ていく（右向き）
+  arrow(-0.15, 0, -Math.PI / 2);         // S 極へ入る（右向き）
+  arrow(0, 0, -Math.PI / 2);             // 磁石の中 S → N（右向き）
+  grp.children.forEach((c) => { c.renderOrder = 6; });
+  grp.userData.mats = [mat, cmat];
+  return grp;
+}
+
+async function load() {
+  try {
+    info = await (await fetch('../../models/generator/generator.json')).json();
+    info.parts.forEach((p) => partInfo.set(p.id, p));
+    const gltf = await new GLTFLoader().loadAsync('../../models/generator/generator.glb');
+    scene.add(gltf.scene);
+    rotor = gltf.scene.getObjectByName('part_rotor');
+    gltf.scene.traverse((o) => {
+      if (o.isMesh) {
+        const k = /^part_coil_([UVW])/.exec(o.name);
+        if (k) { o.material = o.material.clone(); coilMats[k[1]].push(o.material); }
+      }
+    });
+    // 固定子の文字（U・V・W は向かい合う 2 か所）
+    const ang = { U: [90, 270], V: [210, 30], W: [330, 150] };
+    for (const p of PH) for (const a of ang[p.k]) {
+      const s = label(p.k, p.col); s.position.set(0.232 * Math.cos(a * DEG), ZC + 0.232 * Math.sin(a * DEG), 0.17);
+      scene.add(s); labelSprites.push(s);
+    }
+    // 回転子の文字（N・S）と磁束の線は、回転子の子にして一緒に回す
+    for (const [t, a, c] of [['N', 0, '#e74c3c'], ['S', 180, '#3a7bd5']]) {
+      const s = label(t, c, 0.04); s.position.set(0.072 * Math.cos(a * DEG), 0.072 * Math.sin(a * DEG), 0.16);
+      rotor.add(s); labelSprites.push(s);
+    }
+    fluxGroup = makeFlux(); rotor.add(fluxGroup);
+    $('#loading').remove();
+    setCam(st.cam); applyViews(); paintAll();
+  } catch (e) {
+    console.error(e);
+    $('#loading').textContent = location.protocol === 'file:'
+      ? 'ファイルを直接開くと 3D を読み込めません。リポジトリのいちばん上で「python3 -m http.server」を動かし、http:// で開いてください。'
+      : '3D を読み込めませんでした：' + e.message;
+  }
+}
+
+/* ===== 透かす ===== */
+function applyViews() {
+  if (!rotor) return;
+  const root = scene;
+  const opac = new Map();
+  for (const [k, v] of Object.entries(VIEWS)) if (st.views[k]) v.parts.forEach((p) => opac.set(p, v.opacity));
+  root.traverse((o) => {
+    if (!o.isMesh || !o.name) return;
+    let n = o, id = null;
+    while (n && !id) { const b = baseId(n.name); if (opac.has(b) || [...Object.values(VIEWS)].some((v) => v.parts.includes(b))) id = b; n = n.parent; }
+    if (!id) return;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    for (const m of mats) {
+      if (!m.userData.v0) m.userData.v0 = { transparent: m.transparent, opacity: m.opacity, depthWrite: m.depthWrite };
+      const v0 = m.userData.v0;
+      if (opac.has(id)) { m.transparent = true; m.opacity = opac.get(id); m.depthWrite = false; }
+      else { m.transparent = v0.transparent; m.opacity = v0.opacity; m.depthWrite = v0.depthWrite; }
+      m.needsUpdate = true;
+    }
+    o.userData.ghost = opac.has(id);
+  });
+}
+
+/* ===== タップで部品の説明 ===== */
+const ray = new THREE.Raycaster();
+let down = null;
+renderer.domElement.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
+renderer.domElement.addEventListener('pointerup', (e) => {
+  if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6 || !rotor) return;
+  const r = renderer.domElement.getBoundingClientRect();
+  ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
+  const inFlux = (o) => { for (let n = o; n; n = n.parent) if (n === fluxGroup) return true; return false; };
+  const hits = ray.intersectObjects(scene.children, true).filter((h) => h.object.isMesh && !h.object.userData.ghost && h.object !== floor && !inFlux(h.object));
+  for (const h of hits) {
+    let n = h.object;
+    while (n) { const p = partInfo.get(baseId(n.name)); if (p) { showPart(p); return; } n = n.parent; }
+  }
+});
+function showPart(p) {
+  $('#partcard').innerHTML = `<h2>部品の説明：${esc(p.name)}</h2><p>${esc(p.description)}</p>${p.inspection ? `<p class="ins">点検：${esc(p.inspection)}</p>` : ''}`;
+}
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+/* ===== 波形（横軸は回転子の角度 0〜360°。2極なので 1 回転＝1 サイクル） ===== */
+const wave = $('#wave'), wg = wave.getContext('2d');
+function sizeWave() {
+  const d = Math.min(window.devicePixelRatio, 2);
+  wave.width = Math.round(wave.clientWidth * d); wave.height = Math.round(wave.clientHeight * d);
+  wg.setTransform(d, 0, 0, d, 0, 0);
+}
+function drawWave() {
+  const W = wave.clientWidth, H = wave.clientHeight;
+  if (!W) return;
+  wg.clearRect(0, 0, W, H);
+  const L = 30, R = 6, T = 6, B = 14, pw = W - L - R, ph = H - T - B;
+  const X = (deg) => L + pw * deg / 360, Y = (v) => T + ph / 2 - (v / PEAK) * (ph / 2) * 0.92;
+  wg.strokeStyle = '#334355'; wg.lineWidth = 1; wg.fillStyle = '#7f8ea0'; wg.font = '10px sans-serif';
+  for (const d of [0, 90, 180, 270, 360]) { wg.beginPath(); wg.moveTo(X(d), T); wg.lineTo(X(d), T + ph); wg.stroke(); wg.textAlign = d === 360 ? 'right' : d === 0 ? 'left' : 'center'; wg.fillText(d + '°', X(d), H - 2); }
+  wg.beginPath(); wg.moveTo(L, Y(0)); wg.lineTo(L + pw, Y(0)); wg.stroke();
+  wg.textAlign = 'right';
+  wg.fillText('+' + Math.round(PEAK), L - 3, Y(PEAK) + 3); wg.fillText('0', L - 3, Y(0) + 3); wg.fillText('−' + Math.round(PEAK), L - 3, Y(-PEAK) + 3);
+  const a = amp(), ref = a < PEAK * 0.05;            // 止まっている・ほぼ出ていないときは、定格の形を点線で
+  const aa = ref ? PEAK : a;
+  for (const p of PH) {
+    wg.strokeStyle = p.col; wg.lineWidth = ref ? 1.2 : 2.2; wg.setLineDash(ref ? [4, 4] : []); wg.globalAlpha = ref ? 0.45 : 1;
+    wg.beginPath();
+    for (let d = 0; d <= 360; d += 3) { const y = Y(eOf(p, d * DEG, aa)); d ? wg.lineTo(X(d), y) : wg.moveTo(X(d), y); }
+    wg.stroke();
+  }
+  wg.globalAlpha = 1; wg.setLineDash([]);
+  if (st.phi) {
+    wg.strokeStyle = '#ffc04d'; wg.lineWidth = 1.6; wg.setLineDash([2, 3]);
+    wg.beginPath();
+    for (let d = 0; d <= 360; d += 3) { const y = Y(PEAK * 0.9 * phiU(d * DEG)); d ? wg.lineTo(X(d), y) : wg.moveTo(X(d), y); }
+    wg.stroke(); wg.setLineDash([]);
+  }
+  // 今の位置
+  const th = ((st.theta / DEG) % 360 + 360) % 360;
+  wg.strokeStyle = '#ffffff'; wg.lineWidth = 1.2; wg.beginPath(); wg.moveTo(X(th), T); wg.lineTo(X(th), T + ph); wg.stroke();
+  for (const p of PH) { wg.fillStyle = p.col; wg.beginPath(); wg.arc(X(th), Y(eOf(p, st.theta, aa)), 4, 0, Math.PI * 2); wg.fill(); }
+  if (st.phi) { wg.fillStyle = '#ffc04d'; wg.beginPath(); wg.arc(X(th), Y(PEAK * 0.9 * phiU()), 3.5, 0, Math.PI * 2); wg.fill(); }
+}
+
+/* ===== 表示 ===== */
+function paintLegend() {
+  const a = amp(), ref = a < PEAK * 0.05;
+  const v = (p) => { const x = Math.round(eOf(p)); return (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x) + ' V'; };
+  let h = PH.map((p) => `<span><i style="background:${p.col}"></i>${p.k} ${v(p)}</span>`).join('');
+  if (st.phi) h += `<span><i style="background:#ffc04d"></i>U相の磁束</span>`;
+  h += `<span style="color:var(--mut)">相電圧の瞬時値${ref ? '（点線は定格で回したときの形）' : ''}</span>`;
+  $('#legend').innerHTML = h;
+}
+function paintRead() {
+  const n = 3000 * st.speed, f = 50 * st.speed, vl = RATED_V * st.speed * fieldEff();
+  const th = Math.round(((st.theta / DEG) % 360 + 360) % 360);
+  $('#read').innerHTML = `
+    <div>回転速度 n<b>${n.toFixed(0)} min⁻¹</b></div>
+    <div>周波数 f = P×n÷120<b>${f.toFixed(1)} Hz</b></div>
+    <div>界磁電流<b>${Math.round(st.field * 100)} %</b></div>
+    <div>線間電圧（実効値）<b>${vl.toFixed(0)} V</b></div>
+    <div>N 極の位置 θ<b>${th}°</b></div>
+    <div>極数 P<b>2 極</b></div>`;
+  let s = '';
+  if (st.speed === 0) s = '止まっていると、コイルを通る磁束が変わらないので電圧は出ません。グラフの点線は、この位置のまま定格で回したときの形です。';
+  else if (st.field === 0) s = '界磁電流が 0 なので電磁石になっていません。回っていても、残留磁気でわずか（約 6 V）しか出ません。';
+  else if (st.speed < 1) s = `回転が定格の ${Math.round(st.speed * 100)}% なので、周波数も電圧も ${Math.round(st.speed * 100)}% になります。`;
+  else if (st.field < 1) s = '界磁電流が半分なので磁束も半分。周波数は 50 Hz のままで、電圧だけ半分になります。';
+  else s = '定格運転：50 Hz・200 V。N 極が U（赤）→ V（白）→ W（青）の順にコイルの前を通ります。';
+  $('#say').textContent = s;
+}
+function paintButtons() {
+  document.querySelectorAll('[data-view]').forEach((b) => b.classList.toggle('on', b.dataset.view !== 'none' && st.views[b.dataset.view]));
+  document.querySelectorAll('[data-speed]').forEach((b) => b.classList.toggle('on', +b.dataset.speed === st.speed));
+  document.querySelectorAll('[data-field]').forEach((b) => b.classList.toggle('on', +b.dataset.field === st.field));
+  document.querySelectorAll('[data-show]').forEach((b) => b.classList.toggle('on', !!st[b.dataset.show]));
+  document.querySelectorAll('[data-cam]').forEach((b) => b.classList.toggle('on', b.dataset.cam === st.cam));
+}
+function paintAll() { paintButtons(); paintRead(); paintLegend(); }
+
+$('#views').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-view]'); if (!b) return;
+  const k = b.dataset.view;
+  if (k === 'none') { for (const v in st.views) st.views[v] = false; }
+  else st.views[k] = !st.views[k];
+  applyViews(); paintAll();
+});
+$('#speeds').addEventListener('click', (e) => { const b = e.target.closest('[data-speed]'); if (b) { st.speed = +b.dataset.speed; paintAll(); } });
+$('#fields').addEventListener('click', (e) => { const b = e.target.closest('[data-field]'); if (b) { st.field = +b.dataset.field; paintAll(); } });
+$('#shows').addEventListener('click', (e) => { const b = e.target.closest('[data-show]'); if (b) { st[b.dataset.show] = !st[b.dataset.show]; paintAll(); } });
+$('#cams').addEventListener('click', (e) => { const b = e.target.closest('[data-cam]'); if (b) { moved = false; setCam(b.dataset.cam); } });
+$('#step').addEventListener('click', () => { st.theta += 15 * DEG; paintAll(); });
+$('#zero').addEventListener('click', () => { st.theta = 0; paintAll(); });
+
+/* ===== 毎コマ ===== */
+let last = performance.now(), lastRead = 0;
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  st.theta += 2 * Math.PI * 0.5 * st.speed * dt;          // 定格で 0.5 回転/秒（実際の 1/100）
+  if (st.theta > 2 * Math.PI * 1000) st.theta -= 2 * Math.PI * 1000;
+  if (rotor) {
+    rotor.rotation.z = st.theta;
+    const a = amp();
+    for (const p of PH) {
+      const k = Math.abs(eOf(p)) / PEAK;
+      for (const m of coilMats[p.k]) { m.emissive.setHex(p.hex); m.emissiveIntensity = 0.9 * k; }
+    }
+    const showOverlay = st.views.outer;
+    labelSprites.forEach((s) => { s.visible = st.labels && showOverlay; });
+    if (fluxGroup) {
+      fluxGroup.visible = st.flux && showOverlay && fieldEff() > RESIDUAL;
+      fluxGroup.userData.mats.forEach((m) => { m.opacity = 0.35 + 0.65 * st.field; });
+    }
+  }
+  controls.update();
+  renderer.render(scene, camera);
+  drawWave();
+  if (now - lastRead > 120) { paintLegend(); if (st.speed) paintRead(); lastRead = now; }
+  requestAnimationFrame(frame);
+}
+resize(); paintAll(); load(); requestAnimationFrame(frame);
+window.__gen = { st, applyViews, paintAll, amp, eOf, get rotor() { return rotor; } };
+</script>
+</body>
+</html>
