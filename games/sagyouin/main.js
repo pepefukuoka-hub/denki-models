@@ -910,6 +910,36 @@ resize();
 // ・触っている所に黄色い輪の目印。画面の上に「いま」の字幕。寄っている間は、左上に全体の小窓（どこで作業しているか）
 const capEl = document.getElementById('nowCap');
 const pipEl = document.getElementById('pip');
+// 寄って見る視点（inspect）の補助：＋－ボタンで寄る・離れる、⟲ で元の見え方、2 回タップ（ダブルクリック）した所へ寄る
+const zoomEl = document.getElementById('zoomBtns');
+let focusGo = null, curCamGo = null, lastTap = null;
+function zoomBy(f) {
+  const off = camera.position.clone().sub(controls.target);
+  const d = THREE.MathUtils.clamp(off.length() * f, controls.minDistance, controls.maxDistance);
+  focusGo = { target: controls.target.clone(), pos: controls.target.clone().add(off.setLength(d)), t: 0 };
+}
+zoomEl.addEventListener('pointerdown', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  e.preventDefault();
+  if (b.dataset.z === 'in') zoomBy(0.6);
+  else if (b.dataset.z === 'out') zoomBy(1 / 0.6);
+  else { inspKey = null; focusGo = null; return; }
+  inspT = Math.max(inspT, 1.3);   // 最初の寄り方からやり直す
+});
+canvas.addEventListener('pointerdown', (e) => {
+  if (!curCamGo?.inspect || !e.isPrimary) return;
+  const now = performance.now();
+  if (!(lastTap && now - lastTap.t < 350 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30)) { lastTap = { t: now, x: e.clientX, y: e.clientY }; return; }
+  lastTap = null;
+  const r = canvas.getBoundingClientRect();
+  const rc = new THREE.Raycaster();
+  rc.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), camera);
+  const hit = rc.intersectObjects(scene.children, true).find((h) => h.object.visible && h.object.isMesh && !(h.object.material?.transparent && h.object.material.opacity < 0.5));
+  if (!hit) return;
+  const d = Math.min(0.4, camera.position.distanceTo(controls.target));
+  inspT = Math.max(inspT, 1.3);   // 寄っていく途中でも、そこで止めて寄る
+  focusGo = { target: hit.point.clone(), pos: hit.point.clone().add(camera.position.clone().sub(hit.point).setLength(d)), t: 0 };
+});
 const pipLabel = pipEl.querySelector('span');
 const pipCam = new THREE.PerspectiveCamera(45, 1, 0.1, 200);
 camera.layers.enable(1); pipCam.layers.enable(2);
@@ -1076,16 +1106,27 @@ function tick() {
   controls.minDistance = camGo || camSaved ? 0.12 : 2.5;   // 作業の手元を寄って見るときは近づける
   controls.maxDistance = camGo?.inspect ? 3 : 18;
   const view = workView(camGo, dt);
+  curCamGo = camGo;
+  zoomEl.hidden = !camGo?.inspect;
+  if (!camGo?.inspect) focusGo = null;
   if (camGo && camGo.inspect) {
     // 寄って見る：まず寄って、そのあとは自分で回り込み・拡大できる（ドラッグ・ピンチ・ホイール）
     if (!camSaved) camSaved = camera.position.clone().sub(controls.target);
     if (inspKey !== camGo.key) { inspKey = camGo.key; inspT = 0; }
     inspT += dt;
     if (inspT < 1.3) {
+      focusGo = null;
       camera.position.lerp(view.pos, k * 1.6);
       controls.target.lerp(camGo.target, k * 1.6);
       controls.enabled = false;
-    } else controls.enabled = true;
+    } else {
+      controls.enabled = true;
+      if (focusGo) {   // ＋－ボタン・2 回タップで寄る
+        const kf = 1 - Math.exp(-dt * 7);
+        camera.position.lerp(focusGo.pos, kf); controls.target.lerp(focusGo.target, kf);
+        if ((focusGo.t += dt) > 0.8) focusGo = null;
+      }
+    }
     camBack = 0;
   } else if (camGo) {
     inspKey = null;

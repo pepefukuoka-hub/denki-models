@@ -152,6 +152,13 @@
   /* 作業中の字幕（いま何をしているか）と、全体の小窓 */
   #nowCap { left: 50%; top: 62px; transform: translateX(-50%); max-width: min(92vw, 560px); padding: 8px 14px; border-radius: 10px; background: rgba(20,30,40,.82); color: #fff; font-size: 16px; font-weight: 700; line-height: 1.35; text-align: center; pointer-events: none; z-index: 3; }
   #pip { border: 3px solid #fff; border-radius: 10px; box-shadow: 0 3px 12px rgba(0,0,0,.35); pointer-events: none; }
+  #zoomBtns { left: 12px; bottom: 52px; display: flex; flex-direction: column; gap: 8px; }
+  #zoomBtns button { width: 48px; height: 48px; border-radius: 50%; border: 2px solid #fff; background: rgba(30, 60, 100, .82); color: #fff; font-size: 24px; font-weight: 700; line-height: 1; box-shadow: 0 2px 8px rgba(0,0,0,.3); touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer; }
+  #zoomBtns button[data-z="home"] { font-size: 20px; }
+  @media (max-width: 640px) { #zoomBtns { left: auto; right: 8px; bottom: calc(42vh + 14px); flex-direction: row; } #zoomBtns button { width: 44px; height: 44px; } }
+  #zoomBtns[hidden] { display: none; }
+  /* スマホ：カードの見出しの sticky は、3D の画面に空色の帯が出ることがあるのでやめる */
+  @media (max-width: 640px) { #bq .qh, #quest .qh { position: relative; } }
   #pip span { position: absolute; left: 4px; top: 2px; padding: 0 6px; border-radius: 6px; background: rgba(0,0,0,.55); color: #fff; font-size: 11px; font-weight: 700; }
   @media (max-width: 640px) {
     #nowCap { top: 96px; font-size: 15px; width: 92vw; }
@@ -267,6 +274,7 @@
 </div>
 <div id="nowCap" class="hud" hidden></div>
 <div id="pip" class="hud" hidden><span>全体</span></div>
+<div id="zoomBtns" class="hud" hidden><button data-z="in" title="寄る">＋</button><button data-z="out" title="離れる">－</button><button data-z="home" title="元の見え方">⟲</button></div>
 <div id="toast" class="hud"></div>
 <div id="workPanel">
   <div id="workHead">

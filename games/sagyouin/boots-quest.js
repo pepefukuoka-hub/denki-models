@@ -225,7 +225,7 @@ export function createBootsQuest(api) {
       <div class="qa bqlamps"><span class="lamp" id="bqLP">主電源</span><span class="lamp" id="bqLO">POLARITY</span><span class="lamp" id="bqLS">START</span></div>
       <details class="bqguide"${guideOpen ? ' open' : ''}><summary>🧭 操作のてびき <span id="bqGuideN"></span></summary><ol class="qcheck" id="bqGuideL"></ol></details>
       <div class="qa"><button data-act="swap" class="sub">赤青入替（電源クリップ）</button><button data-act="ff" class="sub" id="bqFF">早送り ×6</button><button data-bq="look" class="sub">${lookHv ? '👀 試験器を見る' : '👀 耐圧トランスを見る'}</button>${phone() ? `<button data-bq="btns" class="sub">${showBtns ? '🔘 ボタンをしまう' : '🔘 ボタンでも操作'}</button>` : ''}</div>
-      <p class="qlaw">主電源から加圧・1 分間・止めるまで、続けて操作できます（てびきの ▶ と黄色い輪が次の操作）。${phone() ? '試験器を直接さわれます：スイッチ・ボタンはタップ、調整器はつかんで時計回り（上に引いても）。ドラッグで回り込み、ピンチで拡大。' : '試験器は画面の 3D で直接さわれます：主電源・START・STOP・RESET・mA レンジはクリック、調整器はつかんで時計回りに回す（ホイールでも）。ドラッグで回り込み、ホイールで拡大。'}</p>
+      <p class="qlaw">主電源から加圧・1 分間・止めるまで、続けて操作できます（てびきの ▶ と黄色い輪が次の操作）。${phone() ? '寄り方：右の ＋ か、ピンチ。2 回タップした所にぐっと寄ります（⟲ で元に戻る）。スイッチ・ボタンはタップ、調整器はつかんで時計回り（上に引いても）。' : '試験器は画面の 3D で直接さわれます：主電源・START・STOP・RESET・mA レンジはクリック、調整器はつかんで時計回りに回す（ホイールでも）。寄り方：左下の ＋、ホイール、またはダブルクリックした所に寄る（⟲ で元に戻る）。ドラッグで回り込み。'}</p>
       <div class="bqctl"${phone() && !showBtns ? ' hidden' : ''}>
       <div class="qa">
         <button data-act="power" class="sub">主電源</button>
@@ -379,7 +379,7 @@ export function createBootsQuest(api) {
         if (lookHv) return { inspect: true, key: 'panel-hv', target: pt.hv, pos: pt.hv.clone().add(new THREE.Vector3(0.05, 0.75, 0.75)), mark: null,
           pipView: { target: pt.tank, pos: pt.tank.clone().add(new THREE.Vector3(0.9, 0.55, 1.1)), label: '水槽（長靴）' } };
         const mk = guideNext?.c ? ctrlPos(guideNext.c) : null;   // 目印：てびきの「次」の操作部
-        return { inspect: true, key: 'panel', target: pt.ip, pos: pt.ip.clone().add(phone() ? new THREE.Vector3(0.05, 0.85, 0.7) : new THREE.Vector3(0.05, 0.82, 0.72)), mark: mk, markScale: 0.45,
+        return { inspect: true, key: 'panel', target: pt.ip, pos: pt.ip.clone().add(phone() ? new THREE.Vector3(0.05, 0.85, 0.7) : new THREE.Vector3(0.05, 0.95, 0.9)), mark: mk, markScale: 0.45,
           pipView: { target: pt.tank, pos: pt.tank.clone().add(new THREE.Vector3(0.9, 0.55, 1.1)), label: '水槽（長靴）' } };
       }
       const c = camOf(view);
