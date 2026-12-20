@@ -208,6 +208,7 @@ export function createBootsQuest(api) {
   }
   // 手順の説明と根拠：スマホは、操作盤の手順とコードを運んでいる間は閉じておく（3D を広く見せる）。開け閉めは手順ごとに覚える
   const txtState = {};
+  let guideOpen = true;  // 操作のてびき（折りたたみ）を開いておくか
   let lookHv = false;     // 操作盤の手順で、アップにする先を耐圧トランス（mA レンジ・電流計）にするか
   let showBtns = false;   // スマホ：操作盤のボタンと調整器のスライダーを出すか（3D で直接さわれるので、ふだんはしまう）
   const phone = () => innerWidth <= 640;
@@ -215,13 +216,16 @@ export function createBootsQuest(api) {
   card.addEventListener('click', (e) => {   // 人がタップしたときだけ覚える（描き直しの open では覚えない）
     const sm = e.target.closest('details.bqtxt > summary');
     if (sm) txtState[core.step.id] = !sm.parentElement.open;
+    const gs = e.target.closest('details.bqguide > summary');
+    if (gs) guideOpen = !gs.parentElement.open;
   });
   function panelHtml() {
     return `<div class="qmeter bqm"><span>電圧計 <b id="bqV">0.0</b> V</span><span>高圧 <b id="bqKV">0.00</b> kV</span><span>充電電流 <b id="bqMA">0.00</b> mA</span><span>1 分間 <b id="bqT">0.0</b> 秒</span></div>
       <div class="bqbar"><i id="bqBar"></i></div>
       <div class="qa bqlamps"><span class="lamp" id="bqLP">主電源</span><span class="lamp" id="bqLO">POLARITY</span><span class="lamp" id="bqLS">START</span></div>
+      <details class="bqguide"${guideOpen ? ' open' : ''}><summary>🧭 操作のてびき <span id="bqGuideN"></span></summary><ol class="qcheck" id="bqGuideL"></ol></details>
       <div class="qa"><button data-act="swap" class="sub">赤青入替（電源クリップ）</button><button data-act="ff" class="sub" id="bqFF">早送り ×6</button><button data-bq="look" class="sub">${lookHv ? '👀 試験器を見る' : '👀 耐圧トランスを見る'}</button>${phone() ? `<button data-bq="btns" class="sub">${showBtns ? '🔘 ボタンをしまう' : '🔘 ボタンでも操作'}</button>` : ''}</div>
-      <p class="qlaw">${phone() ? '試験器を直接さわれます：スイッチ・ボタンはタップ、調整器はつかんで時計回り（上に引いても）。ドラッグで回り込み、ピンチで拡大。' : '試験器は画面の 3D で直接さわれます：主電源・START・STOP・RESET・mA レンジはクリック、調整器はつかんで時計回りに回す（ホイールでも）。ドラッグで回り込み、ホイールで拡大。'}</p>
+      <p class="qlaw">主電源から加圧・1 分間・止めるまで、続けて操作できます（てびきの ▶ と黄色い輪が次の操作）。${phone() ? '試験器を直接さわれます：スイッチ・ボタンはタップ、調整器はつかんで時計回り（上に引いても）。ドラッグで回り込み、ピンチで拡大。' : '試験器は画面の 3D で直接さわれます：主電源・START・STOP・RESET・mA レンジはクリック、調整器はつかんで時計回りに回す（ホイールでも）。ドラッグで回り込み、ホイールで拡大。'}</p>
       <div class="bqctl"${phone() && !showBtns ? ' hidden' : ''}>
       <div class="qa">
         <button data-act="power" class="sub">主電源</button>
@@ -242,8 +246,49 @@ export function createBootsQuest(api) {
       <div class="qa"><button data-bq="again">もう一度</button><button data-bq="quit" class="sub">終わる</button></div>`;
   }
   const $ = (id) => document.getElementById(id);
+  // 操作のてびき：いまの試験器の状態から、上から順に「済み／次／これから」を出す。c は 3D の目印にする操作部
+  function guideItems() {
+    const st = core.st, s = st.ipr, sim = core.sim, hv = core.hvNow(), v = (s.volt || 0).toFixed(0);
+    const end = sim.holdDone || !!sim.tripped, run = s.started || sim.hold > 0 || end;
+    return [
+      { t: '調整器が 0 なのを見て、主電源を入れる', c: 'ipPower', ok: s.power || end },
+      s.power && !sim.polarityOk
+        ? { t: 'POLARITY が点かない → 主電源を切って「赤青入替」、入れ直す', c: 'ipPower', ok: false }
+        : { t: 'POLARITY（電源極性）のランプが点くのを見る', c: null, ok: (s.power && sim.polarityOk) || end },
+      { t: 'RESET（1 分間のカウンタを 0 に）', c: 'ipReset', ok: run },
+      { t: 'START（START ランプが点く）', c: 'ipStart', ok: run },
+      { t: `調整器を時計回り：電圧計 75V（7,500V）までは速やかに　いま ${v}V`, c: 'ipKnob', ok: hv >= 7400 || sim.hold > 0 || end },
+      { t: `そこからは毎秒 10V くらいで 100V（10,000V）まで　いま ${v}V`, c: 'ipKnob', ok: sim.hold > 0 || end },
+      { t: sim.tripped ? '遮断して止まりました（加圧おわり）' : `100V のまま 1 分間。小窓で長靴を見る　あと ${Math.max(0, 60 - sim.hold).toFixed(0)} 秒`, c: null, ok: end },
+      { t: '調整器をゆっくり 0 に戻す', c: 'ipKnob', ok: end && s.knob === 0 },
+      { t: 'STOP', c: 'ipStop', ok: end && s.knob === 0 && !s.started },
+      { t: '主電源を切る', c: 'ipPower', ok: end && !s.power && !s.started },
+    ];
+  }
+  const CTRL_ACT = { ipPower: 'power', ipReset: 'reset', ipStart: 'start', ipStop: 'stop' };
+  let guideHtml = '', guideNext = null;
+  const ctrlObj = {};
+  function ctrlPos(id) {
+    if (!ctrlObj[id]) api.area.root.traverse((o) => { const c = o.userData.rtControl; if (c && c.hit.id === id && !ctrlObj[id]) ctrlObj[id] = o; });
+    return ctrlObj[id] ? ctrlObj[id].getWorldPosition(new THREE.Vector3()) : null;
+  }
+  function guide() {
+    const it = guideItems(), n = it.findIndex((x) => !x.ok);
+    guideNext = n < 0 ? null : it[n];
+    const h = it.map((x, i) => `<li class="${x.ok ? 'ok' : i === n ? 'now' : ''}">${x.ok ? '✔' : i === n ? '▶' : '・'} ${esc(x.t)}</li>`).join('');
+    if (h !== guideHtml) {
+      guideHtml = h; const l = $('bqGuideL'); if (l) l.innerHTML = h;
+      const nn = $('bqGuideN'); if (nn) nn.textContent = guideNext ? '— 次：' + guideNext.t.split('　')[0] : '— 加圧の操作はおわり';
+      card.querySelectorAll('button.hint').forEach((b) => b.classList.remove('hint'));
+      const a = guideNext && CTRL_ACT[guideNext.c];
+      if (a) card.querySelector(`button[data-act="${a}"]`)?.classList.add('hint');
+      card.querySelector('.bqknob')?.classList.toggle('hint', guideNext?.c === 'ipKnob');
+    }
+  }
   function meters() {
     if (!active || !core.step.panel) return;
+    if ($('bqGuideL') && !$('bqGuideL').firstChild) guideHtml = '';
+    guide();
     const st = core.st, s = st.ipr, sim = core.sim, hv = core.hvNow();
     const set = (id, v) => { const e = $(id); if (e) e.textContent = v; };
     set('bqV', (s.volt || 0).toFixed(1)); set('bqKV', (hv / 1000).toFixed(2)); set('bqMA', (st.mA || 0).toFixed(2));
@@ -333,7 +378,8 @@ export function createBootsQuest(api) {
         const pt = api.area.rig.points();
         if (lookHv) return { inspect: true, key: 'panel-hv', target: pt.hv, pos: pt.hv.clone().add(new THREE.Vector3(0.05, 0.75, 0.75)), mark: null,
           pipView: { target: pt.tank, pos: pt.tank.clone().add(new THREE.Vector3(0.9, 0.55, 1.1)), label: '水槽（長靴）' } };
-        return { inspect: true, key: 'panel', target: pt.ip, pos: pt.ip.clone().add(phone() ? new THREE.Vector3(0.05, 0.85, 0.7) : new THREE.Vector3(0.05, 0.82, 0.72)), mark: null,
+        const mk = guideNext?.c ? ctrlPos(guideNext.c) : null;   // 目印：てびきの「次」の操作部
+        return { inspect: true, key: 'panel', target: pt.ip, pos: pt.ip.clone().add(phone() ? new THREE.Vector3(0.05, 0.85, 0.7) : new THREE.Vector3(0.05, 0.82, 0.72)), mark: mk, markScale: 0.45,
           pipView: { target: pt.tank, pos: pt.tank.clone().add(new THREE.Vector3(0.9, 0.55, 1.1)), label: '水槽（長靴）' } };
       }
       const c = camOf(view);

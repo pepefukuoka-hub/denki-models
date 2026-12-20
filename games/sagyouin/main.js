@@ -997,7 +997,7 @@ function renderPip(camGo, dt) {
   const tg = mk || camGo.target;
   const pulse = 1 + 0.15 * Math.sin(t * 6);
   markMain.visible = markPip.visible = !!mk;
-  if (mk) { markMain.position.copy(mk); markMain.scale.setScalar(0.16 * pulse * Math.max(0.6, camera.position.distanceTo(mk) / 1.5)); markMain.material.opacity = 0.8; }
+  if (mk) { markMain.position.copy(mk); markMain.scale.setScalar(0.16 * (camGo.markScale ?? 1) * pulse * Math.max(0.6, camera.position.distanceTo(mk) / 1.5)); markMain.material.opacity = 0.8; }
   // 全体の小窓：作業員さんと見ている所が両方入るように、少し上から
   const W = innerWidth, H = innerHeight, size = Math.round(Math.min(W, H) * (W <= 640 ? 0.34 : 0.22));
   const pv = camGo.pipView;
@@ -1013,7 +1013,7 @@ function renderPip(camGo, dt) {
     dir.normalize();
     pipCam.position.copy(mid).addScaledVector(dir, span * 1.6).add(new THREE.Vector3(0, span * 0.9, 0));
     pipCam.lookAt(mid);
-    if (mk) { markPip.position.copy(mk); markPip.scale.setScalar(span * 0.16 * pulse); }
+    if (mk) { markPip.position.copy(mk); markPip.scale.setScalar(span * 0.16 * (camGo.markScale ?? 1) * pulse); }
   }
   const x = 8, top = W <= 640 ? 100 + (capEl.hidden ? 0 : capEl.offsetHeight + 8) : 110;   // スマホは字幕の下
   pipEl.hidden = false;

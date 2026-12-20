@@ -109,6 +109,13 @@
   #bq .bqknob .qa button { padding: 8px 12px; }
   #bq details { margin: 4px 12px 10px; font-size: 13px; }
   #bq details.bqtxt { margin: 8px 12px 4px; font-size: inherit; }
+  #bq details.bqguide { margin: 6px 12px; background: #f4f8ff; border: 1px solid #cfe0f5; border-radius: 10px; padding: 6px 8px; }
+  #bq details.bqguide summary { cursor: pointer; font-weight: 700; }
+  #bq details.bqguide summary span { font-weight: 400; color: #6b3d00; }
+  #bq details.bqguide .qcheck { margin: 4px 0 0; }
+  #bq button.hint, #bq .bqknob.hint { box-shadow: 0 0 0 3px #ffd400; animation: bqhint 1s ease-in-out infinite alternate; }
+  #bq .bqknob.hint { border-radius: 8px; }
+  @keyframes bqhint { from { box-shadow: 0 0 0 2px #ffd400; } to { box-shadow: 0 0 0 5px rgba(255, 212, 0, .45); } }
   #bq details.bqtxt summary { cursor: pointer; }
   #bq details.bqtxt p { margin: 6px 0 0; }
   #bq details.bqtxt .qlaw { margin: 6px 0 0; padding: 0; }
