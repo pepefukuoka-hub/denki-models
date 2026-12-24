@@ -999,15 +999,18 @@ function setFade(w, on) {
   });
 }
 function fadeOccluders(camGo) {
-  const tg = camGo ? camGo.target : null, c = camera.position;
+  // 寄って見る視点は、回り込み・拡大で見る所が動くので controls.target で。手前の腕もふさぐので、少し広めに
+  const insp = !!camGo?.inspect;
+  const tg = camGo ? (insp ? controls.target : camGo.target) : null, c = camera.position;
   const line = tg ? new THREE.Line3(c, tg) : null, len = tg ? c.distanceTo(tg) : 0;
+  const near = insp ? 0.55 : 0.42, close = insp ? 1.0 : 0.75;
   for (const w of workers) {
     let hide = false;
-    if (line) for (const h of [0.9, 1.4, 1.8]) {
+    if (line) for (const h of insp ? [0.9, 1.15, 1.4, 1.8] : [0.9, 1.4, 1.8]) {
       tmpA.copy(w.root.position).y += h;
       line.closestPointToPoint(tmpA, true, segPt);
-      if (segPt.distanceTo(tmpA) < 0.42 && c.distanceTo(segPt) < len - 0.15) { hide = true; break; }
-      if (c.distanceTo(tmpA) < 0.75) { hide = true; break; }   // カメラのすぐそば（手や頭が画面いっぱいに入る）
+      if (segPt.distanceTo(tmpA) < near && c.distanceTo(segPt) < len - 0.15) { hide = true; break; }
+      if (c.distanceTo(tmpA) < close) { hide = true; break; }   // カメラのすぐそば（手や頭が画面いっぱいに入る）
     }
     setFade(w, hide);
   }

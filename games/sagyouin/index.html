@@ -61,9 +61,10 @@
   #quest .qcheck li.ok { color: #1b7a3a; }
   #quest .qcheck li.now { background: #fff3d6; color: #6b3d00; font-weight: 700; }
   #bqBtn { border: 0; background: #ff8a00; color: #fff; border-radius: 10px; padding: 8px 12px; font-size: 14px; font-weight: 700; cursor: pointer; }
-  #bq { position: fixed; z-index: 4; top: 72px; right: 10px; width: min(440px, 94vw); max-height: calc(100vh - 90px); overflow: auto; background: rgba(255,255,255,.96); border-radius: 14px; box-shadow: 0 4px 20px rgba(0,0,0,.25); font-size: 14px; line-height: 1.6; }
+  #bq { position: fixed; z-index: 4; top: 72px; right: 10px; width: min(440px, 94vw); max-height: calc(100vh - 90px); overflow: hidden; display: flex; flex-direction: column; background: rgba(255,255,255,.96); border-radius: 14px; box-shadow: 0 4px 20px rgba(0,0,0,.25); font-size: 14px; line-height: 1.6; }
+  #bq .bqbody { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
   #bq[hidden] { display: none; }
-  #bq .qh { position: sticky; top: 0; display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: #ff8a00; color: #fff; }
+  #bq .qh { flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: #ff8a00; color: #fff; }
   #bq .qh span { font-size: 12px; opacity: .9; }
   #bq .qh b { flex: 1; }
   #bq .qh button { border: 0; background: rgba(255,255,255,.3); color: #fff; border-radius: 6px; padding: 2px 8px; cursor: pointer; }
@@ -157,8 +158,8 @@
   #zoomBtns button[data-z="home"] { font-size: 20px; }
   @media (max-width: 640px) { #zoomBtns { left: auto; right: 8px; bottom: calc(42vh + 14px); flex-direction: row; } #zoomBtns button { width: 44px; height: 44px; } }
   #zoomBtns[hidden] { display: none; }
-  /* スマホ：カードの見出しの sticky は、3D の画面に空色の帯が出ることがあるのでやめる */
-  @media (max-width: 640px) { #bq .qh, #quest .qh { position: relative; } }
+  /* スマホ：かんたん試験のカード見出しの sticky は、3D の画面に空色の帯が出ることがあるのでやめる（長靴のカードは見出しを外に出して、中だけスクロール） */
+  @media (max-width: 640px) { #quest .qh { position: relative; } }
   #pip span { position: absolute; left: 4px; top: 2px; padding: 0 6px; border-radius: 6px; background: rgba(0,0,0,.55); color: #fff; font-size: 11px; font-weight: 700; }
   @media (max-width: 640px) {
     #nowCap { top: 96px; font-size: 15px; width: 92vw; }

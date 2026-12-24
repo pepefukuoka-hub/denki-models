@@ -167,7 +167,9 @@ function act(a) {
 }
 function knob(v) {
   if (!STEPS[stepIdx].panel) { say('いまは操作盤を使う手順ではありません。手順を先に進めます。', 'warn'); return false; }
-  st.ipr.knob = Math.max(0, Math.min(100, v)); return true;
+  v = Math.max(0, Math.min(100, v));
+  st.ipr.knob = v < 0.5 ? 0 : v;   // 0 のそば（目盛で 0 に見える所）は 0 にする。わずかに残って主電源が切れない、をなくす
+  return true;
 }
 let last = null;
 function tick(now) {

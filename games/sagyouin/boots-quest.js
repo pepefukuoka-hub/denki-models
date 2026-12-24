@@ -137,6 +137,13 @@ export function createBootsQuest(api) {
     const c = drag.center, r = api.canvas.getBoundingClientRect();
     return Math.atan2(e.clientY - r.top - c.y, e.clientX - r.left - c.x) * 180 / Math.PI;
   };
+  function knobRadiusPx(obj) {   // 調整器のつまみが画面で何 px に見えているか（半径）
+    const b = new THREE.Box3().setFromObject(obj), r = api.canvas.getBoundingClientRect();
+    const c = b.getCenter(new THREE.Vector3()), rad = b.getSize(new THREE.Vector3()).length() / 2 * 0.6;
+    const right = new THREE.Vector3(1, 0, 0).applyQuaternion(api.camera.quaternion).multiplyScalar(rad).add(c);
+    const p0 = c.project(api.camera), p1 = right.project(api.camera);
+    return Math.hypot((p1.x - p0.x) / 2 * r.width, (p1.y - p0.y) / 2 * r.height);
+  }
   function screenOf(obj) {
     const v = obj.getWorldPosition(new THREE.Vector3()).project(api.camera), r = api.canvas.getBoundingClientRect();
     return { x: (v.x + 1) / 2 * r.width, y: (1 - v.y) / 2 * r.height };
@@ -148,7 +155,8 @@ export function createBootsQuest(api) {
     snd.resume();
     if (c.id === 'ipKnob') {
       drag = { id: e.pointerId, center: screenOf(c.obj) };
-      drag.a = knobAngle(e); drag.x = e.clientX; drag.y = e.clientY; drag.far = false;
+      drag.a = knobAngle(e); drag.x = e.clientX; drag.y = e.clientY;
+            drag.rad = knobRadiusPx(c.obj);
       api.canvas.setPointerCapture(e.pointerId);
       follow = true;
       return;
@@ -162,10 +170,15 @@ export function createBootsQuest(api) {
       // 中心から離れていれば回す角度で、近ければ上・右へ引いた量で（小さく見えていても回せるように）
       const r = api.canvas.getBoundingClientRect(), rx = e.clientX - r.left - drag.center.x, ry = e.clientY - r.top - drag.center.y;
       const a = knobAngle(e);
-      let dk;
-      if (Math.hypot(rx, ry) > 24 && drag.far) { let d = a - drag.a; d = ((d + 540) % 360) - 180; dk = d / 2.8; }   // 時計回りで上がる。280° で 0→100%
-      else dk = ((e.clientX - drag.x) - (e.clientY - drag.y)) * 0.25;
-      drag.far = Math.hypot(rx, ry) > 24;
+      // 指の動きが、つまみのまわりを回る向きなら「回した角度」で（時計回りで上がる。280° で 0→100%）、
+      // そうでなければ（中心のそば・まっすぐ引く）「上・右へ引いた量」で（4px で 1%）。小さく見えていても回せるように
+      const mx = e.clientX - drag.x, my = e.clientY - drag.y, rr = Math.hypot(rx, ry);
+      let dk = (mx - my) * 0.25;
+      if (rr > Math.max(22, drag.rad * 0.6)) {
+        const tx = -ry / rr, ty = rx / rr;   // 時計回りの向き（画面は y が下向き）
+        const along = mx * tx + my * ty, radial = (mx * rx + my * ry) / rr;
+        if (Math.abs(along) > Math.abs(radial)) { let d = a - drag.a; d = ((d + 540) % 360) - 180; dk = d / 2.8; }
+      }
       drag.a = a; drag.x = e.clientX; drag.y = e.clientY;
       core.knob(Math.max(0, Math.min(100, core.st.ipr.knob + dk)));   // 調整器は 280° で 0→100%
       meters();
@@ -194,15 +207,17 @@ export function createBootsQuest(api) {
   function paint() {
     const s = core.step, st = core.st, sim = core.sim, r = core.result();
     const steps = core.STEPS.map((x, i) => `<li class="${i < core.stepIdx ? 'ok' : i === core.stepIdx ? 'now' : ''}">${esc(x.title)}</li>`).join('');
+    const keep = card.querySelector('.bqbody')?.scrollTop || 0;   // 描き直しても、読んでいた位置のまま
     card.innerHTML = `<div class="qh"><b>🥾 長靴の耐電圧試験</b>
         <select id="bqMode" title="練習：毎回合格する長靴／訓練：不良品や逆極性がまざる"><option value="practice"${train ? '' : ' selected'}>練習</option><option value="training"${train ? ' selected' : ''}>訓練</option></select>
-        <button data-bq="cam">${follow ? '🎥 自由に見る' : '🎥 手元を見る'}</button><button data-bq="quit">やめる</button></div>
+        <button data-bq="cam">${follow ? '🎥 自由に見る' : '🎥 手元を見る'}</button><button data-bq="quit">やめる</button></div><div class="bqbody">
       <details class="bqtxt"${txtOpen(s) ? ' open' : ''}><summary><b>${esc(s.title)}</b></summary><p>${esc(s.text)}</p><p class="qlaw">根拠：${esc(s.basis)}</p></details>
       ${s.do ? `<div class="qa">${s.do.map((d, i) => `<button data-do="${i}"${job ? ' disabled' : ''}>${esc(d.label)}</button>`).join('')}</div>` : ''}
       ${s.panel ? panelHtml() : ''}
       ${msg.t ? `<p class="bqmsg ${msg.cls}">${esc(msg.t)}</p>` : ''}
       ${r ? resultHtml(r) : ''}
-      <details><summary>手順（${core.stepIdx + 1}/${core.STEPS.length}）</summary><ul class="qcheck">${steps}</ul></details>`;
+      <details><summary>手順（${core.stepIdx + 1}/${core.STEPS.length}）</summary><ul class="qcheck">${steps}</ul></details></div>`;
+    card.querySelector('.bqbody').scrollTop = keep;
     void st; void sim;
     meters();
   }
