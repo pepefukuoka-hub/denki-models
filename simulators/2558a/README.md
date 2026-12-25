@@ -5,7 +5,7 @@
 
 ## できること
 
-- 3D の 2558A（`models/2558a/2558a.glb`）と、架空の盤用計器・リード
+- 3D の 2558A（`models/2558a/2558a.glb`）と、架空の 110角 盤用計器（`models/panel-meter/panel-meter.glb`）・リード
 - 2558A の操作：POWER、FREQUENCY、RANGE、主設定ダイヤル 1〜4、出力分割 n/m、偏差ダイヤル 1・2、PRESET、OUTPUT
   - 出力 ＝ 主設定 × n/m −（主設定 × 偏差）（カタログ Bulletin 2558A-01JA の式）
   - 出力中にレンジを変えると出力が切れる。主設定はレンジに対する割合のまま（取扱説明書 5.3）
@@ -24,7 +24,7 @@
 |---|---|
 | `sim.js` | 2558A と計器の動き（状態 `S`）。画面と 3D はここを読むだけ |
 | `app.js` | 操作盤・拡大鏡・いまやること・記録表 |
-| `view3d.js` | 3D。表示窓は Canvas の板を重ねて描く。つまみ・スイッチは部品の名前で回す |
+| `view3d.js` | 3D。表示窓は Canvas の板を重ねて描く。つまみ・スイッチ・計器の指針は部品の名前で回す |
 
 ## モデルとの約束（`tools/build_2558a.py`）
 
@@ -37,6 +37,14 @@
 | `part_switch_output`・`part_switch_preset` | ローカル X まわりに倒す。作ったときは 14°（OFF） |
 | `part_display_*` | 表示窓のガラス。この大きさで Canvas の板を重ねる（ガラスは隠す） |
 | `part_led_*`、`part_button_power`、`port_voltage_*`・`port_current_*` | ランプ、電源ボタン、リードの出どころ |
+
+計器（`tools/build_panel_meter.py` → `models/panel-meter/`）
+
+| 部品名 | 使い方 |
+|---|---|
+| `part_needle` | 指針。原点が軸。glTF のローカル Z（目盛り板に垂直）まわりに、0 で +45°、最大目盛りで −45° 回す |
+| `part_scale` | 目盛り板。模型は電流計 0〜5A の画像。電圧計のときは `textures/scale_150v.png` に差し替える（flipY は false） |
+| `port_hi`・`port_lo` | 台の前の端子の頭。リードの行き先 |
 
 ## 根拠
 

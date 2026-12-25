@@ -3,7 +3,7 @@
 //   ・2558A のつまみ・スイッチ・ランプ・表示は sim.js の状態（S）を毎コマ読んで動かす
 //   ・表示窓の数字は、窓の上に Canvas の板を重ねて描く（印刷の数字を隠す）
 //   ・部品をクリック（タップ）すると onPick、つまみの上でホイールを回すと onWheel
-//   ・計器は Three.js で作る（架空の盤用計器、110mm 角）
+//   ・計器は models/panel-meter/panel-meter.glb（架空の 110角 盤用計器）。指針 part_needle を回し、目盛り板の画像を計器ごとに差し替える
 // =============================================================
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -24,7 +24,11 @@ const STEP = 22.5;
 const SEG = '#ff3a22', SEG_DIM = '#3a1210', INK = '#e8e8e8', LED_OFF = '#3a3a3a';
 
 export async function initView(host, { onPick, onWheel } = {}) {
-  const gltf = await new GLTFLoader().loadAsync('../../models/2558a/2558a.glb');
+  const loader = new GLTFLoader();
+  const [gltf, pm] = await Promise.all([
+    loader.loadAsync('../../models/2558a/2558a.glb'),
+    loader.loadAsync('../../models/panel-meter/panel-meter.glb'),
+  ]);
   const canvasHost = host.querySelector('.stage-canvas');
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -87,88 +91,33 @@ export async function initView(host, { onPick, onWheel } = {}) {
     m.emissiveIntensity = on ? 1.6 : 0;
   };
 
-  // ---- 計器（被試験器）と台 ----
+  // ---- 計器（被試験器）：models/panel-meter/panel-meter.glb（110角の盤用計器を試験台に付けたもの） ----
   const meterG = new THREE.Group();
   meterG.position.set(0.40, 0, 0.16);
   meterG.rotation.y = -14 * DEG;
   scene.add(meterG);
-  const gray = new THREE.MeshStandardMaterial({ color: '#8c9399', roughness: 0.6 });
-  const black = new THREE.MeshStandardMaterial({ color: '#151515', roughness: 0.45 });
-  const base = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.035, 0.12), gray);
-  base.position.set(0, 0.0175, 0);
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 0.05), black);
-  body.position.set(0, 0.035 + 0.058, -0.01);
-  meterG.add(base, body);
-  const faceCv = document.createElement('canvas');
-  faceCv.width = faceCv.height = 1024;
-  const faceTex = new THREE.CanvasTexture(faceCv);
-  faceTex.colorSpace = THREE.SRGBColorSpace;
-  faceTex.anisotropy = 8;
-  const face = new THREE.Mesh(new THREE.PlaneGeometry(0.096, 0.096), new THREE.MeshStandardMaterial({ map: faceTex, roughness: 0.6 }));
-  face.position.set(0, 0.093, 0.0155);
-  face.name = 'meter_face';
-  meterG.add(face);
-  const cover = new THREE.Mesh(new THREE.PlaneGeometry(0.098, 0.098), new THREE.MeshPhysicalMaterial({ color: '#ffffff', transparent: true, opacity: 0.08, roughness: 0.05 }));
-  cover.position.set(0, 0.093, 0.0175);
-  meterG.add(cover);
-  const PIV = new THREE.Vector3(0, 0.093 - 0.035, 0.0162);   // 針の軸
-  const needleG = new THREE.Group();
-  needleG.position.copy(PIV);
-  const needle = new THREE.Mesh(new THREE.BoxGeometry(0.0008, 0.052, 0.0004), new THREE.MeshStandardMaterial({ color: '#111', roughness: 0.5 }));
-  needle.position.y = 0.026 + 0.002;
-  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.002, 20), black);
-  hub.rotation.x = Math.PI / 2;
-  needleG.add(needle, hub);
-  meterG.add(needleG);
-  // 計器の端子（台の前。赤＝k・＋、黒＝l・−）
-  const termPos = {};
-  for (const [k, x, col] of [['hi', 0.03, '#c3201b'], ['lo', -0.03, '#151515']]) {
-    const t = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.012, 20), new THREE.MeshStandardMaterial({ color: col, roughness: 0.4 }));
-    t.rotation.x = Math.PI / 2;
-    t.position.set(x, 0.018, 0.066);
-    t.name = `meter_terminal_${k}`;
-    meterG.add(t);
-    termPos[k] = new THREE.Vector3(x, 0.018, 0.072);
-  }
+  meterG.add(pm.scene);
+  const PM = {};
+  pm.scene.traverse((o) => { if (o.name) PM[o.name] = o; o.userData.meter = true; });
+  const needleQ0 = PM.part_needle.quaternion.clone();
+  const AXIS_Z = new THREE.Vector3(0, 0, 1);   // 指針は前後の軸（Blender の -Y → glTF の +Z）まわり
+  // 目盛り板：模型には電流計 0〜5A の画像が入っている。電圧計にするときは 0〜150V の画像に差し替える
+  const scaleMat = PM.part_scale.material;
+  const scaleTex = { A5: scaleMat.map, V150: null };
+  new THREE.TextureLoader().load('../../models/panel-meter/textures/scale_150v.png', (t) => {
+    t.flipY = false;                          // glTF の UV に合わせる
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 8;
+    scaleTex.V150 = t;
+    faceFor = '';
+  });
   let faceFor = '';
-  const meterParts = [base, body, face, ...meterG.children];
-  meterParts.forEach((o) => { o.userData.meter = true; });
-
   function drawFace() {
-    const mt = meter();
-    if (faceFor === mt.id) return;
-    faceFor = mt.id;
-    const c = faceCv.getContext('2d'), W = 1024;
-    c.fillStyle = '#f7f5ee'; c.fillRect(0, 0, W, W);
-    const s = W / 96;                     // mm → px
-    const cx = W / 2, cy = (48 + 35) * s;  // 軸（顔の中心から 35mm 下）
-    const R = 50 * s;
-    const ang = (f) => (-90 + (f - 0.5) * 90) * DEG;
-    c.strokeStyle = '#111'; c.lineWidth = 3;
-    c.beginPath(); c.arc(cx, cy, R, ang(0), ang(1)); c.stroke();
-    c.strokeStyle = '#b9c0c6'; c.lineWidth = 7;           // ミラー
-    c.beginPath(); c.arc(cx, cy, R - 6 * s, ang(0), ang(1)); c.stroke();
-    const n = Math.round(mt.fs / mt.minor);
-    for (let i = 0; i <= n; i++) {
-      const v = i * mt.minor, f = v / mt.fs, a = ang(f);
-      const major = mt.majors.some((m) => Math.abs(m - v) < 1e-9);
-      const mid = Math.abs(v / mt.sub - Math.round(v / mt.sub)) < 1e-9;
-      const L = (major ? 7 : mid ? 4.5 : 2.8) * s;
-      c.strokeStyle = '#111'; c.lineWidth = major ? 4 : 2.2;
-      c.beginPath(); c.moveTo(cx + R * Math.cos(a), cy + R * Math.sin(a));
-      c.lineTo(cx + (R + L) * Math.cos(a), cy + (R + L) * Math.sin(a)); c.stroke();
-      if (major) {
-        c.fillStyle = '#111'; c.font = `bold ${6.2 * s}px Helvetica, Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
-        c.fillText(String(v), cx + (R + 11 * s) * Math.cos(a), cy + (R + 11 * s) * Math.sin(a));
-      }
-    }
-    c.fillStyle = '#111'; c.textAlign = 'center';
-    c.font = `bold ${15 * s}px Helvetica, Arial, sans-serif`; c.fillText(mt.unit, cx, cy - 22 * s);
-    c.font = `${4.2 * s}px Helvetica, Arial, sans-serif`;
-    c.fillText(`AC  ${mt.cls}  60Hz`, cx, cy - 11 * s);
-    c.font = `${3.6 * s}px "Hiragino Sans", sans-serif`;
-    c.fillText("練習用（架空の計器）", cx, cy - 6 * s);
-    faceTex.needsUpdate = true;
+    const id = meter().id;
+    if (faceFor === id || !scaleTex[id]) return;
+    faceFor = id;
+    scaleMat.map = scaleTex[id];
+    scaleMat.needsUpdate = true;
   }
 
   // ---- リード ----
@@ -186,10 +135,10 @@ export async function initView(host, { onPick, onWheel } = {}) {
       const port = N[`port_${kind}_${k}`];
       if (!port) continue;
       const a = port.getWorldPosition(new THREE.Vector3());
-      const b = meterG.localToWorld(termPos[k].clone());
+      const b = PM[`port_${k}`].getWorldPosition(new THREE.Vector3());   // 台の前の端子の頭
       const pts = [a, a.clone().add(new THREE.Vector3(0, -0.01, 0.05)),
         new THREE.Vector3((a.x + b.x) / 2, 0.006, Math.max(a.z, b.z) + 0.09 + (k === 'hi' ? 0.015 : 0)),
-        b.clone().add(new THREE.Vector3(0, -0.005, 0.05)), b];
+        b.clone().add(new THREE.Vector3(0, -0.004, 0.05)), b.clone().add(new THREE.Vector3(0, 0.004, 0.012)), b];   // 前から低く入れる（目盛りにかぶらない）
       const geo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 64, kind === 'current' ? 0.0035 : 0.0025, 10, false);
       const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: col, roughness: 0.5 }));
       m.name = 'lead';
@@ -215,7 +164,7 @@ export async function initView(host, { onPick, onWheel } = {}) {
   const VIEWS = {
     home: { pos: camera.position.clone(), target: controls.target.clone() },
     panel: { pos: new THREE.Vector3(-0.02, 0.12, 0.72), target: new THREE.Vector3(-0.02, 0.085, 0.2) },
-    meter: { pos: meterG.localToWorld(new THREE.Vector3(0, 0.1, 0.3)), target: meterG.localToWorld(new THREE.Vector3(0, 0.09, 0.0)) },
+    meter: { pos: meterG.localToWorld(new THREE.Vector3(0, 0.17, 0.27)), target: meterG.localToWorld(new THREE.Vector3(0, 0.08, 0.0)) },
   };
   function go(name) {
     const v = VIEWS[name], k = Math.max(1, 2.0 / camera.aspect);
@@ -288,7 +237,7 @@ export async function initView(host, { onPick, onWheel } = {}) {
     setLed('part_led_output__on', on && S.output, '#38e05a');
     setLed('part_led_output__off', on && !S.output, '#38e05a');
     setLed('part_led_lo_to_earth', on, '#38e05a');
-    needleG.rotation.z = (0.5 - S.needle) * 90 * DEG;
+    PM.part_needle.quaternion.copy(needleQ0).multiply(new THREE.Quaternion().setFromAxisAngle(AXIS_Z, (0.5 - S.needle) * 90 * DEG));
   }
 
   // ---- 表示窓 ----

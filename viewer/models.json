@@ -31,6 +31,12 @@
       "glb": "../models/2558a/2558a.glb"
     },
     {
+      "id": "panel-meter",
+      "name": "110角 盤用指示計器（交流電流計 0〜5A・練習用）",
+      "json": "../models/panel-meter/panel-meter.json",
+      "glb": "../models/panel-meter/panel-meter.glb"
+    },
+    {
       "id": "cubicle",
       "name": "屋外キュービクル（PF・S形）",
       "json": "../models/cubicle/cubicle.json",
