@@ -103,8 +103,42 @@ export function createBootsQuest(api) {
       }
     }
   }
+  // 区画の向きに合わせたベクトル（区画のローカル座標 → ワールドの向き）
+  const localV = (x, y, z) => new THREE.Vector3(x, y, z).applyQuaternion(api.area.root.getWorldQuaternion(new THREE.Quaternion()));
+  // 吊るす：床に立てた長靴を持ち上げて水槽へ運び、上から下ろして支持棒に吊るす
+  function startHang() {
+    const pt = api.area.rig.points();
+    job = { kind: 'hang', i: 0, a: pt.bootsFloor.clone().add(new THREE.Vector3(0, 0.25, 0)), b: pt.bootsHung.clone().add(new THREE.Vector3(0, pt.bootTop, 0)), pt, phase: 'go1', t: 0 };
+    view = 'tank';
+    api.hold(standFor(job.a));
+    msg = { t: '長靴を取りに行きます', cls: '' };
+    paint();
+    return true;
+  }
+  function stepHang() {
+    const rig = api.area.rig, pt = job.pt, h = api.hand(), p = api.playerPos();
+    const carryO = h.clone().add(new THREE.Vector3(0, -pt.bootTop - 0.02, 0));   // 口のあたり（吊りひも）を手に持つ
+    const near = (q) => { const g = standFor(q).stand; return Math.hypot(p.x - g.x, p.z - g.z) < 0.14; };
+    const ease = (k) => k * k * (3 - 2 * k);
+    if (job.phase === 'go1') {
+      if (near(job.a) || job.t > 10) { job.phase = 'pick'; job.t = 0; msg = { t: '長靴を持ち上げます', cls: '' }; paint(); }
+    } else if (job.phase === 'pick') {
+      const k = ease(Math.min(1, job.t / 0.7)); rig.bootsAt(pt.bootsFloor.clone().lerp(carryO, k));
+      if (k >= 1) { job.phase = 'go2'; job.t = 0; api.hold(standFor(job.b)); msg = { t: '水槽へ運びます', cls: '' }; paint(); }
+    } else if (job.phase === 'go2') {
+      rig.bootsAt(carryO);
+      if (near(job.b) || job.t > 12) { job.phase = 'lower'; job.t = 0; job.from = carryO.clone(); msg = { t: '上から下ろして、吊りひもを支持棒に掛けます', cls: '' }; paint(); }
+    } else if (job.phase === 'lower') {
+      // 水槽のふちを越えるよう、いったん上げてから真上へ、そこから下ろす
+      const k = Math.min(1, job.t / 1.4), over = pt.bootsHung.clone().add(new THREE.Vector3(0, 0.45, 0));
+      const q = k < 0.5 ? job.from.clone().lerp(over, ease(k / 0.5)) : over.clone().lerp(pt.bootsHung, ease((k - 0.5) / 0.5));
+      rig.bootsAt(q);
+      if (k >= 1) { job = null; rig.bootsAt(null); core.do(0); msg = { t: '', cls: '' }; paint(); }
+    }
+  }
   function startJob(i) {
     if (core.step.id === 'disch' && i === 0) return startDisch();
+    if (core.step.id === 'water' && i === 0 && core.st.boots !== true) return startHang();
     const s = core.step, key = CORD_OF[s.id]?.[i];
     if (!key || job) return false;
     const st = core.st;
@@ -121,7 +155,7 @@ export function createBootsQuest(api) {
     paint();
     return true;
   }
-  function cancelJob() { if (job?.kind === 'disch') api.area.rig.rodAt(null); job = null; showCarry(null); }
+  function cancelJob() { if (job?.kind === 'disch') api.area.rig.rodAt(null); if (job?.kind === 'hang') api.area.rig.bootsAt(null); job = null; showCarry(null); }
   function showCarry(pts) {
     if (carry) { api.area.root.remove(carry); carry.geometry.dispose(); carry = null; }
     if (!pts) return;
@@ -133,6 +167,7 @@ export function createBootsQuest(api) {
     if (!job) return;
     job.t += dt;
     if (job.kind === 'disch') return stepDisch(dt);
+    if (job.kind === 'hang') return stepHang();
     const p = api.playerPos();
     const at = (pt) => { const g = standFor(pt).stand; return Math.hypot(p.x - g.x, p.z - g.z) < 0.14; };
     if (job.phase === 'go1' && (at(job.a) || job.t > 10)) { job.phase = 'plug1'; job.t = 0; }
@@ -464,12 +499,20 @@ export function createBootsQuest(api) {
         return { inspect: true, key: 'panel', target: pt.ip, pos: pt.ip.clone().add(phone() ? new THREE.Vector3(0.05, 0.85, 0.7) : new THREE.Vector3(0.05, 0.95, 0.9)), mark: mk, markScale: 0.45,
           pipView: { target: pt.tank, pos: pt.tank.clone().add(new THREE.Vector3(0.9, 0.55, 1.1)), label: '水槽（長靴）' } };
       }
+      if (job?.kind === 'hang') {   // 吊るす：横から。取りに行く間は床の長靴、運んでからは水槽
+        const at = job.phase === 'go1' || job.phase === 'pick' ? job.a : job.b;
+        // カメラは、見る所をはさんで作業員さんの向こう側（少し斜め）から。手前を作業員さんがふさがない
+        const pp = api.playerPos(), away = at.clone().sub(pp).setY(0);
+        if (away.lengthSq() < 1e-4) away.set(1, 0, 0);
+        away.normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.9);
+        return { target: at.clone().add(new THREE.Vector3(0, -0.1, 0)), pos: at.clone().addScaledVector(away, 1.5).add(new THREE.Vector3(0, 0.8, 0)), mark: job.phase === 'go1' ? at : null, leftBias: true };
+      }
       if (job?.kind === 'disch') {   // 放電：横から（作業員さんが手前をふさがない向き）、電極と放電棒の先が見えるように
-        return { target: job.a.clone().add(new THREE.Vector3(0, -0.05, 0)), pos: job.a.clone().add(new THREE.Vector3(1.0, 0.45, 0.35)), mark: job.a, leftBias: true };
+        return { target: job.a.clone().add(new THREE.Vector3(0, -0.05, 0)), pos: job.a.clone().add(localV(1.0, 0.45, 0.35)), mark: job.a, leftBias: true };
       }
       const c = camOf(view);
       c.leftBias = true;   // この視点は、もとから見る物を左寄りにしてある
-      c.mark = job ? (job.kind === 'disch' ? job.a : job.phase === 'go1' || job.phase === 'plug1' ? job.a : job.b) : null;   // 目印：いまつなぐ端子
+      c.mark = job ? (job.kind === 'disch' ? job.a : job.kind === 'hang' ? (job.phase === 'go1' || job.phase === 'pick' ? job.a : job.b) : job.phase === 'go1' || job.phase === 'plug1' ? job.a : job.b) : null;   // 目印：いまつなぐ端子
       return c;
     },
     core,
@@ -478,6 +521,7 @@ export function createBootsQuest(api) {
     get caption() {
       if (!active || ended) return null;
       if (job?.kind === 'disch') return job.phase === 'go1' ? '放電棒を持って水槽へ' : '放電棒の先を電極に当てて放電';
+      if (job?.kind === 'hang') return { go1: '長靴を取りに行く', pick: '長靴を持ち上げる', go2: '長靴を水槽へ運ぶ', lower: '長靴を下ろして吊るす' }[job.phase];
       if (job) return `${core.step.do[job.i].label}：${job.phase.startsWith('go') ? '端子へ歩いて' : '差し込んで'}つないでいます`;
       return core.step.title;
     },

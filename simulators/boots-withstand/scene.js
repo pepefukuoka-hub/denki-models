@@ -83,6 +83,15 @@ export function buildRig(root) {
     // 吊りひも（白い絶縁ひも）
     for (const sz of [-1, 1]) { const s = new T.Mesh(new T.CylinderGeometry(0.002, 0.002, TOP + 0.2 - BOOT_TOP, 6), M(0xf2f2ee, 0.8)); s.position.set(0, (TOP + 0.2 + BOOT_TOP) / 2, sz * BOOT.r * 0.9); b.add(s); strings.push(s); }
   }
+  // 長靴の置き場所：外観を見る間（boots: 'look'）は水槽の手前の床、吊るしたら水槽の中。bootsAt(原点のワールド座標) で手に持たせて動かせる
+  let bootsPose = null;
+  function placeBoots() {
+    if (bootsPose) { root.updateMatrixWorld(true); boots.position.copy(tank.worldToLocal(bootsPose.clone())); boots.visible = true; for (const sg of strings) sg.visible = false; return; }
+    const look = S.boots === 'look';
+    boots.position.set(0, look ? -BOOT.bottom : 0, look ? TD / 2 + 0.32 : 0);
+    for (const sg of strings) sg.visible = !look;
+  }
+  function bootsAt(p) { bootsPose = p ? p.clone() : null; boots.visible = !!p || S.boots !== false; placeBoots(); }
   // 外観の不良（訓練）：ひび（白っぽく割れた細い線）・切り傷（まっすぐな裂け目）。flaw = { boot: 0|1, kind, ang, h }
   let flawMesh = null, flawKey = '';
   function buildFlaw(f) {
@@ -188,9 +197,7 @@ export function buildRig(root) {
     sheet.visible = !!st.sheet;
     boots.visible = st.boots !== false;
     // 外観を見る間（boots: 'look'）は、水槽の手前の床に立てて置く。吊るしたら水槽の中へ
-    const look = st.boots === 'look';
-    boots.position.set(0, look ? -BOOT.bottom : 0, look ? TD / 2 + 0.32 : 0);
-    for (const sg of strings) sg.visible = !look;
+    placeBoots();
     buildFlaw(st.flaw || null);
     lvGoal = st.water === 'high' ? BOOT_TOP - 0.004 : st.water === 'ok' ? BOOT_TOP - 0.075 : null;   // 'ok' の高さは見た目の目安（数値の根拠ではない）
     if (lvGoal === null) lvNow = null;
@@ -280,9 +287,9 @@ export function buildRig(root) {
   // 試験器（2 台）の真ん中と、水槽（長靴の口のあたり）のワールド座標
   function points() {
     root.updateMatrixWorld(true);
-    return { boots: boots.localToWorld(V(0, BOOT.bottom + 0.15, 0.03)), elec: elecTop(), ip: new T.Box3().setFromObject(ip.group).getCenter(V(0, 0, 0)), hv: new T.Box3().setFromObject(hv.root).getCenter(V(0, 0, 0)), tank: tank.localToWorld(V(0, BOOT_TOP - 0.05, 0)) };
+    return { bootsFloor: tank.localToWorld(V(0, -BOOT.bottom, TD / 2 + 0.32)), bootsHung: tank.localToWorld(V(0, 0, 0)), bootTop: BOOT_TOP, boots: boots.localToWorld(V(0, BOOT.bottom + 0.15, 0.03)), elec: elecTop(), ip: new T.Box3().setFromObject(ip.group).getCenter(V(0, 0, 0)), hv: new T.Box3().setFromObject(hv.root).getCenter(V(0, 0, 0)), tank: tank.localToWorld(V(0, BOOT_TOP - 0.05, 0)) };
   }
-  return { set, tick, root, ends, preGrow, points, rodAt, spark: rodSpark };
+  return { set, tick, root, ends, preGrow, points, rodAt, bootsAt, spark: rodSpark };
 }
 
 export function createScene(host) {
