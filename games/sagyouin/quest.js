@@ -206,7 +206,9 @@ export function createQuest(api) {
     else body = todoUi(s);
     document.body.classList.toggle('qwork', active && atWork);
     document.body.classList.toggle('qbusy', active && busy);
-    card.innerHTML = `<div class="qh"><span>📋 かんたん試験 ${step ? n : ''}</span><b>${s.title}</b><button data-act="quit" title="やめる">✕</button></div>${body}`;
+    const keep = card.querySelector('.qbody')?.scrollTop || 0;   // 描き直しても、読んでいた位置のまま
+    card.innerHTML = `<div class="qh"><span>📋 かんたん試験 ${step ? n : ''}</span><b>${s.title}</b><button data-act="quit" title="やめる">✕</button></div><div class="qbody">${body}</div>`;
+    card.querySelector('.qbody').scrollTop = keep;
     card.hidden = false;
   }
 

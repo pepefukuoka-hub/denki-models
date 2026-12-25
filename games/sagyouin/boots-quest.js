@@ -62,7 +62,47 @@ export function createBootsQuest(api) {
     const z = Math.min(A.z + 0.95, Math.max(A.z + 0.55, pt.z + 0.45));
     return { stand: new THREE.Vector3(pt.x, 0, z), lookAt: new THREE.Vector3(pt.x, 0, pt.z) };
   };
+  // 放電：放電棒を持って水槽の前へ行き、先の金具を電極に当てる（当てた瞬間に小さな火花）。当てたまま少し待ってから置く
+  function startDisch() {
+    const pt = api.area.rig.points();
+    job = { kind: 'disch', i: 0, a: pt.elec, b: pt.elec, phase: 'go1', t: 0 };
+    view = 'tank';
+    api.hold(standFor(pt.elec));
+    msg = { t: '放電棒を持って、水槽へ行きます', cls: '' };
+    paint();
+    return true;
+  }
+  function rodFromHand(tip) {   // 手から先端へ：持ち手が手の所に来る向き
+    const h = api.hand();
+    return { tip, dir: h.clone().sub(tip).normalize() };
+  }
+  function stepDisch(dt) {
+    const rig = api.area.rig, h = api.hand(), p = api.playerPos();
+    const g = standFor(job.a).stand;
+    // ふだんの持ち方：手から前・下へ 1m ほど
+    const fwd = job.a.clone().sub(h).setY(0).normalize();
+    const restTip = h.clone().addScaledVector(fwd, 0.75).add(new THREE.Vector3(0, -0.55, 0));
+    if (job.phase === 'go1') {
+      const r = rodFromHand(restTip); rig.rodAt(r.tip, r.dir);
+      if (Math.hypot(p.x - g.x, p.z - g.z) < 0.14 || job.t > 10) { job.phase = 'reach'; job.t = 0; msg = { t: '放電棒の先を電極に当てます', cls: '' }; paint(); }
+    } else if (job.phase === 'reach') {
+      const k = Math.min(1, job.t / 0.9), e = k * k * (3 - 2 * k);
+      const tip = restTip.clone().lerp(job.a, e);
+      const r = rodFromHand(tip); rig.rodAt(r.tip, r.dir);
+      if (k >= 1) { job.phase = 'touch'; job.t = 0; rig.spark(job.a); snd.click(); msg = { t: 'パチッ。残っていた電荷を放電しています（当てたまま）', cls: '' }; paint(); }
+    } else if (job.phase === 'touch') {
+      const r = rodFromHand(job.a); rig.rodAt(r.tip, r.dir);
+      if (job.t > 1.6) {
+        job = null; rig.rodAt(null);
+        core.do(0);   // 放電棒は電極に当てた形で置いておく
+        msg = { t: '', cls: '' };
+        paint();
+        return;
+      }
+    }
+  }
   function startJob(i) {
+    if (core.step.id === 'disch' && i === 0) return startDisch();
     const s = core.step, key = CORD_OF[s.id]?.[i];
     if (!key || job) return false;
     const st = core.st;
@@ -79,7 +119,7 @@ export function createBootsQuest(api) {
     paint();
     return true;
   }
-  function cancelJob() { job = null; showCarry(null); }
+  function cancelJob() { if (job?.kind === 'disch') api.area.rig.rodAt(null); job = null; showCarry(null); }
   function showCarry(pts) {
     if (carry) { api.area.root.remove(carry); carry.geometry.dispose(); carry = null; }
     if (!pts) return;
@@ -90,6 +130,7 @@ export function createBootsQuest(api) {
   function stepJob(dt) {
     if (!job) return;
     job.t += dt;
+    if (job.kind === 'disch') return stepDisch(dt);
     const p = api.playerPos();
     const at = (pt) => { const g = standFor(pt).stand; return Math.hypot(p.x - g.x, p.z - g.z) < 0.14; };
     if (job.phase === 'go1' && (at(job.a) || job.t > 10)) { job.phase = 'plug1'; job.t = 0; }
@@ -397,9 +438,12 @@ export function createBootsQuest(api) {
         return { inspect: true, key: 'panel', target: pt.ip, pos: pt.ip.clone().add(phone() ? new THREE.Vector3(0.05, 0.85, 0.7) : new THREE.Vector3(0.05, 0.95, 0.9)), mark: mk, markScale: 0.45,
           pipView: { target: pt.tank, pos: pt.tank.clone().add(new THREE.Vector3(0.9, 0.55, 1.1)), label: '水槽（長靴）' } };
       }
+      if (job?.kind === 'disch') {   // 放電：横から（作業員さんが手前をふさがない向き）、電極と放電棒の先が見えるように
+        return { target: job.a.clone().add(new THREE.Vector3(0, -0.05, 0)), pos: job.a.clone().add(new THREE.Vector3(1.0, 0.45, 0.35)), mark: job.a, leftBias: true };
+      }
       const c = camOf(view);
       c.leftBias = true;   // この視点は、もとから見る物を左寄りにしてある
-      c.mark = job ? (job.phase === 'go1' || job.phase === 'plug1' ? job.a : job.b) : null;   // 目印：いまつなぐ端子
+      c.mark = job ? (job.kind === 'disch' ? job.a : job.phase === 'go1' || job.phase === 'plug1' ? job.a : job.b) : null;   // 目印：いまつなぐ端子
       return c;
     },
     core,
@@ -407,6 +451,7 @@ export function createBootsQuest(api) {
     /** 画面の上に出す字幕（いまの作業） */
     get caption() {
       if (!active || ended) return null;
+      if (job?.kind === 'disch') return job.phase === 'go1' ? '放電棒を持って水槽へ' : '放電棒の先を電極に当てて放電';
       if (job) return `${core.step.do[job.i].label}：${job.phase.startsWith('go') ? '端子へ歩いて' : '差し込んで'}つないでいます`;
       return core.step.title;
     },

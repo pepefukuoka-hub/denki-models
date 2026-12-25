@@ -550,9 +550,9 @@ export function createRig({ scene, loader, obstacles, getPlayer, CUB_AT, POLE, T
     absorber.position.copy(s0); absorber.rotation.set(0, faceYaw(POLE.x, POLE.z), 0);
     // 頭の横（ボルトの側）をとおして、たるみを少し持たせる
     const side = V(Math.sin(ang) - Math.sin(boltAway), 0, Math.cos(ang) - Math.cos(boltAway)).normalize();
-    const top = a.clone().add(V(0, 0.42, 0)).addScaledVector(side, 0.36).addScaledVector(toPole, -0.05);
+    const top = a.clone().add(V(0, 0.5, 0)).addScaledVector(side, 0.46).addScaledVector(toPole, -0.08);   // ヘルメットのつばの外をとおす
     const mid = top.clone().lerp(eye, 0.5).addScaledVector(side, 0.12);
-    const curve = new THREE.CatmullRomCurve3([a.clone().add(V(0, 0.16, 0)), a.clone().add(V(0, 0.26, 0)).addScaledVector(side, 0.16).addScaledVector(toPole, -0.06), top, mid, eye]);
+    const curve = new THREE.CatmullRomCurve3([a.clone().add(V(0, 0.16, 0)), a.clone().add(V(0, 0.28, 0)).addScaledVector(side, 0.22).addScaledVector(toPole, -0.08), top, mid, eye]);
     lanyard = new THREE.Mesh(new THREE.TubeGeometry(curve, 28, 0.014, 6), lanMat);
     scene.add(lanyard);
     lanHook.position.copy(hook); lanHook.rotation.set(0, ang + Math.PI / 2, 0);

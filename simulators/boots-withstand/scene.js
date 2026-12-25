@@ -170,7 +170,7 @@ export function buildRig(root) {
     buildCords(st);
     ip.update(st.ipr, 1);
     hv.set({ needle: (st.mA || 0) / ((st.hvt?.range === '50') ? 50 : 500), range: st.hvt?.range ?? '500', adj: st.hvt?.adj ?? 1 });
-    rodG.visible = !!st.rod; if (st.rod) buildRod();
+    rodG.visible = !!st.rod || !!rodPose; if (rodG.visible) buildRod();
     if (st.flash) flashT = performance.now();
   }
   // 水は、ホースで入れるようにだんだん上がる（毎秒 約 4cm。長靴の中も同じ高さで）
@@ -184,26 +184,47 @@ export function buildRig(root) {
     const ib = BOOT.bottom + 0.06, ion = on && boots.visible && lvNow > ib + 0.002;
     for (const iw of innerWater) { iw.visible = ion; if (ion) { const ih = lvNow - ib; iw.scale.y = ih; iw.position.y = ib + ih / 2; } }
   }
-  // 放電棒（絶縁棒の先に金具、接地線で接地端子へ）。電極に当てた形で置く
+  // 放電棒（絶縁棒の先に金具、接地線で接地端子へ）。ふだんは電極に当てた形で置く。rodAt(先端, 向き) で手に持たせて動かせる
   const rodG = new T.Group(); rodG.visible = false; root.add(rodG);
-  let rodBuilt = false;
-  function buildRod() {
-    if (rodBuilt) return; rodBuilt = true;
+  const rodBody = new T.Group(); rodG.add(rodBody);   // 先端が原点、+Y が持ち手の向き
+  const ROD_L = 1.1;
+  {
+    const yc = (o, y) => { o.position.y = y; rodBody.add(o); };
+    yc(cyl(0.014, 0.014, ROD_L, M(0xe0a526, 0.45)), ROD_L / 2 + 0.06);
+    yc(cyl(0.018, 0.018, 0.3, M(0x26292b, 0.7)), ROD_L - 0.1);
+    yc(cyl(0.04, 0.04, 0.012, M(0xc0261b, 0.5)), ROD_L - 0.27);
+    const hook = new T.Mesh(new T.TorusGeometry(0.03, 0.005, 8, 20, Math.PI * 1.3), M(0xb9bec2, 0.3, 0.85)); hook.rotation.x = Math.PI / 2; yc(hook, 0.03);
+    yc(cyl(0.008, 0.008, 0.09, M(0xb9bec2, 0.3, 0.85)), 0.08);
+  }
+  let rodLead = null, rodPose = null;   // rodPose：手に持っている間の { tip, dir }（ワールド座標）
+  const leadMat = M(0x2f8a4a, 0.55);
+  function placeRod() {
     root.updateMatrixWorld(true);
-    const tip = root.worldToLocal(elecTop()), dir = V(-0.35, 0.8, 0.5).normalize();
-    const L = 1.1, mid = tip.clone().addScaledVector(dir, L / 2 + 0.06);
-    const rod = cyl(0.014, 0.014, L, M(0xe0a526, 0.45)); rod.position.copy(mid); rod.quaternion.setFromUnitVectors(V(0, 1, 0), dir); rodG.add(rod);
-    const grip = cyl(0.018, 0.018, 0.3, M(0x26292b, 0.7)); grip.position.copy(tip).addScaledVector(dir, L - 0.1); grip.quaternion.copy(rod.quaternion); rodG.add(grip);
-    const guard = cyl(0.04, 0.04, 0.012, M(0xc0261b, 0.5)); guard.position.copy(tip).addScaledVector(dir, L - 0.27); guard.quaternion.copy(rod.quaternion); rodG.add(guard);
-    const hook = new T.Mesh(new T.TorusGeometry(0.03, 0.005, 8, 20, Math.PI * 1.3), M(0xb9bec2, 0.3, 0.85)); hook.position.copy(tip).addScaledVector(dir, 0.03); hook.quaternion.copy(rod.quaternion); rodG.add(hook);
-    const metal = cyl(0.008, 0.008, 0.09, M(0xb9bec2, 0.3, 0.85)); metal.position.copy(tip).addScaledVector(dir, 0.08); metal.quaternion.copy(rod.quaternion); rodG.add(metal);
+    const tipW = rodPose ? rodPose.tip : elecTop(), dirW = rodPose ? rodPose.dir : V(-0.35, 0.8, 0.5).normalize();
+    const tip = root.worldToLocal(tipW.clone());
+    const dir = dirW.clone().transformDirection(root.matrixWorld.clone().invert()).normalize();
+    rodBody.position.copy(tip); rodBody.quaternion.setFromUnitVectors(V(0, 1, 0), dir);
+    if (rodLead) { rodG.remove(rodLead); rodLead.geometry.dispose(); }
     const a = tip.clone().addScaledVector(dir, 0.12), b = root.worldToLocal(gndPt());
     const m1 = a.clone().lerp(b, 0.4); m1.y = Math.max(0.05, Math.min(a.y, b.y) - 0.2);
-    const lead = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3([a, a.clone().add(V(0, -0.05, 0.05)), m1, b.clone().add(V(0, 0.05, 0)), b]), 40, 0.005, 8), M(0x2f8a4a, 0.55)); rodG.add(lead);
+    rodLead = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3([a, a.clone().add(V(0, -0.05, 0.05)), m1, b.clone().add(V(0, 0.05, 0)), b]), 40, 0.005, 8), leadMat);
+    rodG.add(rodLead);
   }
+  function buildRod() { placeRod(); }
+  /** 放電棒を手に持たせる（tip, dir はワールド座標。dir は先端から持ち手への向き）。null で置いた形に戻す */
+  function rodAt(tip, dir) {
+    rodPose = tip ? { tip: tip.clone(), dir: dir.clone().normalize() } : null;
+    rodG.visible = !!tip || !!S.rod;
+    if (rodG.visible) placeRod();
+  }
+  // 当てた瞬間の小さな火花（残っていた電荷）
+  const spk = new T.Mesh(new T.SphereGeometry(0.03, 10, 8), new T.MeshBasicMaterial({ color: 0xcfe8ff, transparent: true, opacity: 0, depthWrite: false }));
+  root.add(spk); let spkT = -1;
+  function rodSpark(at) { root.updateMatrixWorld(true); spk.position.copy(root.worldToLocal(at.clone())); spkT = performance.now(); }
   function tick() {
     const tnow = performance.now(), dt = Math.min(0.1, (tnow - lastTick) / 1000); lastTick = tnow;
     applyWater(dt);
+    if (spkT >= 0) { const k = (tnow - spkT) / 250; if (k > 1) { spkT = -1; spk.material.opacity = 0; } else { spk.material.opacity = 1 - k; spk.scale.setScalar(0.5 + 2.5 * k); } }
     for (const c of cordsGroup.children) if (c.userData.grow < 1) {
       c.userData.grow = Math.min(1, c.userData.grow + dt / 0.9);
       c.geometry.setDrawRange(0, Math.floor(c.userData.grow * 48) * 48);
@@ -230,9 +251,9 @@ export function buildRig(root) {
   // 試験器（2 台）の真ん中と、水槽（長靴の口のあたり）のワールド座標
   function points() {
     root.updateMatrixWorld(true);
-    return { ip: new T.Box3().setFromObject(ip.group).getCenter(V(0, 0, 0)), hv: new T.Box3().setFromObject(hv.root).getCenter(V(0, 0, 0)), tank: tank.localToWorld(V(0, BOOT_TOP - 0.05, 0)) };
+    return { elec: elecTop(), ip: new T.Box3().setFromObject(ip.group).getCenter(V(0, 0, 0)), hv: new T.Box3().setFromObject(hv.root).getCenter(V(0, 0, 0)), tank: tank.localToWorld(V(0, BOOT_TOP - 0.05, 0)) };
   }
-  return { set, tick, root, ends, preGrow, points };
+  return { set, tick, root, ends, preGrow, points, rodAt, spark: rodSpark };
 }
 
 export function createScene(host) {
