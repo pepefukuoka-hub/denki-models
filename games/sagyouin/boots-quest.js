@@ -44,6 +44,7 @@ export function createBootsQuest(api) {
 
   function goStep(s) {
     view = s.view;
+    if (s.dial || s.id === 'power') lookHv = false;   // 準備の手順と、操作盤の最初は、決まった寄り方から
     api.hold(PLACES[placeOf(s)]);
     if (s.id === 'clear') {
       const g = api.getGuard();
@@ -158,7 +159,8 @@ export function createBootsQuest(api) {
 
   // ---- 試験器を 3D で直接さわる：主電源・START・STOP・RESET はクリック、調整器はつかんで回す（ホイールでも）、mA レンジはトグル ----
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
-  const ACT = { ipPower: 'power', ipStart: 'start', ipStop: 'stop', ipReset: 'reset', hvRange: 'range' };
+  const ACT = { ipPower: 'power', ipStart: 'start', ipStop: 'stop', ipReset: 'reset', hvRange: 'range',
+    mode: 'cycle:mode', ipPath: 'cycle:ipPath', ipMeter: 'cycle:ipMeter', ipResistance: 'cycle:ipResistance', vrange: 'cycle:vrange', hvAdj: 'cycle:hvAdj' };   // 切換スイッチは、さわるたびに次の位置へ
   let drag = null;
   function pick(e) {
     const cv = api.canvas, r = cv.getBoundingClientRect();
@@ -173,7 +175,7 @@ export function createBootsQuest(api) {
     }
     return null;
   }
-  const can3D = () => active && core.step.panel && !job;
+  const can3D = () => active && (core.step.panel || core.step.dial) && !job;
   const knobAngle = (e) => {   // 調整器の中心から見たポインタの角度（度）
     const c = drag.center, r = api.canvas.getBoundingClientRect();
     return Math.atan2(e.clientY - r.top - c.y, e.clientX - r.left - c.x) * 180 / Math.PI;
@@ -203,7 +205,10 @@ export function createBootsQuest(api) {
       return;
     }
     snd.click();
-    core.act(ACT[c.id]);
+    let a = ACT[c.id];
+    // 回す切換スイッチは、つまみの右側をさわると時計回り、左側なら反時計回りに 1 段
+    if (a.startsWith('cycle:') && !['ipPath', 'hvAdj'].includes(c.id)) { const q = screenOf(c.obj), r = api.canvas.getBoundingClientRect(); if (e.clientX - r.left < q.x) a = 'cycle-:' + c.id; }
+    core.act(a);
     paint();
   }, true);
   api.canvas.addEventListener('pointermove', (e) => {
@@ -254,7 +259,7 @@ export function createBootsQuest(api) {
         <button data-bq="cam">${follow ? '🎥 自由に見る' : '🎥 手元を見る'}</button><button data-bq="quit">やめる</button></div><div class="bqbody">
       <details class="bqtxt"${txtOpen(s) ? ' open' : ''}><summary><b>${esc(s.title)}</b></summary><p>${esc(s.text)}</p><p class="qlaw">根拠：${esc(s.basis)}</p></details>
       ${s.do ? `<div class="qa">${s.do.map((d, i) => `<button data-do="${i}"${job ? ' disabled' : ''}>${esc(d.label)}</button>`).join('')}</div>` : ''}
-      ${s.panel ? panelHtml() : ''}
+      ${s.panel ? panelHtml() : s.dial ? dialHtml() : ''}
       ${msg.t ? `<p class="bqmsg ${msg.cls}">${esc(msg.t)}</p>` : ''}
       ${r ? resultHtml(r) : ''}
       <details><summary>手順（${core.stepIdx + 1}/${core.STEPS.length}）</summary><ul class="qcheck">${steps}</ul></details></div>`;
@@ -268,13 +273,19 @@ export function createBootsQuest(api) {
   let lookHv = false;     // 操作盤の手順で、アップにする先を耐圧トランス（mA レンジ・電流計）にするか
   let showBtns = false;   // スマホ：操作盤のボタンと調整器のスライダーを出すか（3D で直接さわれるので、ふだんはしまう）
   const phone = () => innerWidth <= 640;
-  const txtOpen = (s) => txtState[s.id] ?? !(phone() && (s.panel || job));
+  const txtOpen = (s) => txtState[s.id] ?? !(phone() && (s.panel || s.dial || job));
   card.addEventListener('click', (e) => {   // 人がタップしたときだけ覚える（描き直しの open では覚えない）
     const sm = e.target.closest('details.bqtxt > summary');
     if (sm) txtState[core.step.id] = !sm.parentElement.open;
     const gs = e.target.closest('details.bqguide > summary');
     if (gs) guideOpen = !gs.parentElement.open;
   });
+  // 8. 準備の位置・9. 遮断電流：盤面のつまみ・スイッチを 3D でさわって合わせる
+  function dialHtml() {
+    return `<details class="bqguide" open><summary>🧭 合わせる所 <span id="bqGuideN"></span></summary><ol class="qcheck" id="bqGuideL"></ol></details>
+      <div class="qa"><button data-bq="look" class="sub">${lookHv ? '👀 試験器を見る' : '👀 耐圧トランスを見る'}</button></div>
+      <p class="qlaw">黄色い輪の所をさわって合わせます。回す切換スイッチは、つまみの右側をさわると時計回り、左側だと反時計回りに 1 段（▶ が次の所。合うと ✔）。${phone() ? '＋ か 2 回タップで寄れます。' : '左下の ＋ かダブルクリックで寄れます。'}耐圧トランスの所が次になると、そちらへ寄ります。ボタンの「まとめて合わせる」でも進めます。</p>`;
+  }
   function panelHtml() {
     return `<div class="qmeter bqm"><span>電圧計 <b id="bqV">0.0</b> V</span><span>高圧 <b id="bqKV">0.00</b> kV</span><span>充電電流 <b id="bqMA">0.00</b> mA</span><span>1 分間 <b id="bqT">0.0</b> 秒</span></div>
       <div class="bqbar"><i id="bqBar"></i></div>
@@ -304,6 +315,8 @@ export function createBootsQuest(api) {
   const $ = (id) => document.getElementById(id);
   // 操作のてびき：いまの試験器の状態から、上から順に「済み／次／これから」を出す。c は 3D の目印にする操作部
   function guideItems() {
+    if (core.step.id === 'set') return core.setItems().map((x) => ({ c: x.c, ok: x.ok, t: x.ok ? x.t : `${x.t}　いま ${x.now}` }));
+    if (core.step.id === 'cutoff') return [{ c: 'hvAdj', t: 'S.POINT ADJ. を時計方向いっぱい（Min・50mA）', ok: core.sim.cutoffSet }];
     const st = core.st, s = st.ipr, sim = core.sim, hv = core.hvNow(), v = (s.volt || 0).toFixed(0);
     const end = sim.holdDone || !!sim.tripped, run = s.started || sim.hold > 0 || end;
     return [
@@ -334,7 +347,7 @@ export function createBootsQuest(api) {
     const h = it.map((x, i) => `<li class="${x.ok ? 'ok' : i === n ? 'now' : ''}">${x.ok ? '✔' : i === n ? '▶' : '・'} ${esc(x.t)}</li>`).join('');
     if (h !== guideHtml) {
       guideHtml = h; const l = $('bqGuideL'); if (l) l.innerHTML = h;
-      const nn = $('bqGuideN'); if (nn) nn.textContent = guideNext ? '— 次：' + guideNext.t.split('　')[0] : '— 加圧の操作はおわり';
+      const nn = $('bqGuideN'); if (nn) nn.textContent = guideNext ? '— 次：' + guideNext.t.split('　')[0] : core.step.dial ? '— ぜんぶ合いました' : '— 加圧の操作はおわり';
       card.querySelectorAll('button.hint').forEach((b) => b.classList.remove('hint'));
       const a = guideNext && CTRL_ACT[guideNext.c];
       if (a) card.querySelector(`button[data-act="${a}"]`)?.classList.add('hint');
@@ -342,7 +355,7 @@ export function createBootsQuest(api) {
     }
   }
   function meters() {
-    if (!active || !core.step.panel) return;
+    if (!active || !(core.step.panel || core.step.dial)) return;
     if ($('bqGuideL') && !$('bqGuideL').firstChild) guideHtml = '';
     guide();
     const st = core.st, s = st.ipr, sim = core.sim, hv = core.hvNow();
@@ -429,6 +442,13 @@ export function createBootsQuest(api) {
     get active() { return active; },
     get cam() {
       if (!(active && follow && !ended)) return null;
+      if (core.step.dial && !job) {
+        // 準備の位置・遮断電流：試験器（または耐圧トランス）に寄る。てびきの「次」が耐圧トランスなら、そちらへ
+        const pt = api.area.rig.points(), mk = guideNext?.c ? ctrlPos(guideNext.c) : null;
+        const hv = (guideNext?.c || '').startsWith('hv') !== lookHv;
+        return hv ? { inspect: true, key: 'dial-hv', target: pt.hv, pos: pt.hv.clone().add(new THREE.Vector3(0.05, 0.75, 0.75)), mark: mk, markScale: 0.45 }
+          : { inspect: true, key: 'dial', target: pt.ip, pos: pt.ip.clone().add(phone() ? new THREE.Vector3(0.05, 0.85, 0.7) : new THREE.Vector3(0.05, 0.95, 0.9)), mark: mk, markScale: 0.45 };
+      }
       if (core.step.panel && !job) {
         // 操作盤の手順：試験器に寄って、自分で回り込み・拡大しながら直接さわる。小窓は水槽（長靴）を映す
         const pt = api.area.rig.points();

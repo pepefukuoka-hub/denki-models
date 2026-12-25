@@ -122,7 +122,9 @@ export function createHVT() {
   const adj = new T.Group(); adj.position.set(-0.08, S, 0.06); cu.add(adj);   // S.POINT ADJ.（つまみ）
   { const ring = cyl(0.02, 0.02, 0.004, METAL); ring.position.y = 0.002; adj.add(ring);
     const knob = cyl(0.014, 0.015, 0.014, BLACK); knob.position.y = 0.011; adj.add(knob);
-    const mark = new T.Mesh(new T.BoxGeometry(0.002, 0.001, 0.011), M(0xffffff, 0.4)); mark.position.set(0, 0.0185, -0.006); adj.add(mark); }
+    const mark = new T.Mesh(new T.BoxGeometry(0.002, 0.001, 0.011), M(0xffffff, 0.4)); mark.position.set(0, 0.0185, -0.006); adj.add(mark); 
+    const pick = new T.Mesh(new T.SphereGeometry(0.024, 8, 6), new T.MeshBasicMaterial()); pick.visible = false; pick.position.y = 0.01;   // 小さいつまみをさわりやすくする当たり判定
+    pick.userData.rtControl = { which: 'hvt', hit: { k: 'rot', id: 'hvAdj' } }; adj.add(pick); }
   label(cu, 'S.POINT ADJ', -0.08, S + 0.0004, 0.089, 0.007, 0.075);
   mount.adj = new T.Vector3(0.17 - 0.08, S + 0.015, 0.06);
   const sw = new T.Group(); sw.position.set(-0.038, S, 0.05); cu.add(sw);   // 電流計レンジ切換（トグル）

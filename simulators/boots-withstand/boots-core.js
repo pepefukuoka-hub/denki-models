@@ -23,7 +23,8 @@ function reset(train = false) {
   st = {
     boots: false, water: 'none', sheet: false, sign: false, cords: {}, hvLead: false,
     ipr: { power: false, started: false, path: 'SET', contact: 'TRIP', meter: 25, resistance: 2, knob: 0, earth: false, current: 0, elapsed: 0, operated: false, mode: 'OCR', vrange: '75', volt: 0 },
-    mA: 0, hvt: { range: '500', adj: 1 }, glow: 0, flash: null,
+    mA: 0, hvt: { range: '50', adj: 0.5 }, glow: 0,   // 前に使ったままの位置（準備の手順で合わせる）
+    flash: null,
   };
   sim = {
     voltChoice: null, polarityOk: !train || Math.random() > 0.4, cutoffSet: false, cleared: false,
@@ -89,10 +90,12 @@ const STEPS = [
   { id: 'set', title: '8. スイッチを準備の位置にする', view: 'tester',
     text: 'マルチリレーテスタ：試験項目 PUN、電流出力 TEST、接点構造 OFF、電圧位相 NORM、電圧計 150V（耐圧の目盛は 12kV/150）・OUTPUT、電流計 50A、OCR 出力電流 20Ω、GCR/DGR 0.5A、補助電源 OFF、電圧電流調整器 0。耐圧トランス：電流計 500mA、S.POINT ADJ. は反時計方向いっぱい。',
     basis: '耐圧トランスの取扱説明書 p18「試験準備」の表。',
-    do: [{ label: 'この位置に合わせる', run: () => { Object.assign(st.ipr, { mode: 'PUN', path: 'TEST', meter: 50, resistance: 20, vrange: '12kV/150', knob: 0 }); st.hvt = { range: '500', adj: 1 }; next(); } }] },
+    dial: true, ok: () => setItems().every((x) => x.ok), auto: true,
+    do: [{ label: 'まとめて合わせる', run: () => { Object.assign(st.ipr, { mode: 'PUN', path: 'TEST', meter: 50, resistance: 20, vrange: '12kV/150', knob: 0 }); st.hvt = { range: '500', adj: 1 }; next(); } }] },
   { id: 'cutoff', title: '9. 遮断電流を決める', view: 'trans',
     text: '試験中に絶縁が破れたら、この電流で出力を止めます。設定は、充電電流の 150% くらいが目安ですが、長靴の充電電流は 1mA 前後と小さく、設定の最小（50mA）より小さいので、S.POINT ADJ. を時計方向いっぱい（Min）にします。スライダックなしの構成では、166mA 以下にするのが決まりです。',
     basis: '耐圧トランスの取扱説明書 p6（遮断設定 50〜417mA）・p19（設定のしかた：高圧端子を接地と短絡し、電流を流して合わせ、2〜3 回確かめる）・p26（2kVA までは 166mA 以下）。充電電流 1mA 前後は練習用の目安。',
+    dial: true, ok: () => sim.cutoffSet, auto: true,
     do: [{ label: '時計方向いっぱい（Min・50mA）にする', run: () => { st.hvt.adj = 0; sim.cutoffSet = true; log.push('遮断電流：Min（50mA）'); next(); } }] },
   { id: 'clear', title: '10. 人が離れたことを確かめる', view: 'home',
     text: '区画の中に人がいないこと、高圧の導線や水槽にだれもふれていないことを確かめ、「これから加圧します」と声をかけます。',
@@ -134,9 +137,42 @@ function next() {
   onStep(s);
   changed();
 }
+// 8. 準備の位置：盤面で合わせる項目（c は 3D の操作部）。説明にある接点構造・補助電源などは、この模型では動かない
+const MODES = ['OCR', 'GCR', 'PUN', 'OVR', 'UVR', 'DGR'], METERS = [50, 25, 10, 5, 2.5, 1, 0.5, 0.25], RS = [0.5, 1, 2, 5, 10, 15, 20], VR = ['12kV/150', '75', '300', '750'];
+function setItems() {
+  const s = st.ipr;
+  return [
+    { c: 'mode', t: '試験項目 PUN', now: s.mode, ok: s.mode === 'PUN' },
+    { c: 'ipPath', t: '電流出力 TEST', now: s.path, ok: s.path === 'TEST' },
+    { c: 'ipMeter', t: '電流計 50A', now: s.meter + 'A', ok: s.meter === 50 },
+    { c: 'ipResistance', t: 'OCR 出力電流 20Ω', now: s.resistance + 'Ω', ok: s.resistance === 20 },
+    { c: 'vrange', t: '電圧計 12kV/150', now: s.vrange, ok: s.vrange === '12kV/150' },
+    { c: 'ipKnob', t: '電圧電流調整器 0', now: Math.round(s.knob) + '%', ok: s.knob === 0 },
+    { c: 'hvRange', t: '耐圧トランスの電流計 500mA', now: st.hvt.range + 'mA', ok: st.hvt.range === '500' },
+    { c: 'hvAdj', t: 'S.POINT ADJ. 反時計方向いっぱい（Max）', now: st.hvt.adj === 1 ? 'Max' : st.hvt.adj === 0 ? 'Min' : '途中', ok: st.hvt.adj === 1 },
+  ];
+}
+const nextOf = (list, v, d = 1) => list[(list.indexOf(v) + d + list.length) % list.length];
+function cycle(id, d = 1) {
+  const s = st.ipr, step = STEPS[stepIdx];
+  if (!step.dial) return say('いまは切り換えません（試験の途中で切り換えると、出力や目盛がくるいます）。', 'warn');
+  if (id === 'mode') s.mode = nextOf(MODES, s.mode, d);
+  else if (id === 'ipPath') s.path = s.path === 'TEST' ? 'SET' : 'TEST';
+  else if (id === 'ipMeter') s.meter = nextOf(METERS, s.meter, d);
+  else if (id === 'ipResistance') s.resistance = nextOf(RS, s.resistance, d);
+  else if (id === 'vrange') s.vrange = nextOf(VR, s.vrange, d);
+  else if (id === 'hvAdj') {
+    if (step.id === 'cutoff') { st.hvt.adj = 0; if (!sim.cutoffSet) { sim.cutoffSet = true; log.push('遮断電流：Min（50mA）'); say('S.POINT ADJ. を時計方向いっぱい（Min・50mA）にしました。', 'ok'); } }
+    else st.hvt.adj = st.hvt.adj === 1 ? 0 : 1;
+  }
+  changed();
+}
 function hvNow() { return st.ipr.started && st.ipr.power ? st.ipr.knob * 1.2 * 100 * sim.sup : 0; }   // 調整器 0〜100% → 一次 0〜120V → 高圧 0〜12,000V（電源電圧のゆらぎぶん動く）
 function act(a) {
   const s = st.ipr, step = STEPS[stepIdx];
+  if (a.startsWith('cycle:')) return cycle(a.slice(6));
+  if (a.startsWith('cycle-:')) return cycle(a.slice(7), -1);   // 反時計回り
+  if (a === 'range' && step.dial) { st.hvt.range = st.hvt.range === '500' ? '50' : '500'; changed(); return; }
   if (!step.panel) return say('いまは操作盤を使う手順ではありません。手順を先に進めます。', 'warn');
   if (a === 'power') {
     if (!s.power) {
@@ -225,7 +261,7 @@ function result() {
 reset(train);
 return {
   get st() { return st; }, get sim() { return sim; }, get step() { return STEPS[stepIdx]; }, get stepIdx() { return stepIdx; }, STEPS,
-  do(i) { STEPS[stepIdx].do?.[i]?.run(); changed(); }, act, knob, tick, hvNow, result,
+  do(i) { STEPS[stepIdx].do?.[i]?.run(); changed(); }, act, knob, setItems, tick, hvNow, result,
   reset(t = train) { train = t; verdict = null; last = null; reset(t); onStep(STEPS[0]); },
 };
 }
