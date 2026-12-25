@@ -108,6 +108,8 @@ async function makeStage(host, glbUrl, jsonUrl, view) {
     return null;
   };
   const tip = host.querySelector('.stage-tip');
+  // 説明は 3D の絵の下に出す（絵の枠の外へ移す。全画面のときは CSS で絵の上に重ねる）
+  if (tip && tip.parentElement?.classList.contains('stage-canvas')) tip.parentElement.after(tip);
   const showTip = (id) => {
     const p = parts[id];
     if (!p) { tip.hidden = true; return; }

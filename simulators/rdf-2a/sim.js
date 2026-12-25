@@ -1133,6 +1133,8 @@ function render() {
   // レンジLED
   $('v-range').replaceChildren(...V_RANGES.slice().reverse().map((r) => el('span', { class: V_RANGES[T.vRange] === r && on ? 'on' : '' }, `${r}V`)));
   $('i-range').replaceChildren(...I_RANGES.slice().reverse().map((r) => el('span', { class: I_RANGES[T.iRange] === r && on ? 'on' : '' }, `${r}A`)));
+  document.querySelectorAll('#sr-v [data-r]').forEach((b) => b.classList.toggle('on', on && Number(b.dataset.r) === V_RANGES[T.vRange]));
+  document.querySelectorAll('#sr-i [data-r]').forEach((b) => b.classList.toggle('on', on && Number(b.dataset.r) === I_RANGES[T.iRange]));
 
   // つまみ
   for (const [id, key] of [['kn-v', 'v'], ['kn-i', 'i'], ['kn-p', 'p']]) {
@@ -1600,6 +1602,21 @@ function init() {
 
   $('k-vrange').addEventListener('click', () => press('vrange'));
   $('k-irange').addEventListener('click', () => press('irange'));
+  // 3D の下のレンジボタン：選んだレンジになるまで、レンジキーを押したのと同じにする
+  const rangeBtns = (host, list, key, unit) => list.slice().reverse().forEach((r) => {
+    const b = el('button', { type: 'button', 'data-r': r }, `${r}${unit}`);
+    b.addEventListener('click', () => {
+      for (let k = 0; k < list.length; k++) {
+        const now = list[key === 'vrange' ? S.tester.vRange : S.tester.iRange];
+        if (now === r) break;
+        press(key);
+        if (list[key === 'vrange' ? S.tester.vRange : S.tester.iRange] === now) break;   // 押せなかった（電源・出力中）
+      }
+      render();
+    });
+    host.appendChild(b);
+  });
+  if ($('sr-v')) { rangeBtns($('sr-v'), V_RANGES, 'vrange', 'V'); rangeBtns($('sr-i'), I_RANGES, 'irange', 'A'); }
   $('k-set').addEventListener('click', () => press('set'));
   $('k-inertia').addEventListener('click', () => press('inertia'));
   $('k-start').addEventListener('click', () => press('start'));
