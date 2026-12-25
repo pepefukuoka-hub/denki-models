@@ -22,10 +22,11 @@ export function createBootsQuest(api) {
     trans: { stand: P(0.15, 0.55), lookAt: P(0.15, 0) },
     tank: { stand: P(1.45, 0.6), lookAt: P(1.45, -0.05) },
     sign: { stand: P(1.05, 0.62), lookAt: P(1.35, 1.0) },
+    look: { stand: P(0.95, 0.8), lookAt: P(1.45, 0.5) },   // 水槽の手前の床に立てた長靴を、横から見る
     home: { stand: P(-0.6, 0.62), lookAt: P(0.8, 0) },
   };
   // 手順ごとの立つ場所（view は練習ページのカメラの名前）。操作盤の手順（1 分間の保持も）は、調整器を持てるよう試験器の前にいる
-  const placeOf = (s) => (s.id === 'area' ? 'sign' : s.panel ? 'tester' : s.id === 'earth' ? 'tank' : s.view === 'tester' ? 'tester' : s.view === 'trans' ? 'trans' : s.view === 'tank' ? 'tank' : 'home');
+  const placeOf = (s) => (s.id === 'look' ? 'look' : s.id === 'area' ? 'sign' : s.panel ? 'tester' : s.id === 'earth' ? 'tank' : s.view === 'tester' ? 'tester' : s.view === 'trans' ? 'trans' : s.view === 'tank' ? 'tank' : 'home');
   // カメラ（練習ページの視点を広場の位置へずらしたもの）
   const VIEWS = {   // 作業員さんの頭で機器が隠れないよう、斜め上から（右のカードに隠れないよう、見る物は画面の左寄りに）
     home: { p: [0.9, 3.1, 4.4], t: [0.6, 0.4, 0] },
@@ -259,6 +260,7 @@ export function createBootsQuest(api) {
         <button data-bq="cam">${follow ? '🎥 自由に見る' : '🎥 手元を見る'}</button><button data-bq="quit">やめる</button></div><div class="bqbody">
       <details class="bqtxt"${txtOpen(s) ? ' open' : ''}><summary><b>${esc(s.title)}</b></summary><p>${esc(s.text)}</p><p class="qlaw">根拠：${esc(s.basis)}</p></details>
       ${s.do ? `<div class="qa">${s.do.map((d, i) => `<button data-do="${i}"${job ? ' disabled' : ''}>${esc(d.label)}</button>`).join('')}</div>` : ''}
+      ${s.id === 'look' ? `<p class="qlaw">👀 ドラッグで回り込み、${phone() ? '＋・ピンチ・2 回タップ' : '＋・ホイール・ダブルクリック'}で寄って、筒の表・うら・つま先・かかとまで見ます。${train ? '訓練では、ひびや切り傷のある長靴がまざります。' : ''}</p>` : ''}
       ${s.panel ? panelHtml() : s.dial ? dialHtml() : ''}
       ${msg.t ? `<p class="bqmsg ${msg.cls}">${esc(msg.t)}</p>` : ''}
       ${r ? resultHtml(r) : ''}
@@ -273,7 +275,7 @@ export function createBootsQuest(api) {
   let lookHv = false;     // 操作盤の手順で、アップにする先を耐圧トランス（mA レンジ・電流計）にするか
   let showBtns = false;   // スマホ：操作盤のボタンと調整器のスライダーを出すか（3D で直接さわれるので、ふだんはしまう）
   const phone = () => innerWidth <= 640;
-  const txtOpen = (s) => txtState[s.id] ?? !(phone() && (s.panel || s.dial || job));
+  const txtOpen = (s) => txtState[s.id] ?? !(phone() && (s.panel || s.dial || job || s.id === 'look'));
   card.addEventListener('click', (e) => {   // 人がタップしたときだけ覚える（描き直しの open では覚えない）
     const sm = e.target.closest('details.bqtxt > summary');
     if (sm) txtState[core.step.id] = !sm.parentElement.open;
@@ -442,6 +444,10 @@ export function createBootsQuest(api) {
     get active() { return active; },
     get cam() {
       if (!(active && follow && !ended)) return null;
+      if (core.step.id === 'look' && !job) {   // 外観：長靴に寄って、自分で回り込み・拡大して見る
+        const pt = api.area.rig.points();
+        return { inspect: true, key: 'look', target: pt.boots, pos: pt.boots.clone().add(new THREE.Vector3(0.15, 0.42, 0.8)), mark: null };
+      }
       if (core.step.dial && !job) {
         // 準備の位置・遮断電流：試験器（または耐圧トランス）に寄る。てびきの「次」が耐圧トランスなら、そちらへ
         const pt = api.area.rig.points(), mk = guideNext?.c ? ctrlPos(guideNext.c) : null;

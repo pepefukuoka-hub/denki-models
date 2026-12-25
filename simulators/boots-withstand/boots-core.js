@@ -21,18 +21,27 @@ const say = (t, cls = '') => { lastMsgCls = cls; sayCb(t, cls); };
 const changed = () => onChange();
 function reset(train = false) {
   st = {
-    boots: false, water: 'none', sheet: false, sign: false, cords: {}, hvLead: false,
+    boots: 'look', flaw: null, water: 'none', sheet: false, sign: false, cords: {}, hvLead: false,
     ipr: { power: false, started: false, path: 'SET', contact: 'TRIP', meter: 25, resistance: 2, knob: 0, earth: false, current: 0, elapsed: 0, operated: false, mode: 'OCR', vrange: '75', volt: 0 },
     mA: 0, hvt: { range: '50', adj: 0.5 }, glow: 0,   // 前に使ったままの位置（準備の手順で合わせる）
     flash: null,
   };
   sim = {
     voltChoice: null, polarityOk: !train || Math.random() > 0.4, cutoffSet: false, cleared: false,
-    defect: train && Math.random() < 0.45, breakdownV: 6500 + Math.random() * 3000,
+    defect: train && Math.random() < 0.45,
+    flaw: null, flawFound: false, missedFlaw: false, breakdownV: 6500 + Math.random() * 3000,
     hold: 0, holdDone: false, maxRate: 0, rateWarn: false, overV: false, tripped: null, discharged: false,
     hist: [], lastHV: 0, ff: 1,
     sup: 1 + (Math.random() - 0.5) * 0.01,   // 商用電源の電圧（定格に対する比）。ゆっくりゆらぐ
   };
+  // 訓練：ときどき、目で見て分かる不良（ひび・切り傷）がある長靴がまざる。見落とすと、加圧の途中で絶縁破壊する
+  if (train && Math.random() < 0.3) {
+    // 向きは、2 本が向き合う内側（すき間が狭くて 3D では見えない）をさける
+    const boot = Math.random() < 0.5 ? 0 : 1, inner = boot === 0 ? Math.PI / 2 : -Math.PI / 2;
+    const ang = inner + Math.PI * (0.3 + Math.random() * 1.4);   // 内側の ±54° をのぞく
+    sim.flaw = { boot, kind: Math.random() < 0.6 ? 'crack' : 'cut', ang, h: 0.15 + Math.random() * 0.7 };
+    st.flaw = sim.flaw;
+  }
   stepIdx = 0; log = [];
   say('外観点検から始めます。', '');
   changed();
@@ -42,7 +51,18 @@ const STEPS = [
   { id: 'look', title: '1. 長靴の外観を見る', view: 'tank',
     text: '試験の前に、長靴の表と中を目で見ます。傷、ひび、穴、ふくらみ、べたつき（劣化）、汚れがないかを確かめます。中に砂や水気があれば取り除きます。目で見て不良なら、試験をせずに使うのをやめます。',
     basis: '安衛則 第351条：絶縁用保護具は 6 か月以内ごとに 1 回、絶縁性能を自主検査する。',
-    do: [{ label: '傷・ひび・穴・劣化なし', run: () => { log.push('外観：異常なし'); next(); } }] },
+    do: [
+      { label: '傷・ひび・穴・劣化なし', run: () => {
+        if (sim.flaw) { sim.missedFlaw = true; sim.defect = true; sim.breakdownV = 3500 + Math.random() * 3000; log.push('注意：外観の不良（' + (sim.flaw.kind === 'crack' ? 'ひび' : '切り傷') + '）を見落とした'); }
+        else log.push('外観：異常なし');
+        next();
+      } },
+      { label: '不良がある（試験せず、使うのをやめる）', run: () => {
+        if (!sim.flaw) return wrong('もう一度よく見てください。この長靴には、傷・ひび・穴は見当たりません。');
+        sim.flawFound = true; log.push('外観：' + (sim.flaw.kind === 'crack' ? 'ひび' : '切り傷') + 'あり → 試験せず使用禁止');
+        finish();
+      } },
+    ] },
   { id: 'volt', title: '2. 試験電圧を決める', view: 'tank',
     text: '6.6kV の高圧の電路（3,500V を超え 7,000V 以下）で使う絶縁用ゴム長靴の、6 か月ごとの定期検査です。何ボルトを何分かけますか。',
     basis: '総合カタログの表（告示 第144号・安衛則 第351条 解釈例規より抜粋）：絶縁用ゴム長靴は、新品 20,000V、定期検査 10,000V、どちらも 1 分間。',
@@ -64,8 +84,8 @@ const STEPS = [
     basis: 'JIS T 8010（水中試験）：供試品の内外面に規定の沿面距離を保ち、内外の水位を同一にする。電極は供試品の内外の水（水道水）。沿面距離の目安は JIS T 8010 附属書A（参考）の表で確認する（このページでは数値を扱わない）。',
     do: [
       { label: '長靴を吊るす', run: () => { st.boots = true; say('長靴を吊るしました。次に水を入れます。'); } },
-      { label: 'ふちから距離をあけて、中と外を同じ高さに', run: () => { if (!st.boots) return say('先に長靴を吊るします。', 'warn'); st.water = 'ok'; log.push('水位：ふちから距離をあけ、内外同じ高さ（JIS T 8010 附属書A の表で確認）'); next(); } },
-      { label: 'ふちぎりぎりまで入れる', run: () => { if (!st.boots) return say('先に長靴を吊るします。', 'warn'); st.water = 'high'; log.push('水位：ふちぎりぎり'); next(); } },
+      { label: 'ふちから距離をあけて、中と外を同じ高さに', run: () => { if (st.boots !== true) return say('先に長靴を吊るします。', 'warn'); st.water = 'ok'; log.push('水位：ふちから距離をあけ、内外同じ高さ（JIS T 8010 附属書A の表で確認）'); next(); } },
+      { label: 'ふちぎりぎりまで入れる', run: () => { if (st.boots !== true) return say('先に長靴を吊るします。', 'warn'); st.water = 'high'; log.push('水位：ふちぎりぎり'); next(); } },
     ] },
   { id: 'earth', title: '6. 接地をとる', view: 'home',
     text: '外側の水（水槽）と、2 台の試験器を接地します。マルチリレーテスタは接地コード、耐圧トランスの制御部は EARTH コード、水槽は接地端子から接地へ。',
@@ -250,8 +270,8 @@ function tick(now) {
 let verdict = null;
 function finish() {
   const bad = sim.tripped === 'hole', redo = sim.tripped === 'rim';
-  verdict = sim.verdict = bad ? '不合格（使用禁止・廃棄）' : redo ? '試験やり直し（水位を直して再試験）' : sim.holdDone ? '合格' : '判定できない（1 分間の加圧をしていない）';
-  say(`終わりました。結果：${verdict}`, bad ? 'bad' : sim.holdDone ? 'ok' : 'warn');
+  verdict = sim.verdict = sim.flawFound ? '不合格（外観不良・試験せず使用禁止）' : bad ? '不合格（使用禁止・廃棄）' : redo ? '試験やり直し（水位を直して再試験）' : sim.holdDone ? '合格' : '判定できない（1 分間の加圧をしていない）';
+  say(`終わりました。結果：${verdict}`, bad || sim.flawFound ? 'bad' : sim.holdDone ? 'ok' : 'warn');
   changed();
 }
 function result() {
