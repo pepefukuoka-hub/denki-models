@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="data:,">
+<title>長いケーブルの耐圧試験（補償リアクトル）</title>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<style>
+:root{--bg:#10161d;--panel:#18212b;--panel2:#212d3a;--line:#2e3d4e;--tx:#e8eef5;--mut:#9fb0c3;--on:#f3c44e;--c:#ff9a3d;--l:#4cb4ff;--t:#f4f4f4}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--tx);font-family:-apple-system,"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif;font-size:15px;line-height:1.65}
+header{padding:8px 12px;border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:baseline}
+header a{color:#a5d9e3;text-decoration:none;font-size:13px;white-space:nowrap}
+button{font:inherit;color:inherit;background:var(--panel2);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:5px 10px;cursor:pointer;touch-action:manipulation}
+button.on{background:var(--on);border-color:var(--on);color:#1c1100;font-weight:700}
+button:disabled{opacity:.35}
+.stage{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+#view{position:relative;height:33vh;min-height:210px}
+#view canvas{display:block;width:100%;height:100%;touch-action:none}
+#load{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--mut);padding:20px;text-align:center}
+.bars{padding:6px 12px 8px;font-variant-numeric:tabular-nums}
+.b{display:grid;grid-template-columns:5.6em 1fr 4.9em;gap:8px;align-items:center;font-size:13px}
+.b .r{height:12px;background:#0a0f14;border-radius:3px;position:relative;overflow:hidden}
+.b i{position:absolute;left:0;top:0;bottom:0;border-radius:3px}
+.b u{position:absolute;top:0;bottom:0;width:2px;background:#ff5a5a}
+.b b{text-align:right}
+#judge{margin-top:5px;border-radius:8px;padding:5px 10px;font-weight:700;font-size:14px}
+.ok{background:#12351f;color:#9ff0b5}.edge{background:#3a2c08;color:#ffdf92}.ng{background:#451616;color:#ffc0b8}
+.panel{padding:10px 12px calc(30px + env(safe-area-inset-bottom))}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:10px}
+.card h2{font-size:15px;margin:0 0 8px}
+.f{margin:10px 0}.f>span{display:block;font-size:13px;color:var(--mut);margin-bottom:4px}
+.btns{display:flex;flex-wrap:wrap;gap:7px}.btns button{flex:1 1 auto}
+input[type=range]{width:100%;height:36px;accent-color:var(--on)}
+.cnt{display:flex;align-items:center;gap:10px;margin:6px 0}.cnt span{flex:1}.cnt b{min-width:3em;text-align:center}.cnt button{width:48px;font-size:18px}
+#lesson button{display:block;width:100%;text-align:left;margin:6px 0}
+#say{border-left:3px solid var(--on);padding:4px 0 4px 10px;margin-top:8px}
+#phasor{display:block;width:100%;height:190px}
+.small{font-size:12.5px;color:var(--mut)}
+p{margin:6px 0}ul,ol{margin:4px 0;padding-left:1.3em}li{margin:4px 0}
+@media(min-width:900px){
+ html,body{height:100%;overflow:hidden}body{display:flex;flex-direction:column}
+ .wrap{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(360px,1fr)}
+ .panel{overflow-y:auto}.stage{position:static;border-right:1px solid var(--line);border-bottom:0;display:flex;flex-direction:column}#view{flex:1;height:auto}
+}
+</style>
+</head>
+<body>
+<header><a href="../../library/?g=test">← 機器一覧</a><b>長いケーブルの耐圧試験</b></header>
+<div class="wrap">
+<section class="stage">
+  <div id="view"><div id="load">3D を読み込み中…</div></div>
+  <div class="bars">
+    <div class="b" style="color:var(--c)"><span>充電電流</span><div class="r"><i id="bc" style="background:var(--c)"></i></div><b id="nc"></b></div>
+    <div class="b" style="color:var(--l)"><span>リアクトル</span><div class="r"><i id="bl" style="background:var(--l)"></i></div><b id="nl"></b></div>
+    <div class="b"><span>トランス</span><div class="r"><i id="bt" style="background:var(--t)"></i><u id="lim"></u></div><b id="nt"></b></div>
+    <div id="judge" role="status"></div>
+  </div>
+</section>
+<section class="panel">
+  <div class="card" id="lesson"><h2>まずは順番に押してみる</h2>
+    <button data-les="0">1. 短いケーブル（50m）</button>
+    <button data-les="1">2. 長いケーブル（200m）にする</button>
+    <button data-les="2">3. リアクトルを 1 台つなぐ</button>
+    <button data-les="3">4. もう 1 台足す</button>
+    <button data-les="4">5. 短いケーブルに戻すと？</button>
+    <p id="say">3D のオレンジの粒がケーブルの充電電流、青い粒がリアクトルの電流です。</p>
+  </div>
+  <div class="card"><h2>ケーブル（CVT）</h2>
+    <div class="f"><span>電路</span><div class="btns" id="cls"></div></div>
+    <div class="f"><span>長さ <b id="lenv" style="color:var(--tx);font-size:17px"></b></span><input type="range" id="len" min="10" max="1000" step="10" aria-label="ケーブルの長さ"></div>
+    <div class="f"><span>太さ（mm²）</span><div class="btns" id="sq"></div></div>
+    <div class="f"><span>かけ方</span><div class="btns" id="ph"></div></div>
+    <div class="f"><span>周波数</span><div class="btns" id="hz"></div></div>
+  </div>
+  <div class="card"><h2>試験器</h2>
+    <div class="f"><span>トランスの定格電流</span><div class="btns" id="tr"></div></div>
+    <div class="f"><span>リアクトル（並列、合わせて 4 台まで）</span><div id="ls"></div></div>
+    <button id="rec" style="width:100%">収まる組み合わせを探す</button><p class="small" id="recsay"></p>
+  </div>
+  <div class="card"><h2>電圧を上げてみる</h2>
+    <p><b id="kv" style="font-size:20px"></b> <span class="small" id="kvn"></span></p>
+    <input type="range" id="volt" min="0" max="100" step="1" aria-label="電圧">
+    <p class="small">充電電流もリアクトルの電流も、電圧に比例して増えます。上げる途中でトランスの電流が計算と違う増え方をしたら、いったん下げて結線を確かめます。</p>
+  </div>
+  <div class="card"><h2>計算</h2><div id="calc"></div><canvas id="phasor" role="img" aria-label="電流のベクトル図"></canvas>
+    <p class="small">上向きが進みの充電電流、下向きが遅れのリアクトル電流。リアクトルの損失（1 割程度）は横向きなので、打ち消せずに残ります。</p></div>
+  <div class="card"><h2>現場での注意</h2><ul>
+    <li>静電容量はメーカーの値か実測値で計算し直す。端末やほかの機器の分も足す。</li>
+    <li>リアクトルは 50Hz 用か 60Hz 用かを銘板で確かめる。この計算は、周波数に合った品を使う前提。</li>
+    <li>リアクトルの電流を測らないときは L と E を短絡する。操作部の電流計につなぐときは短絡しない。</li>
+    <li>かけない相と遮へいは接地する。ケーブルの反対側の端にも人が近づかないようにする。</li>
+    <li>終わったら電圧を 0 に戻し、電源を切り、検電・放電・接地をしてから線を外す。</li>
+    <li>それでも足りないほど長いときは、分けて試験するか、直流で試験する。ケーブルなら交流の試験電圧の 2 倍の直流が認められている。</li></ul></div>
+  <div class="card"><h2>根拠と、数字の出どころ</h2><ul class="small">
+    <li>試験電圧：電技解釈 第15条。最大使用電圧 7,000V 以下は 1.5 倍、7,000V を超え 60,000V 以下は 1.25 倍（最低 10,500V）を連続 10 分間。0.92 倍は、15,000V 以下の中性点接地式電路で中性線を多重接地したものだけなので、22kV には使えない。</li>
+    <li>トランス電流 ＝ 充電電流 − リアクトル電流、入れすぎの逆効果、損失 1 割程度：試験器メーカーの取扱説明書。</li>
+    <li>リアクトルの電流は、30kV 級は 30kV のとき、13kV 級は 10.35kV のときの値として計算。</li>
+    <li>6.6kV の静電容量は電線メーカーの参考値。22kV は、カタログの寸法から計算した値（推測を含む）。</li>
+    <li>30kV 級の端子の形は、13kV 級からの推測。メーカー非公式の練習用で、実際の試験は機器の取扱説明書に従う。</li></ul></div>
+</section>
+</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

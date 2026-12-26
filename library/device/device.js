@@ -51,7 +51,7 @@ dev.root.updateMatrixWorld(true);
 // 床のグリッド（機器の底に合わせる。ビューアと同じ色）
 {
   const box = new THREE.Box3().setFromObject(dev.root);
-  const grid = new THREE.GridHelper(1.2, 48, 0x888888, 0x444444);
+  const grid = new THREE.GridHelper(DEVICE.pick?.grid ?? 1.2, 48, 0x888888, 0x444444);
   grid.position.y = box.min.y - 0.0005;
   scene.add(grid);
 }
@@ -66,7 +66,7 @@ const meshPart = new Map();
 dev.root.traverse((o) => {
   if (!o.isMesh) return;
   const b = new THREE.Box3().setFromObject(o), size = b.getSize(new THREE.Vector3());
-  if (Math.max(size.x, size.y, size.z) > 0.07) return;   // ケースなど大きなものは、どの部品にもしない
+  if (Math.max(size.x, size.y, size.z) > (DEVICE.pick?.size ?? 0.07)) return;   // ケースなど大きなものは、どの部品にもしない
   const c = b.getCenter(new THREE.Vector3());
   let best = null, bd = Infinity;
   for (const p of DEVICE.parts) {
@@ -121,7 +121,7 @@ new ResizeObserver(resize).observe(stage); resize();
     if (!hit) { select(null); return; }
     let pid = meshPart.get(hit.object) ?? null;
     if (!pid) {   // 当たった所にいちばん近い部品（近ければ）
-      let bd = 0.02;
+      let bd = DEVICE.pick?.near ?? 0.02;
       for (const [k, v] of partAt) { const d = v.distanceTo(hit.point); if (d < bd) { bd = d; pid = k; } }
     }
     select(pid, false);
