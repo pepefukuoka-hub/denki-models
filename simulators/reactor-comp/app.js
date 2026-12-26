@@ -1,15 +1,15 @@
 import { CLASSES, solve, recommend } from './calc.js';
 const $ = (s) => document.querySelector(s);
-const st = { cls: 22, sq: 100, len: 50, phases: 1, hz: 60, tr: 167, n: [0, 0, 0], volt: 100 };
+const st = { cls: 6, sq: 38, len: 20, phases: 3, hz: 60, tr: 200, n: [0, 0, 0], volt: 100 };
 let scene3d = null;
 const mA = (x) => `${Math.round(x).toLocaleString('ja-JP')} mA`;
 
 const LESSONS = [
-  [{ len: 50, n: [0, 0, 0] }, (r) => `充電電流は 約 ${mA(r.ic)}。トランスは 167mA まで出せるので、リアクトルなしで試験できます。`],
-  [{ len: 200, n: [0, 0, 0] }, (r) => `長さが 4 倍なら充電電流も 4 倍、約 ${mA(r.ic)}。トランスの 167mA を大きく超えて、このままでは試験できません。`],
-  [{ len: 200, n: [0, 0, 1] }, (r) => `300mA のリアクトルは、28.75kV では 約 ${mA(r.il)}。その分を肩代わりして、トランスは 約 ${mA(r.it)}。かなり減りましたが、167mA にはわずかに収まりません。`],
-  [{ len: 200, n: [1, 0, 1] }, (r) => `150mA を足すと、トランスは 約 ${mA(r.it)} まで下がります。ケーブルに流れる充電電流は 約 ${mA(r.ic)} のまま変わりません。`],
-  [{ len: 50, n: [1, 0, 1] }, (r) => `入れすぎです。リアクトルの電流が余って、トランスに 約 ${mA(r.it)} 流れます。短いケーブルでは外します。`],
+  [{ len: 20, n: [0, 0, 0] }, (r) => `3 相一括で、充電電流は 約 ${mA(r.ic)}。トランスは 200mA まで出せるので、リアクトルなしで試験できます。`],
+  [{ len: 100, n: [0, 0, 0] }, (r) => `長さが 5 倍なら充電電流も 5 倍、約 ${mA(r.ic)}。トランスの 200mA を大きく超えて、このままでは試験できません。`],
+  [{ len: 100, n: [0, 1, 0] }, (r) => `200mA のリアクトルが 約 ${mA(r.il)} を肩代わりして、トランスは 約 ${mA(r.it)}。200mA に収まりますが、余裕は少なめです。`],
+  [{ len: 100, n: [1, 1, 0] }, (r) => `100mA を足すと、トランスは 約 ${mA(r.it)} まで下がります。ケーブルに流れる充電電流は 約 ${mA(r.ic)} のまま変わりません。`],
+  [{ len: 20, n: [1, 1, 0] }, (r) => `入れすぎです。リアクトルの電流が余って、トランスに 約 ${mA(r.it)} 流れます。短いケーブルでは外します。`],
 ];
 
 const opts = (id, list, key) => {
@@ -17,14 +17,14 @@ const opts = (id, list, key) => {
   $(id).onclick = (e) => {
     const b = e.target.closest('button'); if (!b) return;
     st[key] = +b.dataset.v;
-    if (key === 'cls') { const c = CLASSES[st.cls]; st.n = [0, 0, 0]; st.tr = c.tr[1][0]; if (!c.cable[st.sq]) st.sq = 100; }
+    if (key === 'cls') { const c = CLASSES[st.cls]; st.n = [0, 0, 0]; st.tr = c.tr[1][0]; st.sq = st.cls === 6 ? 38 : 60; }
     $('#recsay').textContent = ''; draw();
   };
 };
 
 function draw() {
   const c = CLASSES[st.cls], r = solve(st, c.vt * st.volt / 100), full = solve(st);
-  opts('#cls', [[22, '22kV'], [6, '6.6kV']], 'cls');
+  opts('#cls', [[6, '6.6kV'], [22, '22kV']], 'cls');
   opts('#sq', Object.keys(c.cable).map((k) => [+k, k]), 'sq');
   opts('#ph', [[1, '1 相ずつ'], [3, '3 相一括']], 'phases');
   opts('#hz', [[60, '60Hz'], [50, '50Hz']], 'hz');
@@ -81,7 +81,7 @@ $('#rec').onclick = () => {
 $('#lesson').onclick = (e) => {
   const b = e.target.closest('button'); if (!b) return;
   const [set, say] = LESSONS[+b.dataset.les];
-  Object.assign(st, { cls: 22, sq: 100, phases: 1, hz: 60, tr: 167, volt: 100 }, set, { n: [...set.n] });
+  Object.assign(st, { cls: 6, sq: 38, phases: 3, hz: 60, tr: 200, volt: 100 }, set, { n: [...set.n] });
   document.querySelectorAll('#lesson button').forEach((x) => x.classList.toggle('on', x === b));
   $('#say').textContent = say(solve(st)); $('#recsay').textContent = ''; draw();
 };
